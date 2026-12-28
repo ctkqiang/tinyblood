@@ -2,7 +2,7 @@
 
 > Primary documentation (Chinese): [README.md](./README.md)
 
-This directory contains the static documentation and interactive sandbox site for TinyBlood built with **React + TypeScript + Vite + Tailwind CSS + shadcn/ui**, ready for **GitHub Pages** or **AWS S3**.
+This directory contains the TinyBlood developer guide, virtual hardware sandbox, and browser WebSerial firmware flasher.
 
 ## 1. Install TinyBlood
 
@@ -48,7 +48,7 @@ blood run tinyblood.demo.esp8266_wifi_scanner.main
 blood run
 ```
 
-## 3. Supported Boards (`monitor/board.blood`, 20 Targets)
+## 3. Supported Boards (`monitor/board.blood`)
 
 | BoardTarget | Board | Arch | SRAM | Flash | Logic Voltage | Max Current | Baud |
 |---|---|---|---|---|---|---|---|
@@ -72,19 +72,3 @@ blood run
 | `.AdafruitFeatherNrf52840` | Adafruit Feather nRF52840 | `thumbv7em` | 256 KB | 1 MB | 3.30V | 20 mA | 115200 |
 | `.Teensy41` | Teensy 4.1 | `thumbv7em` | 1 MB | 8 MB | 3.30V | 4 mA | 115200 |
 | `.Attiny85` | ATtiny85 | `avr` | 512 B | 8 KB | 5.00V | 40 mA | 115200 |
-
-## 4. Preview & Static Deploy (GitHub Pages / AWS S3)
-
-```bash
-cd docs
-npm install
-npm run dev
-```
-
-Build static files into `docs/dist/` (relative `base: "./"`):
-
-```bash
-cd docs
-npm run build
-aws s3 sync docs/dist s3://<your-bucket-name> --delete
-```

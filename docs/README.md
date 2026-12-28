@@ -2,7 +2,7 @@
 
 > 默认语言：**中文** ｜ English documentation: [README.en.md](./README.en.md)
 
-本目录包含 TinyBlood 的静态文档与交互式沙盒网站（React + TypeScript + Vite + Tailwind CSS + shadcn/ui），支持直接部署至 **GitHub Pages** 或 **AWS S3**。
+本目录包含 TinyBlood 的使用文档、虚拟硬件沙盒与 WebSerial 固件烧录工具。
 
 ## 1. 安装 TinyBlood
 
@@ -48,7 +48,7 @@ blood run tinyblood.demo.esp8266_wifi_scanner.main
 blood run
 ```
 
-## 3. 已内置开发板规格（来自 `monitor/board.blood`，共 20 款）
+## 3. 已内置开发板规格（来自 `monitor/board.blood`）
 
 | BoardTarget | 开发板 | 架构 | SRAM | Flash | 逻辑电压 | 单脚上限 | 波特率 |
 |---|---|---|---|---|---|---|---|
@@ -72,19 +72,3 @@ blood run
 | `.AdafruitFeatherNrf52840` | Adafruit Feather nRF52840 | `thumbv7em` | 256 KB | 1 MB | 3.30V | 20 mA | 115200 |
 | `.Teensy41` | Teensy 4.1 | `thumbv7em` | 1 MB | 8 MB | 3.30V | 4 mA | 115200 |
 | `.Attiny85` | ATtiny85 | `avr` | 512 B | 8 KB | 5.00V | 40 mA | 115200 |
-
-## 4. 本地预览与静态部署（GitHub Pages / AWS S3）
-
-```bash
-cd docs
-npm install
-npm run dev
-```
-
-生成生产静态文件到 `docs/dist/`（相对路径 `base: "./"`）：
-
-```bash
-cd docs
-npm run build
-aws s3 sync docs/dist s3://<your-bucket-name> --delete
-```

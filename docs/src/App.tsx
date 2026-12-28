@@ -1,7 +1,6 @@
 import { useEffect, useState } from "react";
 import {
   ArrowRight,
-  CloudUpload,
   Cpu,
   Download,
   ExternalLink,
@@ -103,9 +102,6 @@ export default function App() {
             </a>
             <a href="#boards" className="transition-colors hover:text-foreground">
               {t.navBoards}
-            </a>
-            <a href="#deploy" className="transition-colors hover:text-foreground">
-              {t.navDeploy}
             </a>
           </nav>
 
@@ -462,61 +458,6 @@ export default function App() {
                   ))}
                 </TableBody>
               </Table>
-            </Card>
-          </div>
-        </section>
-
-        <section id="deploy" className="mx-auto max-w-7xl px-4 py-16 sm:px-6">
-          <div className="mb-8 max-w-3xl space-y-2">
-            <div className="flex items-center gap-2 text-xs font-semibold uppercase tracking-wider text-primary">
-              <CloudUpload className="size-4" />
-              <span>{t.navDeploy}</span>
-            </div>
-            <h2 className="text-2xl font-bold tracking-tight sm:text-3xl">
-              {t.deployTitle}
-            </h2>
-            <p className="text-sm text-muted-foreground sm:text-base">
-              {t.deploySubtitle}
-            </p>
-          </div>
-
-          <div className="grid gap-5 md:grid-cols-2">
-            <Card>
-              <CardHeader>
-                <CardTitle>GitHub Pages / Static Build</CardTitle>
-                <CardDescription>
-                  {locale === "zh"
-                    ? "生成静态文件至 docs/dist，可直接发布到 GitHub Pages。"
-                    : "Builds static assets into docs/dist ready for GitHub Pages."}
-                </CardDescription>
-              </CardHeader>
-              <CardContent>
-                <CodeBlock
-                  label="docs build"
-                  code={"cd docs\nnpm install\nnpm run build"}
-                  copyText={t.copy}
-                  copiedText={t.copied}
-                />
-              </CardContent>
-            </Card>
-
-            <Card>
-              <CardHeader>
-                <CardTitle>AWS S3 Sync</CardTitle>
-                <CardDescription>
-                  {locale === "zh"
-                    ? "将编译后的静态 HTML/JS/CSS 同步到 S3 存储桶。"
-                    : "Syncs compiled static HTML, JS, and CSS directly to an S3 bucket."}
-                </CardDescription>
-              </CardHeader>
-              <CardContent>
-                <CodeBlock
-                  label="aws s3"
-                  code="aws s3 sync docs/dist s3://<your-bucket-name> --delete"
-                  copyText={t.copy}
-                  copiedText={t.copied}
-                />
-              </CardContent>
             </Card>
           </div>
         </section>

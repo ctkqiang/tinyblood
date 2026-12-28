@@ -462,7 +462,7 @@ export const PURCHASE_SOURCES: Record<Locale, PurchaseSource[]> = {
       id: "sparkfun",
       label: "SparkFun",
       searchUrl: (query) =>
-        `https://www.sparkfun.com/search/results?term=${encodeURIComponent(query)}`,
+        `https://www.sparkfun.com/catalogsearch/result/?q=${encodeURIComponent(query)}`,
     },
   ],
 };
@@ -539,7 +539,6 @@ export const COPY = {
     navFlasher: "WebSerial 烧录",
     navShortcuts: "快捷键",
     navBoards: "开发板",
-    navDeploy: "静态部署",
     heroBadge: "TinyBlood · 面向 Arduino / ESP / Pico / STM32 / Adafruit / Teensy 的嵌入式包",
     heroTitle: "只需安装一个 Blood 包，实时开发、监控与热更新嵌入式固件",
     heroDesc:
@@ -569,8 +568,6 @@ export const COPY = {
     shortcutsSubtitle: "告别每次修改都手动点上传按钮，直接在串口日志中热重载或热重启设备。",
     boardsTitle: "内置开发板硬件规格与防护基线",
     boardsSubtitle: "完整同步自 monitor/board.blood，每个目标板自带精确的 SRAM、Flash 与逻辑耐压上限，烧录前自动校验。",
-    deployTitle: "部署到 GitHub Pages 或 AWS S3",
-    deploySubtitle: "本文档基于 React + TypeScript + Vite + shadcn/ui 构建，已配置相对路径 base: './'，可直接托管在任意静态存储。",
     colTarget: "Blood 枚举",
     colBoard: "开发板",
     colFamily: "生态",
@@ -584,7 +581,7 @@ export const COPY = {
     allFamilies: "全部",
     copied: "已复制",
     copy: "复制",
-    footerNote: "TinyBlood · 纯英文零注释 Blood 源码 · 默认中文 / 辅助英文文档与监视器界面",
+    footerNote: "TinyBlood · 面向 Blood 语言的嵌入式固件开发包",
   },
   en: {
     brandSub: "Embedded Blood Package Docs",
@@ -593,7 +590,6 @@ export const COPY = {
     navFlasher: "WebSerial Flash",
     navShortcuts: "Shortcuts",
     navBoards: "Boards",
-    navDeploy: "Deploy",
     heroBadge: "TinyBlood · Embedded Blood Package for Arduino / ESP / Pico / STM32 / Adafruit / Teensy",
     heroTitle: "Install One Blood Package. Build, Inspect & Hot-Reload Embedded Firmware.",
     heroDesc:
@@ -623,8 +619,6 @@ export const COPY = {
     shortcutsSubtitle: "Stop clicking upload manually on every edit—trigger incremental reload or full restart straight from the monitor.",
     boardsTitle: "Built-in Board Profiles & Guard Baselines",
     boardsSubtitle: "Synced directly from monitor/board.blood. Every target enforces exact SRAM, Flash, and logic voltage limits before flashing.",
-    deployTitle: "Deploy to GitHub Pages or AWS S3",
-    deploySubtitle: "Built with React + TypeScript + Vite + shadcn/ui using relative base './' for zero-config static hosting.",
     colTarget: "BoardTarget",
     colBoard: "Board",
     colFamily: "Family",
@@ -638,6 +632,6 @@ export const COPY = {
     allFamilies: "All",
     copied: "Copied",
     copy: "Copy",
-    footerNote: "TinyBlood · Pure English zero-comment Blood source · Chinese-default / English-secondary docs & monitor UX",
+    footerNote: "TinyBlood · Embedded Firmware Package for Blood",
   },
 } as const;
