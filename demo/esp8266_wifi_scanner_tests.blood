@@ -1,0 +1,57 @@
+namespace tinyblood.demo.esp8266_wifi_scanner
+
+test "signal bars classify rssi strength" {
+    assert signal_bars(-40) == "[####]"
+    assert signal_bars(-60) == "[### ]"
+    assert signal_bars(-72) == "[##  ]"
+    assert signal_bars(-88) == "[#   ]"
+}
+
+test "wifi networks sort by strongest rssi first" {
+    let nets: Vec<WifiNetwork> = []
+    nets.push(WifiNetwork {
+        ssid: "Weak",
+        bssid: "00:00:00:00:00:01",
+        channel: 1,
+        rssi_dbm: -85,
+        auth: .Open,
+        hidden: false,
+    })
+    nets.push(WifiNetwork {
+        ssid: "Strong",
+        bssid: "00:00:00:00:00:02",
+        channel: 6,
+        rssi_dbm: -38,
+        auth: .Wpa2Psk,
+        hidden: false,
+    })
+    let sorted = sort_by_rssi(move nets)
+    assert sorted[0].ssid == "Strong"
+    assert sorted[1].ssid == "Weak"
+}
+
+test "esp8266 wifi scanner renders bilingual table and logs memory per ap" {
+    provide { std.sys.Clock.Fixed, tinyblood.monitor.SimUploader, SimEsp8266Radio } {
+        let session = tinyblood.monitor.MonitorSession.new(
+            "esp8266-wifi-scanner",
+            .Esp8266,
+            "/dev/cu.usbserial-8266",
+        )
+        let out_zh = run_scan_cycle(mut session)
+        assert out_zh.contains("ESP8266 2.4GHz WiFi 扫描结果 (4)")
+        assert out_zh.contains("Lab-ESP-2.4G")
+        assert out_zh.contains("<隐藏网络>")
+        assert out_zh.contains("RF_2G4")
+        assert out_zh.contains("3.27V")
+        assert out_zh.contains("72mA")
+        assert out_zh.contains("+384B")
+        assert session.logger.entries.len() == 5
+        assert session.pin_rows.len() == 4
+
+        let _ = session.handle_input("l")
+        let out_en = run_scan_cycle(mut session)
+        assert out_en.contains("ESP8266 2.4GHz WiFi Scan Results (4)")
+        assert out_en.contains("<hidden>")
+        assert out_en.contains("Hardware Live Telemetry Table View")
+    }
+}
