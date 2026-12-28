@@ -83,13 +83,13 @@ export const SANDBOX_PRESETS: SandboxPreset[] = [
 
 pub fn main() fails { std.sys.IoError } {
     provide { std.sys.Host, tinyblood.monitor.SimUploader, SimEsp8266Radio } {
-        let session = tinyblood.monitor.MonitorSession.new("esp8266-wifi", .Esp8266, "/dev/cu.usbserial-8266")
-        session.stage_image(30208, 327680, "wifi.blood", 6, "WifiRadio.scan_networks()")
-        session.record_pin_telemetry("GPIO2", "LED_BUILTIN", 301, "OUTPUT", 3290, 6, "SCAN BLINK", 64, "wifi.blood", 7, "gpio.write(GPIO2, LOW)")
-        session.record_pin_telemetry("TX0/IO1", "UART0_TX", 302, "UART", 3300, 8, "115200 8N1", 256, "wifi.blood", 8, "uart0.write(frame)")
-        session.record_pin_telemetry("RF_2G4", "WIFI_STA", 303, "RF_RX", 3270, 72, "CH 1..13", 16384, "wifi.blood", 9, "wifi.scan_start(STA)")
-        session.record_pin_telemetry("A0", "ADC0_VDD", 304, "ADC", 3280, 1, "VDD 3.28V", 32, "wifi.blood", 10, "adc.read_vdd()")
-        session.ingest_line(.Info, "wifi.blood", 11, 28672, 327680, "ESP8266 WiFi STA mode ready")
+        let s = tinyblood.monitor.MonitorSession.new("esp8266-wifi", .Esp8266, "/dev/cu.usbserial-8266")
+        s.stage_image(30208, 327680, "wifi.blood", 6, "init_wifi_sta()")
+        s.record_pin_telemetry("GPIO2", "LED_BUILTIN", 301, "OUTPUT", 3290, 6, "SCAN BLINK", 64, "wifi.blood", 7, "gpio.write(GPIO2, LOW)")
+        s.record_pin_telemetry("TX0/IO1", "UART0_TX", 302, "UART", 3300, 8, "115200 8N1", 256, "wifi.blood", 8, "uart0.write(frame)")
+        s.record_pin_telemetry("RF_2G4", "WIFI_STA", 303, "RF_RX", 3270, 72, "CH 1..13", 16384, "wifi.blood", 9, "wifi.scan_start(STA)")
+        s.record_pin_telemetry("A0", "ADC0_VDD", 304, "ADC", 3280, 1, "VDD 3.28V", 32, "wifi.blood", 10, "adc.read_vdd()")
+        s.ingest_line(.Info, "wifi.blood", 11, 28672, 327680, "ESP8266 WiFi STA mode ready")
         let _ = WifiRadio.scan_networks()
     }
 }`,
@@ -103,12 +103,12 @@ pub fn main() fails { std.sys.IoError } {
 
 pub fn main() fails { std.sys.IoError } {
     provide { std.sys.Host, tinyblood.monitor.SimUploader } {
-        let session = tinyblood.monitor.MonitorSession.new("esp32-motor", .Esp32C3, "/dev/cu.usbmodem101")
-        session.stage_image(41264, 312400, "motor.blood", 6, "pwm.write(GPIO2, 75)")
-        session.record_pin_telemetry("GPIO2", "PIO0/SM0", 101, "PWM", 3280, 18, "DUTY 75%", 128, "motor.blood", 7, "pwm.write(GPIO2, 75)")
-        session.record_pin_telemetry("GPIO4", "ADC1/CH4", 102, "ADC", 1650, 2, "RAW 2048", 64, "motor.blood", 8, "adc.sample(GPIO4)")
-        session.ingest_line(.Info, "motor.blood", 9, 41200, 312400, "PWM DUTY 75%")
-        session.ingest_line(.Debug, "motor.blood", 10, 41264, 312400, "ADC 1.65V nominal")
+        let s = tinyblood.monitor.MonitorSession.new("esp32-motor", .Esp32C3, "/dev/cu.usbmodem101")
+        s.stage_image(41264, 312400, "motor.blood", 6, "pwm.write(GPIO2, 75)")
+        s.record_pin_telemetry("GPIO2", "PIO0/SM0", 101, "PWM", 3280, 18, "DUTY 75%", 128, "motor.blood", 7, "pwm.write(GPIO2, 75)")
+        s.record_pin_telemetry("GPIO4", "ADC1/CH4", 102, "ADC", 1650, 2, "RAW 2048", 64, "motor.blood", 8, "adc.sample(GPIO4)")
+        s.ingest_line(.Info, "motor.blood", 9, 41200, 312400, "PWM DUTY 75%")
+        s.ingest_line(.Debug, "motor.blood", 10, 41264, 312400, "ADC 1.65V nominal")
     }
 }`,
   },
@@ -121,9 +121,9 @@ pub fn main() fails { std.sys.IoError } {
 
 pub fn main() fails { std.sys.IoError } {
     provide { std.sys.Host, tinyblood.monitor.SimUploader } {
-        let session = tinyblood.monitor.MonitorSession.new("camera-fw", .Esp32, "/dev/cu.usbserial-1")
-        session.stage_image(131072, 20971520, "model_weights.blood", 6, "pub const WEIGHTS: [u8; 20971520] = load_blob()")
-        session.ingest_line(.Warn, "model_weights.blood", 7, 131072, 20971520, "Staging 20MB model weights to 4MB ESP32")
+        let s = tinyblood.monitor.MonitorSession.new("camera-fw", .Esp32, "/dev/cu.usbserial-1")
+        s.stage_image(131072, 20971520, "model_weights.blood", 6, "pub const WEIGHTS: [u8; 20971520] = load_blob()")
+        s.ingest_line(.Warn, "model_weights.blood", 7, 131072, 20971520, "Staging 20MB weights onto 4MB ESP32")
     }
 }`,
   },
@@ -136,11 +136,11 @@ pub fn main() fails { std.sys.IoError } {
 
 pub fn main() fails { std.sys.IoError } {
     provide { std.sys.Host, tinyblood.monitor.SimUploader } {
-        let session = tinyblood.monitor.MonitorSession.new("power-test", .Esp32, "/dev/cu.usbserial-2")
-        session.stage_image(36864, 290816, "power.blood", 6, "adc.read(GPIO5)")
-        session.record_pin_telemetry("GPIO2", "PIO0/SM0", 201, "PWM", 3300, 15, "DUTY 50%", 96, "power.blood", 7, "pwm.set(GPIO2, 50)")
-        session.record_pin_telemetry("GPIO5", "ADC1/CH5", 202, "ADC", 4950, 22, "SPIKE", 64, "power.blood", 8, "adc.read(GPIO5)")
-        session.ingest_line(.Warn, "power.blood", 9, 36864, 290816, "Detected 4.95V input on 3.30V ESP32 GPIO5")
+        let s = tinyblood.monitor.MonitorSession.new("power-test", .Esp32, "/dev/cu.usbserial-2")
+        s.stage_image(36864, 290816, "power.blood", 6, "adc.read(GPIO5)")
+        s.record_pin_telemetry("GPIO2", "PIO0/SM0", 201, "PWM", 3300, 15, "DUTY 50%", 96, "power.blood", 7, "pwm.set(GPIO2, 50)")
+        s.record_pin_telemetry("GPIO5", "ADC1/CH5", 202, "ADC", 4950, 22, "SPIKE", 64, "power.blood", 8, "adc.read(GPIO5)")
+        s.ingest_line(.Warn, "power.blood", 9, 36864, 290816, "Detected 4.95V input on 3.30V ESP32 GPIO5")
     }
 }`,
   },
@@ -153,12 +153,12 @@ pub fn main() fails { std.sys.IoError } {
 
 pub fn main() fails { std.sys.IoError } {
     provide { std.sys.Host, tinyblood.monitor.SimUploader } {
-        let session = tinyblood.monitor.MonitorSession.new("uno-blink", .ArduinoUno, "/dev/cu.usbmodem14101")
-        session.stage_image(512, 4120, "blink.blood", 6, "gpio.write(D13, HIGH)")
-        session.record_pin_telemetry("D13", "PORTB5", 10, "OUTPUT", 4980, 14, "HIGH", 32, "blink.blood", 7, "gpio.write(D13, HIGH)")
-        session.ingest_line(.Info, "blink.blood", 8, 264, 4120, "GPIO13 configured OUTPUT")
-        session.ingest_line(.Debug, "blink.blood", 9, 328, 4120, "LED HIGH")
-        session.ingest_line(.Debug, "blink.blood", 10, 312, 4120, "LED LOW")
+        let s = tinyblood.monitor.MonitorSession.new("uno-blink", .ArduinoUno, "/dev/cu.usbmodem14101")
+        s.stage_image(512, 4120, "blink.blood", 6, "gpio.write(D13, HIGH)")
+        s.record_pin_telemetry("D13", "PORTB5", 10, "OUTPUT", 4980, 14, "HIGH", 32, "blink.blood", 7, "gpio.write(D13, HIGH)")
+        s.ingest_line(.Info, "blink.blood", 8, 264, 4120, "GPIO13 configured OUTPUT")
+        s.ingest_line(.Debug, "blink.blood", 9, 328, 4120, "LED HIGH")
+        s.ingest_line(.Debug, "blink.blood", 10, 312, 4120, "LED LOW")
     }
 }`,
   },
@@ -296,6 +296,7 @@ export function executeSandboxCode(
       stagedFile = stripQuotes(args[2] ?? "main.blood");
       stagedLine = parseIntArg(args[3] ?? String(lineNum), lineNum);
       stagedCode = stripQuotes(args[4] ?? trimmed);
+      return;
     }
 
     const pinMatch = trimmed.match(/record_pin_telemetry\((.*)\)/);
@@ -344,6 +345,7 @@ export function executeSandboxCode(
           excessLabel: `+${formatVoltageV(voltageMv - board.logicVoltageMv)}`,
         });
       }
+      return;
     }
 
     const logMatch = trimmed.match(/ingest_line\((.*)\)/);
@@ -372,6 +374,7 @@ export function executeSandboxCode(
         message,
       });
       clockMs += 14;
+      return;
     }
 
     if (trimmed.includes("WifiRadio.scan_networks()")) {
@@ -435,7 +438,10 @@ export function executeSandboxCode(
         : locale === "zh"
           ? `热重启并烧录完成 (#${revision}, ${duration}ms)`
           : `Hot restart and upload completed (#${revision}, ${duration}ms)`;
-    const nextSram = Math.min(board.sramBytes, (lastSram || Math.floor(board.sramBytes / 8)) + (uploadAction === "reload" ? 64 : 0));
+    const nextSram = Math.min(
+      board.sramBytes,
+      (lastSram || Math.floor(board.sramBytes / 8)) + (uploadAction === "reload" ? 64 : 0)
+    );
     const nextFlash = (lastFlash || Math.floor(board.flashBytes / 10)) + 128;
     const row: SandboxLogRow = {
       seq: uploadAction === "restart" ? 1 : seq++,
