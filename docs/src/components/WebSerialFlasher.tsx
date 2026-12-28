@@ -1,15 +1,18 @@
-import { useEffect, useMemo, useRef, useState } from "react";
+import { useEffect, useMemo, useRef, useState, type ChangeEvent, type FormEvent } from "react";
 import {
   CheckCircle2,
   Code2,
   Cpu,
+  ExternalLink,
+  FileUp,
   HardDriveUpload,
-  Plug,
+  Monitor,
   PlugZap,
   RotateCw,
+  Send,
   ShieldAlert,
+  Trash2,
   Usb,
-  Zap,
 } from "lucide-react";
 import { Badge } from "@/components/ui/badge";
 import { Button } from "@/components/ui/button";
@@ -21,14 +24,19 @@ import {
   CardTitle,
 } from "@/components/ui/card";
 import { BOARD_SPECS, type Locale, type SandboxBoardKey } from "@/data/content";
-import { DEMO_FIRMWARES } from "@/lib/demos";
+import {
+  DEMO_FIRMWARES,
+  fetchReleaseFirmwareAssets,
+  type ReleaseAssetMatch,
+} from "@/lib/demos";
 import { tokenClass, tokenizeBlood } from "@/lib/highlight";
+import { RELEASES_URL } from "@/lib/release";
 import { formatBytesHuman, formatVoltageV } from "@/lib/sandbox";
 import {
-  buildFirmwareFrames,
+  flashEspFirmware,
   formatUsbInfo,
   isWebSerialSupported,
-  type NavigatorWithSerial,
+  requestWebSerialPort,
   type WebSerialPort,
 } from "@/lib/webserial";
 
@@ -37,6 +45,14 @@ interface WebSerialFlasherProps {
 }
 
 const BAUD_RATES = [9600, 57600, 115200, 230400, 460800, 921600];
+
+const ESP_BOARD_KEYS = new Set<SandboxBoardKey>([
+  "Esp8266",
+  "Esp32",
+  "Esp32C3",
+  "Esp32S3",
+  "Esp32C6",
+]);
 
 export function WebSerialFlasher({ locale }: WebSerialFlasherProps) {
   const webSerialAvailable = useMemo(() => isWebSerialSupported(), []);
@@ -50,46 +66,82 @@ export function WebSerialFlasher({ locale }: WebSerialFlasherProps) {
     [selectedDemoId]
   );
 
+  const [releaseTag, setReleaseTag] = useState<string | null>(null);
+  const [releaseAssets, setReleaseAssets] = useState<Record<string, ReleaseAssetMatch>>({});
   const [boardKey, setBoardKey] = useState<SandboxBoardKey>(
     selectedDemo?.boardKey ?? "Esp8266"
   );
   const [baudRate, setBaudRate] = useState<number>(
     selectedDemo?.defaultBaud ?? 115200
   );
+  const [eraseAll, setEraseAll] = useState(false);
   const [showSource, setShowSource] = useState(false);
+
+  const [localBinary, setLocalBinary] = useState<{
+    name: string;
+    bytes: Uint8Array;
+  } | null>(null);
 
   const [port, setPort] = useState<WebSerialPort | null>(null);
   const [portLabel, setPortLabel] = useState<string>("");
+  const [monitorOpen, setMonitorOpen] = useState(false);
   const [flashing, setFlashing] = useState(false);
   const [progress, setProgress] = useState(0);
   const [statusKind, setStatusKind] = useState<"idle" | "ok" | "error">("idle");
   const [consoleLines, setConsoleLines] = useState<string[]>([]);
+  const [txInput, setTxInput] = useState("");
 
   const readerRef = useRef<ReadableStreamDefaultReader<Uint8Array> | null>(null);
   const readingRef = useRef(false);
+  const consoleEndRef = useRef<HTMLDivElement | null>(null);
 
   const selectedBoard = useMemo(
     () => BOARD_SPECS.find((b) => b.key === boardKey) ?? BOARD_SPECS[0],
     [boardKey]
   );
 
+  const matchedReleaseAsset = selectedDemo
+    ? releaseAssets[selectedDemo.binaryFileName] ?? null
+    : null;
+
+  const activeBinarySize = localBinary
+    ? localBinary.bytes.byteLength
+    : matchedReleaseAsset
+      ? matchedReleaseAsset.sizeBytes
+      : selectedDemo?.flashBytes ?? 0;
+
+  const flashOverflow = activeBinarySize > selectedBoard.flashBytes;
+  const sramOverflow = Boolean(
+    selectedDemo && selectedDemo.sramBytes > selectedBoard.sramBytes
+  );
+  const budgetBlocked = flashOverflow || sramOverflow;
+  const isEspBoard = ESP_BOARD_KEYS.has(boardKey);
+
   const sourceTokens = useMemo(
     () => (showSource && selectedDemo ? tokenizeBlood(selectedDemo.source) : []),
     [showSource, selectedDemo]
   );
 
-  const flashOverflow = Boolean(
-    selectedDemo && selectedDemo.flashBytes > selectedBoard.flashBytes
-  );
-  const sramOverflow = Boolean(
-    selectedDemo && selectedDemo.sramBytes > selectedBoard.sramBytes
-  );
-  const budgetBlocked = flashOverflow || sramOverflow;
-
   const appendLog = (line: string) => {
     const now = new Date().toTimeString().slice(0, 8);
-    setConsoleLines((prev) => [...prev.slice(-40), `[${now}] ${line}`]);
+    setConsoleLines((prev) => [...prev.slice(-120), `[${now}] ${line}`]);
   };
+
+  useEffect(() => {
+    let mounted = true;
+    void fetchReleaseFirmwareAssets().then((res) => {
+      if (!mounted) return;
+      setReleaseTag(res.tag);
+      setReleaseAssets(res.assets);
+    });
+    return () => {
+      mounted = false;
+    };
+  }, []);
+
+  useEffect(() => {
+    consoleEndRef.current?.scrollIntoView({ behavior: "smooth", block: "nearest" });
+  }, [consoleLines]);
 
   useEffect(() => {
     return () => {
@@ -101,182 +153,263 @@ export function WebSerialFlasher({ locale }: WebSerialFlasherProps) {
     };
   }, []);
 
-  const handleSelectDemo = (id: string) => {
-    const next = DEMO_FIRMWARES.find((d) => d.id === id);
-    if (!next) return;
-    setSelectedDemoId(next.id);
-    setBoardKey(next.boardKey);
-    setBaudRate(next.defaultBaud);
-    setProgress(0);
-    setStatusKind("idle");
+  const stopMonitorStream = async (activePort: WebSerialPort | null) => {
+    readingRef.current = false;
+    if (readerRef.current) {
+      try {
+        await readerRef.current.cancel();
+      } catch {
+        readerRef.current = null;
+      }
+    }
+    if (activePort && (activePort.readable || activePort.writable)) {
+      try {
+        await activePort.close();
+      } catch {
+        setMonitorOpen(false);
+      }
+    }
+    setMonitorOpen(false);
   };
 
-  const startReadLoop = async (activePort: WebSerialPort) => {
+  const startMonitorStream = async (activePort: WebSerialPort, rate: number) => {
+    await stopMonitorStream(activePort);
+    await activePort.open({ baudRate: rate });
+    setMonitorOpen(true);
+    appendLog(
+      locale === "zh"
+        ? `串口监视器已连接 (${formatUsbInfo(activePort.getInfo())} @ ${rate} bps)`
+        : `Serial monitor attached (${formatUsbInfo(activePort.getInfo())} @ ${rate} bps)`
+    );
+
     if (!activePort.readable) return;
     const decoder = new TextDecoder();
     const reader = activePort.readable.getReader();
     readerRef.current = reader;
     readingRef.current = true;
+
+    let buffer = "";
     try {
       while (readingRef.current) {
         const { value, done } = await reader.read();
         if (done) break;
         if (value && value.length > 0) {
-          const text = decoder.decode(value, { stream: true });
-          for (const line of text.split(/\r?\n/)) {
-            if (line.trim().length > 0) {
+          buffer += decoder.decode(value, { stream: true });
+          const parts = buffer.split(/\r?\n/);
+          buffer = parts.pop() ?? "";
+          for (const line of parts) {
+            if (line.length > 0) {
               appendLog(`RX | ${line}`);
             }
           }
         }
+      }
+      if (buffer.trim().length > 0) {
+        appendLog(`RX | ${buffer}`);
       }
     } catch {
       return;
     } finally {
       reader.releaseLock();
       readerRef.current = null;
+      setMonitorOpen(false);
     }
   };
 
-  const handleConnect = async () => {
-    const nav = navigator as NavigatorWithSerial;
-    if (!nav.serial) {
-      appendLog(
-        locale === "zh"
-          ? "当前浏览器不支持 Web Serial API，请使用 Chrome / Edge / Arc。"
-          : "Web Serial API is unavailable in this browser. Use Chrome, Edge, or Arc."
-      );
-      setStatusKind("error");
-      return;
-    }
+  const handleSelectDemo = (id: string) => {
+    const next = DEMO_FIRMWARES.find((d) => d.id === id);
+    if (!next) return;
+    setSelectedDemoId(next.id);
+    setBoardKey(next.boardKey);
+    setBaudRate(next.defaultBaud);
+    setLocalBinary(null);
+    setProgress(0);
+    setStatusKind("idle");
+  };
+
+  const handleLocalFileChange = async (event: ChangeEvent<HTMLInputElement>) => {
+    const file = event.target.files?.[0];
+    if (!file) return;
+    const arr = new Uint8Array(await file.arrayBuffer());
+    setLocalBinary({ name: file.name, bytes: arr });
+    setProgress(0);
+    setStatusKind("idle");
+    appendLog(
+      locale === "zh"
+        ? `已加载本地固件镜像：${file.name} (${formatBytesHuman(arr.byteLength)})`
+        : `Loaded local firmware binary: ${file.name} (${formatBytesHuman(arr.byteLength)})`
+    );
+    event.target.value = "";
+  };
+
+  const handlePickDevice = async (): Promise<WebSerialPort | null> => {
     try {
-      const requested = await nav.serial.requestPort();
-      await requested.open({ baudRate });
+      const requested = await requestWebSerialPort();
       const label = formatUsbInfo(requested.getInfo());
       setPort(requested);
       setPortLabel(label);
-      setStatusKind("ok");
       appendLog(
-        locale === "zh"
-          ? `已连接串口设备 ${label} @ ${baudRate} baud`
-          : `Connected serial device ${label} @ ${baudRate} baud`
+        locale === "zh" ? `已选择 USB 设备：${label}` : `Selected USB device: ${label}`
       );
-      void startReadLoop(requested);
+      return requested;
     } catch (err) {
       const reason = err instanceof Error ? err.message : String(err);
       appendLog(
-        locale === "zh"
-          ? `连接串口失败：${reason}`
-          : `Serial connection failed: ${reason}`
+        locale === "zh" ? `未选择串口设备：${reason}` : `Port selection cancelled: ${reason}`
       );
       setStatusKind("error");
+      return null;
     }
   };
 
-  const handleDisconnect = async () => {
-    if (!port) return;
-    readingRef.current = false;
-    try {
-      if (readerRef.current) {
-        await readerRef.current.cancel();
-      }
-      await port.close();
-    } catch {
+  const handleToggleMonitor = async () => {
+    if (monitorOpen) {
+      await stopMonitorStream(port);
+      appendLog(locale === "zh" ? "串口监视器已断开" : "Serial monitor disconnected");
       return;
-    } finally {
-      setPort(null);
-      setPortLabel("");
+    }
+    const targetPort = port ?? (await handlePickDevice());
+    if (!targetPort) return;
+    try {
+      void startMonitorStream(targetPort, baudRate);
+    } catch (err) {
+      const reason = err instanceof Error ? err.message : String(err);
       appendLog(
-        locale === "zh" ? "串口连接已断开" : "Serial connection closed"
+        locale === "zh" ? `打开串口监视器失败：${reason}` : `Failed to open serial monitor: ${reason}`
       );
+      setStatusKind("error");
     }
   };
 
   const handleResetDevice = async () => {
-    if (!port) return;
+    if (!port || !monitorOpen) return;
     try {
       await port.setSignals({ dataTerminalReady: false, requestToSend: true });
       await new Promise((r) => window.setTimeout(r, 120));
       await port.setSignals({ dataTerminalReady: true, requestToSend: false });
       appendLog(
         locale === "zh"
-          ? "已发送 DTR/RTS 复位脉冲，设备重新启动中"
-          : "Sent DTR/RTS reset pulse to target board"
+          ? "已触发 DTR/RTS 硬件复位，等待固件重启输出..."
+          : "Triggered DTR/RTS hardware reset; waiting for boot logs..."
       );
     } catch (err) {
       const reason = err instanceof Error ? err.message : String(err);
       appendLog(
-        locale === "zh" ? `硬件复位失败：${reason}` : `Hardware reset failed: ${reason}`
+        locale === "zh" ? `硬件复位失败：${reason}` : `Reset failed: ${reason}`
       );
     }
   };
 
-  const executeFlash = async (dryRun: boolean) => {
+  const handleSendSerial = async (event: FormEvent) => {
+    event.preventDefault();
+    if (!port || !monitorOpen || !port.writable) return;
+    const text = txInput;
+    if (text.length === 0) return;
+    const writer = port.writable.getWriter();
+    try {
+      const encoded = new TextEncoder().encode(`${text}\r\n`);
+      await writer.write(encoded);
+      appendLog(`TX | ${text}`);
+      setTxInput("");
+    } catch (err) {
+      const reason = err instanceof Error ? err.message : String(err);
+      appendLog(locale === "zh" ? `发送失败：${reason}` : `Send failed: ${reason}`);
+    } finally {
+      writer.releaseLock();
+    }
+  };
+
+  const handleInstallAndFlash = async () => {
     if (!selectedDemo || budgetBlocked) return;
-    if (!dryRun && !port) {
+    if (!webSerialAvailable) {
       appendLog(
         locale === "zh"
-          ? "请先点击“连接 WebSerial 设备”选择串口，或点击“模拟烧录演练”。"
-          : "Connect a WebSerial port first, or run a Simulated Dry-Run flash."
+          ? "浏览器不支持 Web Serial，请使用 Chrome、Edge 或 Arc。"
+          : "Web Serial is not supported in this browser. Use Chrome, Edge, or Arc."
+      );
+      setStatusKind("error");
+      return;
+    }
+    if (!isEspBoard) {
+      appendLog(
+        locale === "zh"
+          ? `当前浏览器烧录器通过 esptool-js 支持 ESP8266 / ESP32 系列；${selectedBoard.name} 请先通过上方串口监视器连接调试。`
+          : `Browser flashing uses esptool-js for ESP8266 / ESP32 chips; for ${selectedBoard.name}, use the live Serial Monitor below.`
       );
       setStatusKind("error");
       return;
     }
 
-    const frames = buildFirmwareFrames(
-      selectedDemo.id,
-      selectedBoard.key,
-      selectedDemo.source
-    );
-    const totalBytes = frames.reduce((sum, frame) => sum + frame.byteLength, 0);
+    let firmwareBytes: Uint8Array | null = null;
+    if (localBinary) {
+      firmwareBytes = localBinary.bytes;
+    } else if (matchedReleaseAsset) {
+      appendLog(
+        locale === "zh"
+          ? `正在从 GitHub Release (${matchedReleaseAsset.tag}) 下载 ${matchedReleaseAsset.name}...`
+          : `Downloading ${matchedReleaseAsset.name} from GitHub Release (${matchedReleaseAsset.tag})...`
+      );
+      try {
+        const res = await fetch(matchedReleaseAsset.downloadUrl);
+        if (!res.ok) {
+          throw new Error(`HTTP ${res.status}`);
+        }
+        firmwareBytes = new Uint8Array(await res.arrayBuffer());
+      } catch (err) {
+        const reason = err instanceof Error ? err.message : String(err);
+        appendLog(
+          locale === "zh"
+            ? `下载 Release 固件失败（${reason}），可点击右侧“选择本地 .bin”直接烧录。`
+            : `Failed to fetch release binary (${reason}). Select a local .bin file to flash directly.`
+        );
+        setStatusKind("error");
+        return;
+      }
+    } else {
+      appendLog(
+        locale === "zh"
+          ? `GitHub Releases 尚未发布 ${selectedDemo.binaryFileName}；请先发布 Release 二进制资产，或点击“选择本地 .bin”直接烧录测试。`
+          : `${selectedDemo.binaryFileName} is not yet published in GitHub Releases. Publish the release binary or load a local .bin file.`
+      );
+      setStatusKind("error");
+      return;
+    }
+
+    const targetPort = port ?? (await handlePickDevice());
+    if (!targetPort) return;
 
     setFlashing(true);
     setProgress(0);
     setStatusKind("idle");
-    appendLog(
-      locale === "zh"
-        ? `${dryRun ? "[模拟演练]" : "[WebSerial]"} 开始打包 ${selectedDemo.path} -> ${selectedBoard.name} (${frames.length} 帧, ${totalBytes}B, CRC-16)`
-        : `${dryRun ? "[Dry-Run]" : "[WebSerial]"} Flashing ${selectedDemo.path} -> ${selectedBoard.name} (${frames.length} frames, ${totalBytes}B, CRC-16)`
-    );
 
-    let writer: WritableStreamDefaultWriter<Uint8Array> | null = null;
     try {
-      if (!dryRun && port) {
-        if (!port.writable) {
-          throw new Error("serial port writable stream unavailable");
-        }
-        try {
-          await port.setSignals({ dataTerminalReady: false, requestToSend: true });
-          await new Promise((r) => window.setTimeout(r, 80));
-          await port.setSignals({ dataTerminalReady: true, requestToSend: false });
-        } catch {
-          appendLog(
-            locale === "zh"
-              ? "提示：该 USB 转串口桥接芯片不支持自动 DTR/RTS 复位，继续直接写入"
-              : "Notice: USB-serial bridge skipped DTR/RTS toggle; streaming frames directly"
-          );
-        }
-        writer = port.writable.getWriter();
-      }
+      await stopMonitorStream(targetPort);
+      appendLog(
+        locale === "zh"
+          ? `正在通过 esptool-js 连接 ${selectedBoard.name} 引导程序并写入 ${formatBytesHuman(firmwareBytes.byteLength)} @ 0x${selectedDemo.flashAddress.toString(16)}...`
+          : `Connecting to ${selectedBoard.name} ROM bootloader via esptool-js (${formatBytesHuman(firmwareBytes.byteLength)} @ 0x${selectedDemo.flashAddress.toString(16)})...`
+      );
 
-      let sentBytes = 0;
-      for (let idx = 0; idx < frames.length; idx++) {
-        const frame = frames[idx];
-        if (writer) {
-          await writer.write(frame);
-        } else {
-          await new Promise((r) => window.setTimeout(r, 28));
-        }
-        sentBytes += frame.byteLength;
-        setProgress(Math.round(((idx + 1) / frames.length) * 100));
-      }
+      const chipName = await flashEspFirmware({
+        port: targetPort,
+        baudrate: baudRate,
+        firmware: firmwareBytes,
+        address: selectedDemo.flashAddress,
+        eraseAll,
+        onLog: appendLog,
+        onProgress: (pct) => setProgress(pct),
+      });
 
+      setProgress(100);
       setStatusKind("ok");
       appendLog(
         locale === "zh"
-          ? `烧录完成：已校验并写入 ${sentBytes}B (${frames.length}/${frames.length} 帧) 到 ${selectedBoard.name}`
-          : `Flash complete: verified & streamed ${sentBytes}B (${frames.length}/${frames.length} frames) to ${selectedBoard.name}`
+          ? `烧录成功 (${chipName || selectedBoard.name})！正在自动切入实时串口监视器...`
+          : `Flashed successfully (${chipName || selectedBoard.name})! Switching to live Serial Monitor...`
       );
+
+      await new Promise((r) => window.setTimeout(r, 350));
+      void startMonitorStream(targetPort, 115200);
     } catch (err) {
       const reason = err instanceof Error ? err.message : String(err);
       setStatusKind("error");
@@ -284,9 +417,6 @@ export function WebSerialFlasher({ locale }: WebSerialFlasherProps) {
         locale === "zh" ? `烧录失败：${reason}` : `Flash failed: ${reason}`
       );
     } finally {
-      if (writer) {
-        writer.releaseLock();
-      }
       setFlashing(false);
     }
   };
@@ -303,83 +433,107 @@ export function WebSerialFlasher({ locale }: WebSerialFlasherProps) {
             <div className="flex flex-wrap items-center gap-2">
               <CardTitle className="text-lg">
                 {locale === "zh"
-                  ? "浏览器 WebSerial 一键烧录 (/demo)"
-                  : "Browser WebSerial Firmware Flasher (/demo)"}
+                  ? "Web Flasher 固件安装器与实时串口监视器"
+                  : "Web Flasher & Live Serial Monitor"}
               </CardTitle>
               <Badge variant={webSerialAvailable ? "success" : "warning"}>
                 {webSerialAvailable
-                  ? locale === "zh"
-                    ? "Web Serial 就绪"
-                    : "Web Serial Ready"
+                  ? "Web Serial · esptool-js"
                   : locale === "zh"
-                    ? "需 Chrome / Edge 启用真机串口"
-                    : "Chrome / Edge required for USB"}
+                    ? "需 Chrome / Edge 浏览器"
+                    : "Chrome / Edge Required"}
               </Badge>
+              {releaseTag && (
+                <a
+                  href={RELEASES_URL}
+                  target="_blank"
+                  rel="noreferrer"
+                  className="inline-flex items-center gap-1 rounded-full border border-border bg-background px-2.5 py-0.5 text-xs font-mono text-foreground hover:border-primary"
+                >
+                  <span>Release {releaseTag}</span>
+                  <ExternalLink className="size-3" />
+                </a>
+              )}
             </div>
             <CardDescription>
               {locale === "zh"
-                ? "自动读取仓库 /demo/*.blood 固件列表，通过 USB WebSerial 按 0x5442 + CRC-16 协议直接上传到你的开发板。"
-                : "Auto-discovers firmware files in /demo/*.blood and streams framed 0x5442 + CRC-16 uploads straight to your board over USB Web Serial."}
+                ? "选择 /demo 中的官方固件（自动关联 GitHub Release .bin），通过浏览器直接烧录到开发板，烧录完成后自动进入实时串口监视器。"
+                : "Pick an official /demo firmware (linked to GitHub Release .bin assets), flash straight onto your board from the browser, and immediately inspect live output in the built-in Serial Monitor."}
             </CardDescription>
           </div>
 
           <div className="flex flex-wrap items-center gap-2">
-            {port ? (
-              <>
-                <Badge variant="success" className="font-mono py-1 px-2.5">
-                  <PlugZap className="size-3.5" />
-                  {portLabel}
-                </Badge>
-                <Button size="sm" variant="outline" onClick={handleResetDevice} disabled={flashing}>
-                  <RotateCw className="size-3.5" />
-                  {locale === "zh" ? "硬件复位" : "Reset"}
-                </Button>
-                <Button size="sm" variant="outline" onClick={handleDisconnect} disabled={flashing}>
-                  {locale === "zh" ? "断开串口" : "Disconnect"}
-                </Button>
-              </>
-            ) : (
-              <Button
-                size="sm"
-                variant="outline"
-                onClick={handleConnect}
-                disabled={!webSerialAvailable || flashing}
-              >
-                <Usb className="size-3.5" />
-                {locale === "zh" ? "连接 WebSerial 设备" : "Connect USB Device"}
-              </Button>
+            {portLabel && (
+              <Badge variant="outline" className="font-mono py-1 px-2.5">
+                <PlugZap className="size-3.5 text-emerald-500" />
+                {portLabel}
+              </Badge>
             )}
+            <Button
+              size="sm"
+              variant="outline"
+              onClick={() => void handlePickDevice()}
+              disabled={!webSerialAvailable || flashing}
+            >
+              <Usb className="size-3.5" />
+              {port
+                ? locale === "zh"
+                  ? "更换 USB 设备"
+                  : "Switch USB Port"
+                : locale === "zh"
+                  ? "选择 USB 设备"
+                  : "Select USB Port"}
+            </Button>
           </div>
         </div>
       </CardHeader>
 
       <CardContent className="space-y-5 p-4 sm:p-6">
         <div className="space-y-2.5">
-          <div className="flex items-center justify-between gap-2">
+          <div className="flex flex-wrap items-center justify-between gap-2">
             <span className="text-xs font-semibold uppercase tracking-wider text-muted-foreground">
               {locale === "zh"
-                ? `1. 选择 /demo 固件 (${DEMO_FIRMWARES.length})`
-                : `1. Select /demo Firmware (${DEMO_FIRMWARES.length})`}
+                ? `1. 选择要安装到设备的 /demo 固件 (${DEMO_FIRMWARES.length})`
+                : `1. Choose a /demo Firmware to Install (${DEMO_FIRMWARES.length})`}
             </span>
-            <Button
-              size="sm"
-              variant="ghost"
-              onClick={() => setShowSource((prev) => !prev)}
-            >
-              <Code2 className="size-3.5" />
-              {showSource
-                ? locale === "zh"
-                  ? "隐藏源码"
-                  : "Hide Source"
-                : locale === "zh"
-                  ? "查看 /demo 源码"
-                  : "Inspect /demo Source"}
-            </Button>
+            <div className="flex flex-wrap items-center gap-2">
+              <label className="inline-flex h-8 items-center gap-1.5 rounded-md border border-border bg-background px-3 text-xs font-medium text-foreground transition-colors hover:bg-accent cursor-pointer">
+                <FileUp className="size-3.5" />
+                <span>
+                  {localBinary
+                    ? localBinary.name
+                    : locale === "zh"
+                      ? "选择本地 .bin 固件"
+                      : "Load Local .bin"}
+                </span>
+                <input
+                  type="file"
+                  accept=".bin,.hex"
+                  onChange={(e) => void handleLocalFileChange(e)}
+                  className="hidden"
+                />
+              </label>
+              <Button
+                size="sm"
+                variant="ghost"
+                onClick={() => setShowSource((prev) => !prev)}
+              >
+                <Code2 className="size-3.5" />
+                {showSource
+                  ? locale === "zh"
+                    ? "隐藏源码"
+                    : "Hide Source"
+                  : locale === "zh"
+                    ? "查看源码"
+                    : "View Source"}
+              </Button>
+            </div>
           </div>
 
           <div className="grid gap-3 md:grid-cols-2">
             {DEMO_FIRMWARES.map((demo) => {
               const active = demo.id === selectedDemo.id;
+              const asset = releaseAssets[demo.binaryFileName];
               return (
                 <button
                   key={demo.id}
@@ -391,13 +545,22 @@ export function WebSerialFlasher({ locale }: WebSerialFlasherProps) {
                       : "border-border bg-card hover:border-primary/40"
                   }`}
                 >
-                  <div className="flex w-full items-center justify-between gap-2">
+                  <div className="flex w-full flex-wrap items-center justify-between gap-2">
                     <span className="font-semibold text-sm">
                       {locale === "zh" ? demo.titleZh : demo.titleEn}
                     </span>
-                    <Badge variant="outline" className="font-mono text-[11px]">
-                      .{demo.boardKey}
-                    </Badge>
+                    <div className="flex items-center gap-1.5">
+                      <Badge variant="outline" className="font-mono text-[11px]">
+                        .{demo.boardKey}
+                      </Badge>
+                      <Badge variant={asset ? "success" : "secondary"} className="font-mono text-[10px]">
+                        {asset
+                          ? `${asset.tag} .bin`
+                          : locale === "zh"
+                            ? "待 Release 发布 .bin"
+                            : "Release .bin pending"}
+                      </Badge>
+                    </div>
                   </div>
                   <p className="text-xs text-muted-foreground leading-relaxed">
                     {locale === "zh" ? demo.descZh : demo.descEn}
@@ -406,9 +569,9 @@ export function WebSerialFlasher({ locale }: WebSerialFlasherProps) {
                     <span className="rounded bg-muted px-2 py-0.5 text-foreground">
                       {demo.path}
                     </span>
-                    <span>SRAM {formatBytesHuman(demo.sramBytes)}</span>
+                    <span>{demo.binaryFileName}</span>
                     <span>·</span>
-                    <span>Flash {formatBytesHuman(demo.flashBytes)}</span>
+                    <span>0x{demo.flashAddress.toString(16)}</span>
                   </div>
                 </button>
               );
@@ -421,7 +584,7 @@ export function WebSerialFlasher({ locale }: WebSerialFlasherProps) {
             <div className="flex items-center justify-between border-b border-zinc-800 bg-[#12151f] px-4 py-2 font-mono text-xs text-zinc-300">
               <span>{selectedDemo.path}</span>
               <span className="text-zinc-500">
-                {selectedDemo.source.split("\n").length} lines · {selectedDemo.source.length}B
+                {selectedDemo.source.split("\n").length} lines
               </span>
             </div>
             <pre className="max-h-[260px] overflow-auto p-4 font-mono text-xs leading-6 whitespace-pre">
@@ -436,11 +599,11 @@ export function WebSerialFlasher({ locale }: WebSerialFlasherProps) {
           </div>
         )}
 
-        <div className="grid gap-4 rounded-xl border border-border bg-muted/25 p-4 md:grid-cols-12 md:items-end">
-          <div className="space-y-1.5 md:col-span-5">
+        <div className="grid gap-4 rounded-xl border border-border bg-muted/25 p-4 lg:grid-cols-12 lg:items-end">
+          <div className="space-y-1.5 lg:col-span-4">
             <label className="flex items-center gap-1.5 text-xs font-medium text-muted-foreground">
               <Cpu className="size-3.5" />
-              {locale === "zh" ? "2. 目标开发板 (board.blood)" : "2. Target Board (board.blood)"}
+              {locale === "zh" ? "2. 目标开发板" : "2. Target Board"}
             </label>
             <select
               aria-label="Target board for WebSerial flash"
@@ -450,16 +613,15 @@ export function WebSerialFlasher({ locale }: WebSerialFlasherProps) {
             >
               {BOARD_SPECS.map((b) => (
                 <option key={b.key} value={b.key}>
-                  {b.name} ({b.arch} · {b.sram} SRAM · {b.flash} Flash · {b.voltage})
+                  {b.name} ({b.arch} · {b.sram} / {b.flash} · {b.voltage})
                 </option>
               ))}
             </select>
           </div>
 
-          <div className="space-y-1.5 md:col-span-3">
-            <label className="flex items-center gap-1.5 text-xs font-medium text-muted-foreground">
-              <Plug className="size-3.5" />
-              {locale === "zh" ? "波特率 (Baud)" : "Baud Rate"}
+          <div className="space-y-1.5 lg:col-span-2">
+            <label className="text-xs font-medium text-muted-foreground">
+              {locale === "zh" ? "波特率" : "Baud Rate"}
             </label>
             <select
               aria-label="Serial baud rate"
@@ -475,21 +637,45 @@ export function WebSerialFlasher({ locale }: WebSerialFlasherProps) {
             </select>
           </div>
 
-          <div className="flex flex-wrap gap-2 md:col-span-4 md:justify-end">
+          <div className="flex items-center lg:col-span-2 lg:h-9">
+            <label className="inline-flex items-center gap-2 text-xs text-muted-foreground cursor-pointer select-none">
+              <input
+                type="checkbox"
+                checked={eraseAll}
+                onChange={(e) => setEraseAll(e.target.checked)}
+                className="size-3.5 rounded border-border accent-primary"
+              />
+              <span>{locale === "zh" ? "烧录前清空 Flash" : "Erase all flash"}</span>
+            </label>
+          </div>
+
+          <div className="flex flex-wrap gap-2 lg:col-span-4 lg:justify-end">
             <Button
-              onClick={() => void executeFlash(false)}
-              disabled={flashing || budgetBlocked || !port}
+              onClick={() => void handleInstallAndFlash()}
+              disabled={flashing || budgetBlocked || !webSerialAvailable}
             >
               <HardDriveUpload className="size-4" />
-              {locale === "zh" ? "烧录到设备" : "Flash Device"}
+              {flashing
+                ? locale === "zh"
+                  ? "正在烧录..."
+                  : "Flashing..."
+                : locale === "zh"
+                  ? "安装并烧录固件"
+                  : "Install & Flash"}
             </Button>
             <Button
-              variant="secondary"
-              onClick={() => void executeFlash(true)}
-              disabled={flashing || budgetBlocked}
+              variant={monitorOpen ? "destructive" : "secondary"}
+              onClick={() => void handleToggleMonitor()}
+              disabled={flashing || !webSerialAvailable}
             >
-              <Zap className="size-4" />
-              {locale === "zh" ? "模拟烧录演练" : "Dry-Run Flash"}
+              <Monitor className="size-4" />
+              {monitorOpen
+                ? locale === "zh"
+                  ? "断开监视器"
+                  : "Close Monitor"
+                : locale === "zh"
+                  ? "打开串口监视器"
+                  : "Open Serial Monitor"}
             </Button>
           </div>
         </div>
@@ -500,13 +686,13 @@ export function WebSerialFlasher({ locale }: WebSerialFlasherProps) {
               <ShieldAlert className="size-4 shrink-0" />
               <span>
                 {locale === "zh"
-                  ? `已拦截烧录：${selectedDemo.path} 超出 ${selectedBoard.name} 硬件容量上限`
-                  : `Flash blocked: ${selectedDemo.path} exceeds ${selectedBoard.name} hardware limits`}
+                  ? `已拦截烧录：固件超出 ${selectedBoard.name} 硬件内存上限`
+                  : `Flash blocked: firmware exceeds ${selectedBoard.name} hardware limits`}
               </span>
             </div>
             <div className="mt-1.5 font-mono">
               {flashOverflow &&
-                `Flash: ${formatBytesHuman(selectedDemo.flashBytes)} > ${formatBytesHuman(selectedBoard.flashBytes)} (+${formatBytesHuman(selectedDemo.flashBytes - selectedBoard.flashBytes)})  `}
+                `Flash: ${formatBytesHuman(activeBinarySize)} > ${formatBytesHuman(selectedBoard.flashBytes)} (+${formatBytesHuman(activeBinarySize - selectedBoard.flashBytes)})  `}
               {sramOverflow &&
                 `SRAM: ${formatBytesHuman(selectedDemo.sramBytes)} > ${formatBytesHuman(selectedBoard.sramBytes)} (+${formatBytesHuman(selectedDemo.sramBytes - selectedBoard.sramBytes)})`}
             </div>
@@ -516,7 +702,12 @@ export function WebSerialFlasher({ locale }: WebSerialFlasherProps) {
         <div className="space-y-2">
           <div className="flex items-center justify-between text-xs">
             <span className="font-mono text-muted-foreground">
-              {selectedBoard.name} · {formatVoltageV(selectedBoard.logicVoltageMv)} · {baudRate} bps
+              {selectedBoard.name} · {formatVoltageV(selectedBoard.logicVoltageMv)} ·{" "}
+              {localBinary
+                ? localBinary.name
+                : matchedReleaseAsset
+                  ? `${matchedReleaseAsset.name} (${matchedReleaseAsset.tag})`
+                  : selectedDemo.binaryFileName}
             </span>
             <span className="flex items-center gap-1.5 font-mono font-medium">
               {statusKind === "ok" && progress === 100 && (
@@ -540,35 +731,99 @@ export function WebSerialFlasher({ locale }: WebSerialFlasherProps) {
         </div>
 
         <div className="rounded-xl border border-zinc-800 bg-[#0c0e14] font-mono text-xs text-zinc-200 overflow-hidden">
-          <div className="flex items-center justify-between border-b border-zinc-800 bg-[#12151f] px-4 py-2 text-zinc-400">
-            <span>
-              {locale === "zh" ? "WebSerial 烧录与串口输出" : "WebSerial Flash & Device Console"}
-            </span>
-            {consoleLines.length > 0 && (
-              <button
-                type="button"
-                onClick={() => setConsoleLines([])}
-                className="text-[11px] text-zinc-400 hover:text-zinc-100 cursor-pointer"
-              >
-                {locale === "zh" ? "清空" : "Clear"}
-              </button>
-            )}
+          <div className="flex flex-wrap items-center justify-between gap-2 border-b border-zinc-800 bg-[#12151f] px-4 py-2 text-zinc-400">
+            <div className="flex items-center gap-2">
+              <span
+                className={`size-2 rounded-full ${
+                  monitorOpen ? "bg-emerald-400" : flashing ? "bg-amber-400" : "bg-zinc-600"
+                }`}
+              />
+              <span>
+                {locale === "zh"
+                  ? "实时串口监视器 & 烧录控制台"
+                  : "Live Serial Monitor & Flash Console"}
+              </span>
+            </div>
+            <div className="flex items-center gap-2">
+              {monitorOpen && (
+                <button
+                  type="button"
+                  onClick={() => void handleResetDevice()}
+                  className="inline-flex items-center gap-1 rounded px-2 py-0.5 text-[11px] text-zinc-300 hover:bg-zinc-800 cursor-pointer"
+                >
+                  <RotateCw className="size-3" />
+                  {locale === "zh" ? "复位设备" : "Reset"}
+                </button>
+              )}
+              {consoleLines.length > 0 && (
+                <button
+                  type="button"
+                  onClick={() => setConsoleLines([])}
+                  className="inline-flex items-center gap-1 rounded px-2 py-0.5 text-[11px] text-zinc-400 hover:bg-zinc-800 hover:text-zinc-100 cursor-pointer"
+                >
+                  <Trash2 className="size-3" />
+                  {locale === "zh" ? "清空" : "Clear"}
+                </button>
+              )}
+            </div>
           </div>
-          <div className="max-h-[200px] overflow-y-auto p-3.5 space-y-1">
+
+          <div className="h-[240px] overflow-y-auto p-3.5 space-y-1">
             {consoleLines.length === 0 ? (
               <div className="text-zinc-500">
                 {locale === "zh"
-                  ? "等待设备连接：点击“连接 WebSerial 设备”选择 USB 串口，或点击“模拟烧录演练”测试二进制分帧。"
-                  : "Waiting for device: click Connect USB Device to open Web Serial, or Dry-Run Flash to test binary framing."}
+                  ? "连接 USB 开发板后点击“安装并烧录固件”，烧录完成后将自动在此显示设备的实时串口输出；也可以直接点击“打开串口监视器”查看当前运行中的设备。"
+                  : "Connect your board over USB and click Install & Flash to write firmware via esptool-js and drop straight into live serial output, or click Open Serial Monitor directly."}
               </div>
             ) : (
               consoleLines.map((line, idx) => (
-                <div key={idx} className="break-all text-zinc-200">
+                <div
+                  key={idx}
+                  className={`break-all ${
+                    line.includes("TX |")
+                      ? "text-sky-300"
+                      : line.includes("RX |")
+                        ? "text-emerald-300"
+                        : "text-zinc-200"
+                  }`}
+                >
                   {line}
                 </div>
               ))
             )}
+            <div ref={consoleEndRef} />
           </div>
+
+          <form
+            onSubmit={(e) => void handleSendSerial(e)}
+            className="flex items-center gap-2 border-t border-zinc-800 bg-[#12151f] p-2.5"
+          >
+            <input
+              type="text"
+              value={txInput}
+              onChange={(e) => setTxInput(e.target.value)}
+              disabled={!monitorOpen}
+              placeholder={
+                monitorOpen
+                  ? locale === "zh"
+                    ? "输入串口指令发送给设备（回车发送）..."
+                    : "Type a serial command to send to device (Enter)..."
+                  : locale === "zh"
+                    ? "打开串口监视器后可直接向设备发送指令"
+                    : "Open Serial Monitor to send commands to device"
+              }
+              className="h-8 flex-1 rounded-md border border-zinc-800 bg-zinc-950 px-3 font-mono text-xs text-zinc-100 placeholder:text-zinc-600 outline-none focus:border-primary disabled:opacity-50"
+            />
+            <Button
+              type="submit"
+              size="sm"
+              variant="secondary"
+              disabled={!monitorOpen || txInput.length === 0}
+            >
+              <Send className="size-3.5" />
+              {locale === "zh" ? "发送" : "Send"}
+            </Button>
+          </form>
         </div>
       </CardContent>
     </Card>

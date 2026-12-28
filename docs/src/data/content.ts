@@ -561,9 +561,9 @@ export const COPY = {
       "直接在虚拟环境中编辑 Blood 代码、切换 monitor/board.blood 中的全部 20 款开发板，实时体验逐行内存增量、ESP8266 WiFi 扫描、过压告警与 20MB 溢出拦截。",
     localDemoTitle: "在本地终端运行内置演示",
     localDemoDesc: "安装完成后，也可以直接在仓库根目录启动真实 CLI 交互监视器：",
-    flasherTitle: "从 /demo 选择固件并通过 WebSerial 烧录",
+    flasherTitle: "一键烧录 /demo 固件并打开实时串口监视器",
     flasherSubtitle:
-      "插上你的 Arduino、ESP8266 或 ESP32 USB 数据线，直接从仓库 /demo 目录挑选示例固件，经硬件容量校验后通过浏览器 Web Serial 写入设备。",
+      "选择仓库 /demo 发布的官方固件镜像（自动关联 GitHub Releases），通过浏览器 Web Serial 直接烧录进你的开发板，并在同一页面实时查看设备运行日志与发送串口指令。",
     shortcutsTitle: "实时监视器快捷键",
     shortcutsSubtitle: "告别每次修改都手动点上传按钮，直接在串口日志中热重载或热重启设备。",
     boardsTitle: "内置开发板硬件规格与防护基线",
@@ -612,9 +612,9 @@ export const COPY = {
       "Edit Blood code directly in a virtual hardware sandbox, switch across all 20 boards from monitor/board.blood, run ESP8266 WiFi scan presets, and test over-voltage or 20MB flash overflow guards live.",
     localDemoTitle: "Run Built-in Demos Locally",
     localDemoDesc: "After installation, run the real interactive terminal monitor from the repo root:",
-    flasherTitle: "Select a /demo Firmware & Flash via WebSerial",
+    flasherTitle: "Flash /demo Firmware & Live Serial Monitor",
     flasherSubtitle:
-      "Plug in your Arduino, ESP8266, or ESP32 over USB, choose any firmware from /demo, pass the hardware memory guard, and stream it directly from your browser.",
+      "Pick an official /demo firmware release from GitHub Releases, flash it directly onto your device in the browser over Web Serial, and immediately monitor live boot output and send serial commands in the same panel.",
     shortcutsTitle: "Live Monitor Shortcuts",
     shortcutsSubtitle: "Stop clicking upload manually on every edit—trigger incremental reload or full restart straight from the monitor.",
     boardsTitle: "Built-in Board Profiles & Guard Baselines",
