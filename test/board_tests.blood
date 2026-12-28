@@ -1,0 +1,212 @@
+namespace tinyblood.test
+
+test "added board targets expose accurate hardware specs" {
+    let cases: Vec<(tinyblood.monitor.BoardTarget, tinyblood.monitor.BoardSpec)> = [
+        (
+            tinyblood.monitor.BoardTarget.ArduinoLeonardo,
+            tinyblood.monitor.BoardSpec {
+                name: "Arduino Leonardo",
+                arch: "avr",
+                sram_bytes: 2560,
+                flash_bytes: 28672,
+                logic_voltage_mv: 5000,
+                max_current_ma: 40,
+                default_baud: 115200,
+            },
+        ),
+        (
+            tinyblood.monitor.BoardTarget.ArduinoDue,
+            tinyblood.monitor.BoardSpec {
+                name: "Arduino Due",
+                arch: "thumbv7m",
+                sram_bytes: 98304,
+                flash_bytes: 524288,
+                logic_voltage_mv: 3300,
+                max_current_ma: 15,
+                default_baud: 115200,
+            },
+        ),
+        (
+            tinyblood.monitor.BoardTarget.ArduinoUnoR4,
+            tinyblood.monitor.BoardSpec {
+                name: "Arduino Uno R4",
+                arch: "thumbv7em",
+                sram_bytes: 32768,
+                flash_bytes: 262144,
+                logic_voltage_mv: 5000,
+                max_current_ma: 8,
+                default_baud: 115200,
+            },
+        ),
+        (
+            tinyblood.monitor.BoardTarget.ArduinoMkrWifi1010,
+            tinyblood.monitor.BoardSpec {
+                name: "Arduino MKR WiFi 1010",
+                arch: "thumbv6m",
+                sram_bytes: 32768,
+                flash_bytes: 262144,
+                logic_voltage_mv: 3300,
+                max_current_ma: 7,
+                default_baud: 115200,
+            },
+        ),
+        (
+            tinyblood.monitor.BoardTarget.Esp32C6,
+            tinyblood.monitor.BoardSpec {
+                name: "ESP32-C6",
+                arch: "riscv32",
+                sram_bytes: 524288,
+                flash_bytes: 4194304,
+                logic_voltage_mv: 3300,
+                max_current_ma: 40,
+                default_baud: 115200,
+            },
+        ),
+        (
+            tinyblood.monitor.BoardTarget.RaspberryPiPico,
+            tinyblood.monitor.BoardSpec {
+                name: "Raspberry Pi Pico",
+                arch: "thumbv6m",
+                sram_bytes: 270336,
+                flash_bytes: 2097152,
+                logic_voltage_mv: 3300,
+                max_current_ma: 12,
+                default_baud: 115200,
+            },
+        ),
+        (
+            tinyblood.monitor.BoardTarget.RaspberryPiPicoW,
+            tinyblood.monitor.BoardSpec {
+                name: "Raspberry Pi Pico W",
+                arch: "thumbv6m",
+                sram_bytes: 270336,
+                flash_bytes: 2097152,
+                logic_voltage_mv: 3300,
+                max_current_ma: 12,
+                default_baud: 115200,
+            },
+        ),
+        (
+            tinyblood.monitor.BoardTarget.Stm32F103,
+            tinyblood.monitor.BoardSpec {
+                name: "STM32F103 (Blue Pill)",
+                arch: "thumbv7m",
+                sram_bytes: 20480,
+                flash_bytes: 65536,
+                logic_voltage_mv: 3300,
+                max_current_ma: 20,
+                default_baud: 115200,
+            },
+        ),
+        (
+            tinyblood.monitor.BoardTarget.Stm32F411,
+            tinyblood.monitor.BoardSpec {
+                name: "STM32F411 (Black Pill)",
+                arch: "thumbv7em",
+                sram_bytes: 131072,
+                flash_bytes: 524288,
+                logic_voltage_mv: 3300,
+                max_current_ma: 20,
+                default_baud: 115200,
+            },
+        ),
+        (
+            tinyblood.monitor.BoardTarget.AdafruitFeatherNrf52840,
+            tinyblood.monitor.BoardSpec {
+                name: "Adafruit Feather nRF52840",
+                arch: "thumbv7em",
+                sram_bytes: 262144,
+                flash_bytes: 1048576,
+                logic_voltage_mv: 3300,
+                max_current_ma: 20,
+                default_baud: 115200,
+            },
+        ),
+        (
+            tinyblood.monitor.BoardTarget.Teensy41,
+            tinyblood.monitor.BoardSpec {
+                name: "Teensy 4.1",
+                arch: "thumbv7em",
+                sram_bytes: 1048576,
+                flash_bytes: 8388608,
+                logic_voltage_mv: 3300,
+                max_current_ma: 4,
+                default_baud: 115200,
+            },
+        ),
+        (
+            tinyblood.monitor.BoardTarget.Attiny85,
+            tinyblood.monitor.BoardSpec {
+                name: "ATtiny85",
+                arch: "avr",
+                sram_bytes: 512,
+                flash_bytes: 8192,
+                logic_voltage_mv: 5000,
+                max_current_ma: 40,
+                default_baud: 115200,
+            },
+        ),
+    ]
+
+    assert cases.len() == 12
+    for case in cases {
+        let board = case.0
+        let expected = case.1
+        assert board.spec() == expected
+    }
+}
+
+test "make_memory derives limits from the selected board spec" {
+    let pico = tinyblood.monitor.BoardTarget.RaspberryPiPico.make_memory(102400, 1048576)
+    assert pico.sram_used_bytes == 102400
+    assert pico.sram_total_bytes == 270336
+    assert pico.flash_used_bytes == 1048576
+    assert pico.flash_total_bytes == 2097152
+
+    let teensy = tinyblood.monitor.BoardTarget.Teensy41.make_memory(524288, 4194304)
+    assert teensy.sram_used_bytes == 524288
+    assert teensy.sram_total_bytes == 1048576
+    assert teensy.flash_used_bytes == 4194304
+    assert teensy.flash_total_bytes == 8388608
+
+    let attiny = tinyblood.monitor.BoardTarget.Attiny85.make_memory(256, 4096)
+    assert attiny.sram_total_bytes == 512
+    assert attiny.flash_total_bytes == 8192
+}
+
+test "all board specs are internally consistent" {
+    let boards: Vec<tinyblood.monitor.BoardTarget> = [
+        tinyblood.monitor.BoardTarget.ArduinoUno,
+        tinyblood.monitor.BoardTarget.ArduinoMega,
+        tinyblood.monitor.BoardTarget.ArduinoNano,
+        tinyblood.monitor.BoardTarget.ArduinoLeonardo,
+        tinyblood.monitor.BoardTarget.ArduinoDue,
+        tinyblood.monitor.BoardTarget.ArduinoUnoR4,
+        tinyblood.monitor.BoardTarget.ArduinoMkrWifi1010,
+        tinyblood.monitor.BoardTarget.Esp32,
+        tinyblood.monitor.BoardTarget.Esp32C3,
+        tinyblood.monitor.BoardTarget.Esp32S3,
+        tinyblood.monitor.BoardTarget.Esp32C6,
+        tinyblood.monitor.BoardTarget.Esp8266,
+        tinyblood.monitor.BoardTarget.RaspberryPiPico,
+        tinyblood.monitor.BoardTarget.RaspberryPiPicoW,
+        tinyblood.monitor.BoardTarget.Stm32F103,
+        tinyblood.monitor.BoardTarget.Stm32F411,
+        tinyblood.monitor.BoardTarget.AdafruitFeather,
+        tinyblood.monitor.BoardTarget.AdafruitFeatherNrf52840,
+        tinyblood.monitor.BoardTarget.Teensy41,
+        tinyblood.monitor.BoardTarget.Attiny85,
+    ]
+
+    assert boards.len() == 20
+    for board in boards {
+        let spec = board.spec()
+        assert !spec.name.is_empty()
+        assert !spec.arch.is_empty()
+        assert spec.sram_bytes > 0
+        assert spec.flash_bytes > spec.sram_bytes
+        assert spec.logic_voltage_mv == 3300 || spec.logic_voltage_mv == 5000
+        assert spec.max_current_ma > 0
+        assert spec.default_baud == 115200
+    }
+}
