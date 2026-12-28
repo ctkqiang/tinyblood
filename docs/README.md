@@ -1,22 +1,12 @@
-# TinyBlood Installation Docs & Interactive Sandbox Playground
+# TinyBlood API Reference, Installation & Sandbox Docs
 
 > Primary documentation: **English** ｜ 简体中文: [README.en.md](./README.en.md)
 
-This directory contains the TinyBlood developer guide, virtual hardware sandbox, and browser WebSerial firmware flasher.
+This directory contains the TinyBlood developer reference, virtual hardware sandbox, and browser WebSerial firmware flasher.
 
 ## 1. Install TinyBlood
 
-### Prerequisite
-
 Only the Blood CLI is required (no manual LLVM, Arduino IDE, or PlatformIO setup needed to start):
-
-```bash
-blood --help
-```
-
-### Add TinyBlood to Your Blood Project
-
-Use the latest GitHub Actions release tag from [GitHub Releases](https://github.com/ctkqiang/tinyblood/releases/latest) (the React docs site automatically resolves `@version` from the latest release):
 
 ```bash
 blood new my-firmware
@@ -25,147 +15,120 @@ blood pkg add github:ctkqiang/tinyblood@<latest-release>
 blood pkg lock
 ```
 
-Or clone this repository and verify locally:
+Verify locally with `blood check`, `blood test`, and `blood lint`.
 
-```bash
-blood check
-blood test
-blood lint
-```
+## 2. API Reference
 
-## 2. Package Usage Code Reference
+Blood has no `import` statements; reference every symbol directly via its dotted namespace path (`tinyblood.monitor.*`, `tinyblood.logger.*`, `tinyblood.i18n.*`).
 
-Blood uses dotted namespace paths with no `import` statements. Below are ready-to-use snippets covering the core `tinyblood` APIs.
+---
 
-### Session Setup & Per-Line Memory Logging
+### Namespace `tinyblood.monitor`
 
-```blood
-namespace app.sensor_monitor
+#### `MonitorSession` (`struct`, `monitor/session.blood`)
 
-pub fn run_sensor() fails { std.sys.IoError } {
-    provide { std.sys.Host, tinyblood.monitor.SimUploader } {
-        let session = tinyblood.monitor.MonitorSession.new(
-            "env-node",
-            .Esp32C3,
-            "/dev/cu.usbmodem101",
-        )
-        session.logger.set_threshold(75)
+Event-sourced serial monitor state machine holding board specs, per-line memory logger, pin telemetry rows, staged image guard, and audit events.
 
-        let l1 = session.ingest_line(.Info, "sensor.blood", 18, 24576, 212992, "i2c bus ready")
-        let l2 = session.ingest_line(.Warn, "sensor.blood", 34, 327680, 212992, "frame ring buffer allocated")
-        let summary = session.logger.format_report()
-        std.sys.Stdio.write_out("${l1}\n${l2}\n${summary}\n")?
-    }
-}
-```
+| Field | Type | Description |
+|---|---|---|
+| `firmware` | `str` | Firmware name attached to every log line and diagnostic |
+| `board` | `BoardTarget` | Target microcontroller supplying SRAM/Flash/voltage limits |
+| `port` | `str` | Serial device path (e.g. `"/dev/cu.usbmodem101"` or `"COM3"`) |
+| `baud` | `u32` | Active baud rate initialized from `board.spec().default_baud` |
+| `revision` | `u64` | Current firmware revision (starts at `1`, increments on upload) |
+| `logger` | `tinyblood.logger.FirmwareLogger` | Embedded per-line memory logger (Chinese default, 80% SRAM alert) |
+| `pin_rows` | `Vec<tinyblood.logger.HardwarePinRow>` | Latest per-pin hardware telemetry rows (upserted by `pin_label`) |
+| `staged` | `Option<StagedImage>` | Staged image metadata verified before upload |
+| `events` | `Vec<MonitorEvent>` | Append-only event history for replay and assertions |
+| `running` | `bool` | Active loop flag (set to `false` when `q` is handled) |
 
-### Hardware Pin Table & Over-Voltage Guard
+- **`MonitorSession.new(firmware: str, board: BoardTarget, port: str) -> MonitorSession`**
+  - `firmware: str` (read): Firmware identifier.
+  - `board: BoardTarget` (read): One of the 20 built-in board targets.
+  - `port: str` (read): Serial port path.
+  - **Returns**: Initialized `MonitorSession` with `revision == 1` and initial `MonitorEvent.SessionStarted`.
 
-```blood
-namespace app.pin_telemetry
+- **`MonitorSession.stage_image(mut session, sram_bytes: u64, flash_bytes: u64, file: str, line: u32, source_code: str) -> ()`**
+  - `sram_bytes: u64`: Staged SRAM footprint in bytes.
+  - `flash_bytes: u64`: Staged Flash image size in bytes.
+  - `file: str`, `line: u32`, `source_code: str`: Exact source location shown if overflow occurs.
+  - **Returns**: `()`; populates `session.staged`.
 
-pub fn inspect_pins() fails { std.sys.IoError } {
-    provide { std.sys.Host } {
-        let session = tinyblood.monitor.MonitorSession.new("motor-ctrl", .Esp32, "/dev/cu.usbserial-0")
-        let _ = session.record_pin_telemetry(
-            "GPIO2", "PIO0/SM0", 201, "PWM", 3280, 18, "DUTY 75%", 128,
-            "motor.blood", 27, "pwm.write(GPIO2, 75)",
-        )
-        let alert = session.record_pin_telemetry(
-            "GPIO5", "ADC1/CH5", 202, "ADC", 4950, 22, "SPIKE", 64,
-            "power.blood", 88, "adc.read_raw(GPIO5)",
-        )
-        std.sys.Stdio.write_out("${session.hardware_table()}\n")?
-        if alert is .Some(diag) {
-            std.sys.Stdio.write_out("${diag}\n")?
-        }
-    }
-}
-```
+- **`MonitorSession.record_pin_telemetry(mut session, pin_label: str, pio_channel: str, pid: u32, mode: str, voltage_mv: u32, current_ma: u32, signal_state: str, sram_bytes: u64, file: str, line: u32, source_code: str) -> Option<str>`**
+  - `pin_label: str`: Physical pin name and upsert key (e.g. `"GPIO5"`).
+  - `pio_channel: str`: PIO state machine or peripheral channel (e.g. `"ADC1/CH5"`).
+  - `pid: u32`: Firmware task/driver process ID.
+  - `mode: str`: Operating mode (`"PWM"`, `"ADC"`, `"UART"`, `"OUTPUT"`).
+  - `voltage_mv: u32`: Measured pin voltage in millivolts (e.g. `4950` for `4.95V`).
+  - `current_ma: u32`: Pin current in milliamperes.
+  - `signal_state: str`: Live signal state label (e.g. `"DUTY 75%"`).
+  - `sram_bytes: u64`: SRAM bytes held by the pin's driver/buffer.
+  - `file: str`, `line: u32`, `source_code: str`: Source location for over-voltage diagnostics.
+  - **Returns**: `.None` when `voltage_mv <= board.spec().logic_voltage_mv`, otherwise `.Some(formatted_diagnostic)` and emits `FaultDetected`.
 
-### Pre-Flash Flash & SRAM Overflow Guard
+- **`MonitorSession.ingest_line(mut session, level: LogLevel, file: str, line: u32, sram_used_bytes: u64, flash_used_bytes: u64, message: str) -> str needs { std.sys.Clock }`**
+  - `level: LogLevel`: Severity (`.Trace`, `.Debug`, `.Info`, `.Warn`, `.Error`, `.Fatal`).
+  - `file: str`, `line: u32`: Source file and line emitting the log.
+  - `sram_used_bytes: u64`, `flash_used_bytes: u64`: Current memory footprint in bytes.
+  - `message: str`: Log text.
+  - **Needs**: `std.sys.Clock` for millisecond timestamps.
+  - **Returns**: Localized formatted log line with percentages, signed deltas, and optional `[HIGH-MEM]` tag.
 
-```blood
-namespace app.budget_guard
+- **`MonitorSession.check_staged_budget(mut session) -> Option<LineDiagnostic>`**
+  - **Returns**: `.None` if no staged image or within limits; `.Some(LineDiagnostic)` on Flash or SRAM overflow.
 
-pub fn guard_flash() fails { std.sys.IoError } {
-    provide { std.sys.Host, tinyblood.monitor.SimUploader } {
-        let session = tinyblood.monitor.MonitorSession.new("edge-vision", .Esp32, "/dev/cu.usbserial-0")
-        session.stage_image(
-            98304,
-            20971520,
-            "model_weights.blood",
-            42,
-            "const WEIGHTS: [u8; 20971520] = include_bin(\"net.bin\")",
-        )
-        let out = session.trigger_upload(.HotRestart)
-        std.sys.Stdio.write_out("${out}\n")?
-    }
-}
-```
+- **`MonitorSession.trigger_upload(mut session, mode: UploadMode) -> str needs { Uploader, std.sys.Clock }`**
+  - `mode: UploadMode`: `.HotReload` (incremental, keeps logs) or `.HotRestart` (full flash & reset).
+  - **Needs**: `Uploader`, `std.sys.Clock`.
+  - **Returns**: Overflow block diagnostic if `staged` exceeds board limits, upload receipt log line on success, or localized failure message on `MonitorError`.
 
-### Custom Hardware Uploader Layer (`service` / `layer`)
+- **`MonitorSession.handle_input(mut session, raw: str) -> MonitorStep needs { Uploader, std.sys.Clock }`**
+  - `raw: str`: Terminal command (`r`, `R`, `t`, `m`, `l`, `c`, `h`, `q`).
+  - **Returns**: `MonitorStep { output: str, should_exit: bool, event_count: u64 }`.
 
-```blood
-namespace app.custom_uploader
+- **`MonitorSession.banner(session) -> str` / `help_text(session) -> str` / `hardware_table(session) -> str` / `locale(session) -> Locale`**
+  - Read-only localized view renderers and active locale accessor.
 
-pub layer BenchUploader: tinyblood.monitor.Uploader {
-    fn upload(
-        _firmware: str,
-        board: tinyblood.monitor.BoardTarget,
-        port: str,
-        mode: tinyblood.monitor.UploadMode,
-        revision: u64,
-    ) -> tinyblood.monitor.UploadReceipt fails { tinyblood.monitor.MonitorError } {
-        if port.is_empty() {
-            fail tinyblood.monitor.MonitorError.PortUnavailable { port: port.clone() }
-        }
-        let spec = board.spec()
-        let preserved = match mode {
-            .HotReload => true,
-            .HotRestart => false,
-        }
-        tinyblood.monitor.UploadReceipt {
-            mode,
-            revision,
-            duration_ms: 140,
-            sram_used_bytes: spec.sram_bytes / 6,
-            flash_used_bytes: spec.flash_bytes / 8,
-            preserved_state: preserved,
-        }
-    }
-}
-```
+#### `BoardTarget`, `BoardSpec`, `Uploader`, `SerialPort`, `parse_key`
 
-### Standalone Logger, Board Specs & Bilingual i18n
+- **`BoardTarget.spec(board: BoardTarget) -> BoardSpec`**: Returns `name`, `arch`, `sram_bytes`, `flash_bytes`, `logic_voltage_mv`, `max_current_ma`, and `default_baud`.
+- **`BoardTarget.make_memory(board: BoardTarget, sram_used_bytes: u64, flash_used_bytes: u64) -> MemorySnapshot`**: Builds a `MemorySnapshot` pre-filled with the board's exact SRAM and Flash totals.
+- **`service Uploader`**: `fn upload(firmware: str, board: BoardTarget, port: str, mode: UploadMode, revision: u64) -> UploadReceipt fails { MonitorError }`. Built-in layers: `SimUploader` and `FailingUploader`.
+- **`service SerialPort`**: `fn read_line() -> Option<str> fails { MonitorError }` and `fn write_line(data: str) -> () fails { MonitorError }`.
+- **`parse_key(raw: str) -> MonitorKey`**: Maps trimmed input (`"r"` -> `.HotReload`, `"R"` -> `.HotRestart`, `t/m/l/c/h/q` case-insensitive, else `.Unknown { raw }`).
 
-```blood
-namespace app.standalone
+---
 
-pub fn inspect_board_and_log() fails { std.sys.IoError } {
-    provide { std.sys.Host } {
-        let board = tinyblood.monitor.BoardTarget.RaspberryPiPicoW
-        let spec = board.spec()
-        let logger = tinyblood.logger.FirmwareLogger.default()
-        let src = tinyblood.logger.SourceLoc.new("pico-http", "net.blood", 52)
-        let entry = logger.record(250, .Info, src, board.make_memory(48128, 393216), "socket connected")
-        let zh_line = logger.format_entry(entry)
-        logger.set_locale(tinyblood.i18n.toggle_locale(logger.locale))
-        let en_line = logger.format_entry(entry)
-        std.sys.Stdio.write_out("${spec.name} (${spec.arch})\n${zh_line}\n${en_line}\n")?
-    }
-}
-```
+### Namespace `tinyblood.logger`
+
+- **`FirmwareLogger`**:
+  - `FirmwareLogger.new(locale: Locale) -> FirmwareLogger` / `FirmwareLogger.default() -> FirmwareLogger` (defaults to `.Zh`, threshold `80%`).
+  - `set_threshold(mut logger, threshold_percent: u64) -> ()` / `set_locale(mut logger, locale: Locale) -> ()` / `clear(mut logger) -> ()`.
+  - `record(mut logger, timestamp_ms: u64, level: LogLevel, source: SourceLoc, memory: MemorySnapshot, message: str) -> LogEntry`.
+  - `format_entry(logger, entry: LogEntry) -> str` / `memory_report(logger) -> MemoryReport` / `format_report(logger) -> str`.
+- **`MemorySnapshot`**:
+  - `MemorySnapshot.new(sram_used_bytes, sram_total_bytes, flash_used_bytes, flash_total_bytes) -> MemorySnapshot`.
+  - `sram_percent(m) -> u64`, `flash_percent(m) -> u64`, `sram_free_bytes(m) -> u64`, `is_sram_high(m, threshold_percent) -> bool`, `diff_from(current, previous) -> MemoryDelta`.
+- **Diagnostics & Formatting**:
+  - `check_memory_budget(board_name, board_sram_bytes, board_flash_bytes, sram_used_bytes, flash_used_bytes, source, source_code) -> Option<LineDiagnostic>`
+  - `check_pin_voltage(pin_label, voltage_mv, max_voltage_mv, source, source_code) -> Option<LineDiagnostic>`
+  - `format_line_diagnostic(locale: Locale, diag: LineDiagnostic) -> str`
+  - `render_hardware_table(locale: Locale, board_name: str, logic_voltage_mv: u32, rows: Vec<HardwarePinRow>) -> str`
+  - `format_voltage_v(mv: u32) -> str`, `format_size_human(bytes: u64) -> str`, `format_signed_bytes(delta: i64) -> str`
+
+---
+
+### Namespace `tinyblood.i18n`
+
+- **`Locale`**: `.Zh` (default) | `.En` (secondary).
+- **`default_locale() -> Locale`**: Always returns `.Zh`.
+- **`toggle_locale(locale: Locale) -> Locale`**: Flips `.Zh` <-> `.En`.
+- **`locale_code(locale: Locale) -> str`**: Returns `"zh"` or `"en"`.
+- **`text(locale: Locale, key: MessageKey) -> str`**: Exhaustive localized string lookup across all 56 `MessageKey` variants.
 
 ## 3. Interactive Sandbox Playground & Built-in Demos
 
-Beneath the installation guide, the docs site embeds a **virtual hardware sandbox** where developers can edit and run Blood firmware code in the browser:
-
-- Switch target boards (`ESP8266`, `ESP32`, `ESP32-C3`, `Arduino Uno`, `Adafruit Feather M4`)
-- Load presets including the **ESP8266 WiFi Scanner**, **4.95V Over-Voltage Alert**, and **20MB-on-4MB Flash Overflow Guard**
-- Trigger live `r` Hot Reload, `R` Hot Restart, Hardware Engineer Table View, and Memory Summary
-
-To run the real CLI demos locally from the repo root:
+Run the built-in CLI demos locally from the repo root:
 
 ```bash
 blood run tinyblood.demo.esp8266_wifi_scanner.main
