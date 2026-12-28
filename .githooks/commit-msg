@@ -1,0 +1,39 @@
+#!/usr/bin/env sh
+set -eu
+
+MSG_FILE="${1:-}"
+
+if [ -z "$MSG_FILE" ] || [ ! -f "$MSG_FILE" ]; then
+    exit 1
+fi
+
+CLEAN_MSG="$(grep -v '^#' "$MSG_FILE" || true)"
+
+SUBJECT="$(printf "%s\n" "$CLEAN_MSG" | head -n 1 | sed 's/^[[:space:]]*//;s/[[:space:]]*$//')"
+SUBJECT_PLAIN="$(printf "%s" "$SUBJECT" | sed 's/^\[ai-assisted\][[:space:]]*//')"
+SUBJECT_LEN="$(printf "%s" "$SUBJECT_PLAIN" | wc -c | tr -d ' ')"
+
+if [ "$SUBJECT_LEN" -lt 20 ]; then
+    printf "\n[commit-msg] Commit rejected: subject line is too short (%s chars, minimum 20).\n" "$SUBJECT_LEN" >&2
+    printf "[commit-msg] 提交被拒绝：提交标题过短（当前 %s 字符，至少需要 20 字符）。\n" "$SUBJECT_LEN" >&2
+    exit 1
+fi
+
+SECOND_LINE="$(printf "%s\n" "$CLEAN_MSG" | sed -n '2p' | sed 's/[[:space:]]//g')"
+if [ -n "$SECOND_LINE" ]; then
+    printf "\n[commit-msg] Commit rejected: leave a blank line between the subject and the detailed paragraph body.\n" >&2
+    printf "[commit-msg] 提交被拒绝：标题与详细说明段落之间必须空一行。\n" >&2
+    exit 1
+fi
+
+BODY="$(printf "%s\n" "$CLEAN_MSG" | tail -n +3 | tr '\n' ' ' | sed -E 's/[[:space:]]+/ /g;s/^ //;s/ $//')"
+BODY_LEN="$(printf "%s" "$BODY" | wc -c | tr -d ' ')"
+BODY_WORDS="$(printf "%s" "$BODY" | wc -w | tr -d ' ')"
+
+if [ "$BODY_LEN" -lt 120 ] || [ "$BODY_WORDS" -lt 20 ]; then
+    printf "\n[commit-msg] Commit rejected: commit body must be a full descriptive paragraph (minimum 120 chars and 20 words; got %s chars, %s words).\n" "$BODY_LEN" "$BODY_WORDS" >&2
+    printf "[commit-msg] 提交被拒绝：提交正文必须为完整的详细段落（至少 120 字符且不少于 20 个词；当前 %s 字符，%s 个词），禁止敷衍短提交。\n" "$BODY_LEN" "$BODY_WORDS" >&2
+    exit 1
+fi
+
+exit 0
