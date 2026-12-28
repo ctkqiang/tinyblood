@@ -1,0 +1,55 @@
+#!/usr/bin/env sh
+set -eu
+
+MSG_FILE="${1:-}"
+COMMIT_SOURCE="${2:-}"
+
+if [ -z "$MSG_FILE" ] || [ ! -f "$MSG_FILE" ]; then
+    exit 0
+fi
+
+case "$COMMIT_SOURCE" in
+    merge|squash|commit)
+        exit 0
+        ;;
+esac
+
+FIRST_LINE="$(head -n 1 "$MSG_FILE")"
+case "$FIRST_LINE" in
+    "[ai-assisted]"*|"[AI-ASSISTED]"*)
+        exit 0
+        ;;
+esac
+
+ANSWER="${TINYBLOOD_AI_ASSISTED:-}"
+
+if [ -z "$ANSWER" ] && [ -r /dev/tty ] && [ -w /dev/tty ]; then
+    while true; do
+        printf "Whether this commit is AI-assisted? (y/n): " > /dev/tty
+        if ! IFS= read -r ANSWER < /dev/tty; then
+            ANSWER="n"
+            break
+        fi
+        case "$ANSWER" in
+            y|Y|yes|YES|n|N|no|NO)
+                break
+                ;;
+            *)
+                printf "Please enter y or n.\n" > /dev/tty
+                ;;
+        esac
+    done
+fi
+
+case "$ANSWER" in
+    y|Y|yes|YES)
+        TMP_FILE="$(mktemp)"
+        {
+            printf "[ai-assisted] %s\n" "$FIRST_LINE"
+            tail -n +2 "$MSG_FILE"
+        } > "$TMP_FILE"
+        mv "$TMP_FILE" "$MSG_FILE"
+        ;;
+esac
+
+exit 0
