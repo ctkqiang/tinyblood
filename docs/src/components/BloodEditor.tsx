@@ -48,11 +48,11 @@ export function BloodEditor({
   };
 
   return (
-    <div className="relative flex flex-1 min-h-[360px] max-h-[440px] overflow-hidden bg-zinc-950 font-mono text-xs leading-6">
+    <div className="relative flex w-full h-[320px] overflow-hidden bg-[#0c0e14] font-mono text-[13px] leading-6">
       <div
         ref={gutterRef}
         aria-hidden="true"
-        className="select-none overflow-hidden border-r border-zinc-800/80 bg-zinc-950 px-3 py-3 text-right text-zinc-600"
+        className="w-12 shrink-0 select-none overflow-hidden border-r border-zinc-800/90 bg-[#090b10] px-3 py-3.5 text-right text-zinc-600"
       >
         {lines.map((_, idx) => {
           const lineNo = idx + 1;
@@ -72,7 +72,7 @@ export function BloodEditor({
         <pre
           ref={preRef}
           aria-hidden="true"
-          className="pointer-events-none absolute inset-0 m-0 overflow-hidden p-3 whitespace-pre font-mono text-xs leading-6"
+          className="pointer-events-none absolute inset-0 m-0 overflow-hidden p-3.5 whitespace-pre font-mono text-[13px] leading-6"
           style={{ tabSize: 4 }}
         >
           <code>
@@ -95,7 +95,7 @@ export function BloodEditor({
           autoCapitalize="off"
           autoCorrect="off"
           aria-label="TinyBlood sandbox code editor"
-          className="absolute inset-0 h-full w-full resize-none overflow-auto bg-transparent p-3 font-mono text-xs leading-6 text-transparent caret-zinc-100 outline-none whitespace-pre selection:bg-primary/35"
+          className="absolute inset-0 h-full w-full resize-none overflow-auto bg-transparent p-3.5 font-mono text-[13px] leading-6 text-transparent caret-zinc-100 outline-none whitespace-pre selection:bg-primary/35"
           style={{ tabSize: 4 }}
         />
       </div>
