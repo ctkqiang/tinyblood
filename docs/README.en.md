@@ -16,10 +16,12 @@ blood --help
 
 ### Add TinyBlood to Your Blood Project
 
+Use the latest GitHub Actions release tag from [GitHub Releases](https://github.com/ctkqiang/tinyblood/releases/latest) (the React docs site automatically resolves `@version` from the latest release):
+
 ```bash
 blood new my-firmware
 cd my-firmware
-blood pkg add github:<owner>/tinyblood@v0.1.0
+blood pkg add github:ctkqiang/tinyblood@<latest-release>
 blood pkg lock
 ```
 

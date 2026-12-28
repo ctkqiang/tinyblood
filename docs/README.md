@@ -16,10 +16,12 @@ blood --help
 
 ### 在你的 Blood 项目中添加依赖
 
+从 [GitHub Releases](https://github.com/ctkqiang/tinyblood/releases/latest) 获取最新的 GitHub Actions 发布版本号（文档站点会自动同步最新 `@version`）：
+
 ```bash
 blood new my-firmware
 cd my-firmware
-blood pkg add github:<owner>/tinyblood@v0.1.0
+blood pkg add github:ctkqiang/tinyblood@<latest-release>
 blood pkg lock
 ```
 
