@@ -1,69 +1,24 @@
-import { WIFI_NETWORKS, type Locale, type PinTelemetryRow, type WifiAp } from "@/data/content";
+import {
+  BOARD_SPECS,
+  WIFI_NETWORKS,
+  type BoardSpecRow,
+  type Locale,
+  type PinTelemetryRow,
+  type SandboxBoardKey,
+  type WifiAp,
+} from "@/data/content";
 
-export type SandboxBoardKey =
-  | "Esp8266"
-  | "Esp32"
-  | "Esp32C3"
-  | "ArduinoUno"
-  | "AdafruitFeather";
+export type { SandboxBoardKey };
 
-export interface SandboxBoardLimit {
-  key: SandboxBoardKey;
-  name: string;
-  arch: string;
-  sramBytes: number;
-  flashBytes: number;
-  logicVoltageMv: number;
-  maxCurrentMa: number;
-}
+export type SandboxBoardLimit = BoardSpecRow;
 
-export const SANDBOX_BOARDS: Record<SandboxBoardKey, SandboxBoardLimit> = {
-  Esp8266: {
-    key: "Esp8266",
-    name: "ESP8266",
-    arch: "xtensa32",
-    sramBytes: 81920,
-    flashBytes: 4194304,
-    logicVoltageMv: 3300,
-    maxCurrentMa: 12,
+export const SANDBOX_BOARDS: Record<SandboxBoardKey, SandboxBoardLimit> = BOARD_SPECS.reduce(
+  (acc, item) => {
+    acc[item.key] = item;
+    return acc;
   },
-  Esp32: {
-    key: "Esp32",
-    name: "ESP32",
-    arch: "xtensa32",
-    sramBytes: 532480,
-    flashBytes: 4194304,
-    logicVoltageMv: 3300,
-    maxCurrentMa: 40,
-  },
-  Esp32C3: {
-    key: "Esp32C3",
-    name: "ESP32-C3",
-    arch: "riscv32",
-    sramBytes: 409600,
-    flashBytes: 4194304,
-    logicVoltageMv: 3300,
-    maxCurrentMa: 40,
-  },
-  ArduinoUno: {
-    key: "ArduinoUno",
-    name: "Arduino Uno",
-    arch: "avr",
-    sramBytes: 2048,
-    flashBytes: 32256,
-    logicVoltageMv: 5000,
-    maxCurrentMa: 40,
-  },
-  AdafruitFeather: {
-    key: "AdafruitFeather",
-    name: "Adafruit Feather M4",
-    arch: "thumbv7em",
-    sramBytes: 196608,
-    flashBytes: 524288,
-    logicVoltageMv: 3300,
-    maxCurrentMa: 20,
-  },
-};
+  {} as Record<SandboxBoardKey, SandboxBoardLimit>
+);
 
 export interface SandboxPreset {
   id: string;

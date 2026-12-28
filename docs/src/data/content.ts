@@ -1,5 +1,36 @@
 export type Locale = "zh" | "en";
 
+export type BoardFamily =
+  | "Arduino"
+  | "ESP"
+  | "Raspberry Pi"
+  | "STM32"
+  | "Adafruit"
+  | "Teensy"
+  | "AVR";
+
+export type SandboxBoardKey =
+  | "ArduinoUno"
+  | "ArduinoMega"
+  | "ArduinoNano"
+  | "ArduinoLeonardo"
+  | "ArduinoDue"
+  | "ArduinoUnoR4"
+  | "ArduinoMkrWifi1010"
+  | "Esp32"
+  | "Esp32C3"
+  | "Esp32S3"
+  | "Esp32C6"
+  | "Esp8266"
+  | "RaspberryPiPico"
+  | "RaspberryPiPicoW"
+  | "Stm32F103"
+  | "Stm32F411"
+  | "AdafruitFeather"
+  | "AdafruitFeatherNrf52840"
+  | "Teensy41"
+  | "Attiny85";
+
 export interface WifiAp {
   ssid: string;
   bssid: string;
@@ -24,13 +55,19 @@ export interface PinTelemetryRow {
 }
 
 export interface BoardSpecRow {
+  key: SandboxBoardKey;
   name: string;
   arch: string;
+  sramBytes: number;
+  flashBytes: number;
+  logicVoltageMv: number;
+  maxCurrentMa: number;
+  defaultBaud: number;
   sram: string;
   flash: string;
   voltage: string;
   maxCurrent: string;
-  badge: "Arduino" | "ESP" | "Adafruit";
+  badge: BoardFamily;
 }
 
 export interface ShortcutItem {
@@ -82,44 +119,14 @@ export const WIFI_NETWORKS: WifiAp[] = [
 
 export const BOARD_SPECS: BoardSpecRow[] = [
   {
-    name: "ESP8266",
-    arch: "xtensa32",
-    sram: "80 KB",
-    flash: "4 MB",
-    voltage: "3.30V",
-    maxCurrent: "12 mA",
-    badge: "ESP",
-  },
-  {
-    name: "ESP32",
-    arch: "xtensa32",
-    sram: "520 KB",
-    flash: "4 MB",
-    voltage: "3.30V",
-    maxCurrent: "40 mA",
-    badge: "ESP",
-  },
-  {
-    name: "ESP32-C3",
-    arch: "riscv32",
-    sram: "400 KB",
-    flash: "4 MB",
-    voltage: "3.30V",
-    maxCurrent: "40 mA",
-    badge: "ESP",
-  },
-  {
-    name: "ESP32-S3",
-    arch: "xtensa32",
-    sram: "512 KB",
-    flash: "8 MB",
-    voltage: "3.30V",
-    maxCurrent: "40 mA",
-    badge: "ESP",
-  },
-  {
+    key: "ArduinoUno",
     name: "Arduino Uno",
     arch: "avr",
+    sramBytes: 2048,
+    flashBytes: 32256,
+    logicVoltageMv: 5000,
+    maxCurrentMa: 40,
+    defaultBaud: 115200,
     sram: "2 KB",
     flash: "31.5 KB",
     voltage: "5.00V",
@@ -127,8 +134,14 @@ export const BOARD_SPECS: BoardSpecRow[] = [
     badge: "Arduino",
   },
   {
+    key: "ArduinoMega",
     name: "Arduino Mega 2560",
     arch: "avr",
+    sramBytes: 8192,
+    flashBytes: 253952,
+    logicVoltageMv: 5000,
+    maxCurrentMa: 40,
+    defaultBaud: 115200,
     sram: "8 KB",
     flash: "248 KB",
     voltage: "5.00V",
@@ -136,8 +149,14 @@ export const BOARD_SPECS: BoardSpecRow[] = [
     badge: "Arduino",
   },
   {
+    key: "ArduinoNano",
     name: "Arduino Nano",
     arch: "avr",
+    sramBytes: 2048,
+    flashBytes: 30720,
+    logicVoltageMv: 5000,
+    maxCurrentMa: 40,
+    defaultBaud: 115200,
     sram: "2 KB",
     flash: "30 KB",
     voltage: "5.00V",
@@ -145,13 +164,259 @@ export const BOARD_SPECS: BoardSpecRow[] = [
     badge: "Arduino",
   },
   {
+    key: "ArduinoLeonardo",
+    name: "Arduino Leonardo",
+    arch: "avr",
+    sramBytes: 2560,
+    flashBytes: 28672,
+    logicVoltageMv: 5000,
+    maxCurrentMa: 40,
+    defaultBaud: 115200,
+    sram: "2.5 KB",
+    flash: "28 KB",
+    voltage: "5.00V",
+    maxCurrent: "40 mA",
+    badge: "Arduino",
+  },
+  {
+    key: "ArduinoDue",
+    name: "Arduino Due",
+    arch: "thumbv7m",
+    sramBytes: 98304,
+    flashBytes: 524288,
+    logicVoltageMv: 3300,
+    maxCurrentMa: 15,
+    defaultBaud: 115200,
+    sram: "96 KB",
+    flash: "512 KB",
+    voltage: "3.30V",
+    maxCurrent: "15 mA",
+    badge: "Arduino",
+  },
+  {
+    key: "ArduinoUnoR4",
+    name: "Arduino Uno R4",
+    arch: "thumbv7em",
+    sramBytes: 32768,
+    flashBytes: 262144,
+    logicVoltageMv: 5000,
+    maxCurrentMa: 8,
+    defaultBaud: 115200,
+    sram: "32 KB",
+    flash: "256 KB",
+    voltage: "5.00V",
+    maxCurrent: "8 mA",
+    badge: "Arduino",
+  },
+  {
+    key: "ArduinoMkrWifi1010",
+    name: "Arduino MKR WiFi 1010",
+    arch: "thumbv6m",
+    sramBytes: 32768,
+    flashBytes: 262144,
+    logicVoltageMv: 3300,
+    maxCurrentMa: 7,
+    defaultBaud: 115200,
+    sram: "32 KB",
+    flash: "256 KB",
+    voltage: "3.30V",
+    maxCurrent: "7 mA",
+    badge: "Arduino",
+  },
+  {
+    key: "Esp32",
+    name: "ESP32",
+    arch: "xtensa32",
+    sramBytes: 532480,
+    flashBytes: 4194304,
+    logicVoltageMv: 3300,
+    maxCurrentMa: 40,
+    defaultBaud: 115200,
+    sram: "520 KB",
+    flash: "4 MB",
+    voltage: "3.30V",
+    maxCurrent: "40 mA",
+    badge: "ESP",
+  },
+  {
+    key: "Esp32C3",
+    name: "ESP32-C3",
+    arch: "riscv32",
+    sramBytes: 409600,
+    flashBytes: 4194304,
+    logicVoltageMv: 3300,
+    maxCurrentMa: 40,
+    defaultBaud: 115200,
+    sram: "400 KB",
+    flash: "4 MB",
+    voltage: "3.30V",
+    maxCurrent: "40 mA",
+    badge: "ESP",
+  },
+  {
+    key: "Esp32S3",
+    name: "ESP32-S3",
+    arch: "xtensa32",
+    sramBytes: 524288,
+    flashBytes: 8388608,
+    logicVoltageMv: 3300,
+    maxCurrentMa: 40,
+    defaultBaud: 115200,
+    sram: "512 KB",
+    flash: "8 MB",
+    voltage: "3.30V",
+    maxCurrent: "40 mA",
+    badge: "ESP",
+  },
+  {
+    key: "Esp32C6",
+    name: "ESP32-C6",
+    arch: "riscv32",
+    sramBytes: 524288,
+    flashBytes: 4194304,
+    logicVoltageMv: 3300,
+    maxCurrentMa: 40,
+    defaultBaud: 115200,
+    sram: "512 KB",
+    flash: "4 MB",
+    voltage: "3.30V",
+    maxCurrent: "40 mA",
+    badge: "ESP",
+  },
+  {
+    key: "Esp8266",
+    name: "ESP8266",
+    arch: "xtensa32",
+    sramBytes: 81920,
+    flashBytes: 4194304,
+    logicVoltageMv: 3300,
+    maxCurrentMa: 12,
+    defaultBaud: 115200,
+    sram: "80 KB",
+    flash: "4 MB",
+    voltage: "3.30V",
+    maxCurrent: "12 mA",
+    badge: "ESP",
+  },
+  {
+    key: "RaspberryPiPico",
+    name: "Raspberry Pi Pico",
+    arch: "thumbv6m",
+    sramBytes: 270336,
+    flashBytes: 2097152,
+    logicVoltageMv: 3300,
+    maxCurrentMa: 12,
+    defaultBaud: 115200,
+    sram: "264 KB",
+    flash: "2 MB",
+    voltage: "3.30V",
+    maxCurrent: "12 mA",
+    badge: "Raspberry Pi",
+  },
+  {
+    key: "RaspberryPiPicoW",
+    name: "Raspberry Pi Pico W",
+    arch: "thumbv6m",
+    sramBytes: 270336,
+    flashBytes: 2097152,
+    logicVoltageMv: 3300,
+    maxCurrentMa: 12,
+    defaultBaud: 115200,
+    sram: "264 KB",
+    flash: "2 MB",
+    voltage: "3.30V",
+    maxCurrent: "12 mA",
+    badge: "Raspberry Pi",
+  },
+  {
+    key: "Stm32F103",
+    name: "STM32F103 (Blue Pill)",
+    arch: "thumbv7m",
+    sramBytes: 20480,
+    flashBytes: 65536,
+    logicVoltageMv: 3300,
+    maxCurrentMa: 20,
+    defaultBaud: 115200,
+    sram: "20 KB",
+    flash: "64 KB",
+    voltage: "3.30V",
+    maxCurrent: "20 mA",
+    badge: "STM32",
+  },
+  {
+    key: "Stm32F411",
+    name: "STM32F411 (Black Pill)",
+    arch: "thumbv7em",
+    sramBytes: 131072,
+    flashBytes: 524288,
+    logicVoltageMv: 3300,
+    maxCurrentMa: 20,
+    defaultBaud: 115200,
+    sram: "128 KB",
+    flash: "512 KB",
+    voltage: "3.30V",
+    maxCurrent: "20 mA",
+    badge: "STM32",
+  },
+  {
+    key: "AdafruitFeather",
     name: "Adafruit Feather M4",
     arch: "thumbv7em",
+    sramBytes: 196608,
+    flashBytes: 524288,
+    logicVoltageMv: 3300,
+    maxCurrentMa: 20,
+    defaultBaud: 115200,
     sram: "192 KB",
     flash: "512 KB",
     voltage: "3.30V",
     maxCurrent: "20 mA",
     badge: "Adafruit",
+  },
+  {
+    key: "AdafruitFeatherNrf52840",
+    name: "Adafruit Feather nRF52840",
+    arch: "thumbv7em",
+    sramBytes: 262144,
+    flashBytes: 1048576,
+    logicVoltageMv: 3300,
+    maxCurrentMa: 20,
+    defaultBaud: 115200,
+    sram: "256 KB",
+    flash: "1 MB",
+    voltage: "3.30V",
+    maxCurrent: "20 mA",
+    badge: "Adafruit",
+  },
+  {
+    key: "Teensy41",
+    name: "Teensy 4.1",
+    arch: "thumbv7em",
+    sramBytes: 1048576,
+    flashBytes: 8388608,
+    logicVoltageMv: 3300,
+    maxCurrentMa: 4,
+    defaultBaud: 115200,
+    sram: "1 MB",
+    flash: "8 MB",
+    voltage: "3.30V",
+    maxCurrent: "4 mA",
+    badge: "Teensy",
+  },
+  {
+    key: "Attiny85",
+    name: "ATtiny85",
+    arch: "avr",
+    sramBytes: 512,
+    flashBytes: 8192,
+    logicVoltageMv: 5000,
+    maxCurrentMa: 40,
+    defaultBaud: 115200,
+    sram: "512 B",
+    flash: "8 KB",
+    voltage: "5.00V",
+    maxCurrent: "40 mA",
+    badge: "AVR",
   },
 ];
 
@@ -227,7 +492,7 @@ export const COPY = {
     navShortcuts: "快捷键",
     navBoards: "开发板",
     navDeploy: "静态部署",
-    heroBadge: "TinyBlood · 面向 Arduino / ESP / Adafruit 的 Blood 嵌入式包",
+    heroBadge: "TinyBlood · 面向 Arduino / ESP / Pico / STM32 / Adafruit / Teensy 的嵌入式包",
     heroTitle: "只需安装一个 Blood 包，实时开发、监控与热更新嵌入式固件",
     heroDesc:
       "无需手动折腾 LLVM 或外部 IDE。安装 TinyBlood 即可获得逐行 SRAM/Flash 内存日志、硬件工程师电压/PIO/PID 实时表格、烧录前容量溢出拦截，以及下方自带模拟环境的在线沙盒。",
@@ -246,15 +511,16 @@ export const COPY = {
     installStep4Desc: "Blood 无 import 语句，直接通过点路径调用 tinyblood.* 并用 provide 注入硬件或模拟层。",
     playgroundTitle: "在线沙盒演练场（模拟硬件环境）",
     playgroundSubtitle:
-      "直接在虚拟环境中编辑 Blood 代码、切换 ESP8266 / ESP32 / Arduino Uno 开发板，实时体验逐行内存增量、ESP8266 WiFi 扫描、过压告警与 20MB 溢出拦截。",
+      "直接在虚拟环境中编辑 Blood 代码、切换 monitor/board.blood 中的全部 20 款开发板，实时体验逐行内存增量、ESP8266 WiFi 扫描、过压告警与 20MB 溢出拦截。",
     localDemoTitle: "在本地终端运行内置演示",
     localDemoDesc: "安装完成后，也可以直接在仓库根目录启动真实 CLI 交互监视器：",
     shortcutsTitle: "实时监视器快捷键",
     shortcutsSubtitle: "告别每次修改都手动点上传按钮，直接在串口日志中热重载或热重启设备。",
-    boardsTitle: "内置开发板硬件规格与防护基线",
-    boardsSubtitle: "每个目标板自带精确的 SRAM、Flash 与逻辑耐压上限，烧录前自动校验。",
+    boardsTitle: "内置开发板硬件规格与防护基线（共 20 款）",
+    boardsSubtitle: "完整同步自 monitor/board.blood，每个目标板自带精确的 SRAM、Flash 与逻辑耐压上限，烧录前自动校验。",
     deployTitle: "部署到 GitHub Pages 或 AWS S3",
     deploySubtitle: "本文档基于 React + TypeScript + Vite + shadcn/ui 构建，已配置相对路径 base: './'，可直接托管在任意静态存储。",
+    colTarget: "Blood 枚举",
     colBoard: "开发板",
     colFamily: "生态",
     colArch: "架构",
@@ -262,6 +528,8 @@ export const COPY = {
     colFlash: "Flash 上限",
     colVolt: "逻辑电压",
     colCurr: "单脚上限",
+    colBaud: "默认波特率",
+    allFamilies: "全部",
     copied: "已复制",
     copy: "复制",
     footerNote: "TinyBlood · 纯英文零注释 Blood 源码 · 默认中文 / 辅助英文文档与监视器界面",
@@ -273,7 +541,7 @@ export const COPY = {
     navShortcuts: "Shortcuts",
     navBoards: "Boards",
     navDeploy: "Deploy",
-    heroBadge: "TinyBlood · Embedded Blood Package for Arduino / ESP / Adafruit",
+    heroBadge: "TinyBlood · Embedded Blood Package for Arduino / ESP / Pico / STM32 / Adafruit / Teensy",
     heroTitle: "Install One Blood Package. Build, Inspect & Hot-Reload Embedded Firmware.",
     heroDesc:
       "No manual LLVM or Arduino IDE setup required to get started. TinyBlood gives you per-line SRAM/Flash logs, hardware engineer voltage/PIO/PID table views, pre-flash overflow guards, and an interactive sandbox below.",
@@ -292,15 +560,16 @@ export const COPY = {
     installStep4Desc: "Blood uses dotted paths with no imports; wire real or simulated hardware via provide.",
     playgroundTitle: "Interactive Sandbox Playground (Virtual Hardware)",
     playgroundSubtitle:
-      "Edit Blood code directly in a fake hardware sandbox, switch target boards, run ESP8266 WiFi scan presets, and test over-voltage or 20MB flash overflow guards live.",
+      "Edit Blood code directly in a virtual hardware sandbox, switch across all 20 boards from monitor/board.blood, run ESP8266 WiFi scan presets, and test over-voltage or 20MB flash overflow guards live.",
     localDemoTitle: "Run Built-in Demos Locally",
     localDemoDesc: "After installation, run the real interactive terminal monitor from the repo root:",
     shortcutsTitle: "Live Monitor Shortcuts",
     shortcutsSubtitle: "Stop clicking upload manually on every edit—trigger incremental reload or full restart straight from the monitor.",
-    boardsTitle: "Built-in Board Profiles & Guard Baselines",
-    boardsSubtitle: "Every target profile enforces exact SRAM, Flash, and logic voltage limits before flashing.",
+    boardsTitle: "Built-in Board Profiles & Guard Baselines (20 Boards)",
+    boardsSubtitle: "Synced directly from monitor/board.blood. Every target enforces exact SRAM, Flash, and logic voltage limits before flashing.",
     deployTitle: "Deploy to GitHub Pages or AWS S3",
     deploySubtitle: "Built with React + TypeScript + Vite + shadcn/ui using relative base './' for zero-config static hosting.",
+    colTarget: "BoardTarget",
     colBoard: "Board",
     colFamily: "Family",
     colArch: "Arch",
@@ -308,6 +577,8 @@ export const COPY = {
     colFlash: "Flash Limit",
     colVolt: "Logic Voltage",
     colCurr: "Pin Current",
+    colBaud: "Baud",
+    allFamilies: "All",
     copied: "Copied",
     copy: "Copy",
     footerNote: "TinyBlood · Pure English zero-comment Blood source · Chinese-default / English-secondary docs & monitor UX",

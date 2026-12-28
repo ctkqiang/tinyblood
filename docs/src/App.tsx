@@ -36,16 +36,33 @@ import {
   COPY,
   SHORTCUTS,
   STARTER_BLOOD_CODE,
+  type BoardFamily,
   type Locale,
 } from "@/data/content";
 import { REPO_NAME, REPO_OWNER, useLatestRelease } from "@/lib/release";
 
+const BOARD_FAMILIES: Array<"All" | BoardFamily> = [
+  "All",
+  "Arduino",
+  "ESP",
+  "Raspberry Pi",
+  "STM32",
+  "Adafruit",
+  "Teensy",
+  "AVR",
+];
+
 export default function App() {
   const [locale, setLocale] = useState<Locale>("zh");
   const [dark, setDark] = useState(true);
+  const [selectedFamily, setSelectedFamily] = useState<"All" | BoardFamily>("All");
   const release = useLatestRelease();
   const pkgSpec = `github:${REPO_OWNER}/${REPO_NAME}@${release.tag}`;
   const t = COPY[locale];
+  const visibleBoards =
+    selectedFamily === "All"
+      ? BOARD_SPECS
+      : BOARD_SPECS.filter((board) => board.badge === selectedFamily);
 
   useEffect(() => {
     document.documentElement.classList.toggle("dark", dark);
@@ -327,10 +344,35 @@ export default function App() {
               </p>
             </div>
 
+            <div className="mb-5 flex flex-wrap gap-2">
+              {BOARD_FAMILIES.map((family) => {
+                const count =
+                  family === "All"
+                    ? BOARD_SPECS.length
+                    : BOARD_SPECS.filter((b) => b.badge === family).length;
+                const active = selectedFamily === family;
+                return (
+                  <button
+                    key={family}
+                    type="button"
+                    onClick={() => setSelectedFamily(family)}
+                    className={`rounded-lg border px-3 py-1.5 text-xs font-medium transition-colors cursor-pointer ${
+                      active
+                        ? "border-primary bg-primary/15 text-foreground"
+                        : "border-border bg-card text-muted-foreground hover:text-foreground"
+                    }`}
+                  >
+                    {family === "All" ? t.allFamilies : family} ({count})
+                  </button>
+                );
+              })}
+            </div>
+
             <Card className="overflow-hidden">
               <Table>
                 <TableHeader className="bg-muted/50">
                   <TableRow>
+                    <TableHead>{t.colTarget}</TableHead>
                     <TableHead>{t.colBoard}</TableHead>
                     <TableHead>{t.colFamily}</TableHead>
                     <TableHead>{t.colArch}</TableHead>
@@ -338,20 +380,26 @@ export default function App() {
                     <TableHead>{t.colFlash}</TableHead>
                     <TableHead>{t.colVolt}</TableHead>
                     <TableHead>{t.colCurr}</TableHead>
+                    <TableHead>{t.colBaud}</TableHead>
                   </TableRow>
                 </TableHeader>
                 <TableBody>
-                  {BOARD_SPECS.map((board) => (
-                    <TableRow key={board.name}>
+                  {visibleBoards.map((board) => (
+                    <TableRow key={board.key}>
+                      <TableCell className="font-mono text-xs text-primary">
+                        .{board.key}
+                      </TableCell>
                       <TableCell className="font-semibold">{board.name}</TableCell>
                       <TableCell>
                         <Badge
                           variant={
                             board.badge === "ESP"
                               ? "default"
-                              : board.badge === "Arduino"
+                              : board.badge === "Arduino" || board.badge === "AVR"
                                 ? "success"
-                                : "secondary"
+                                : board.badge === "Raspberry Pi" || board.badge === "STM32"
+                                  ? "warning"
+                                  : "secondary"
                           }
                         >
                           {board.badge}
@@ -362,6 +410,9 @@ export default function App() {
                       <TableCell className="font-mono text-xs">{board.flash}</TableCell>
                       <TableCell className="font-mono text-xs">{board.voltage}</TableCell>
                       <TableCell className="font-mono text-xs">{board.maxCurrent}</TableCell>
+                      <TableCell className="font-mono text-xs text-muted-foreground">
+                        {board.defaultBaud}
+                      </TableCell>
                     </TableRow>
                   ))}
                 </TableBody>

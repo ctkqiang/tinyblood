@@ -23,7 +23,7 @@ import {
   TableRow,
 } from "@/components/ui/table";
 import { Tabs, TabsContent, TabsList, TabsTrigger } from "@/components/ui/tabs";
-import { type Locale } from "@/data/content";
+import { BOARD_SPECS, type Locale } from "@/data/content";
 import {
   SANDBOX_BOARDS,
   SANDBOX_PRESETS,
@@ -38,12 +38,13 @@ interface TerminalDemoProps {
   locale: Locale;
 }
 
-const BOARD_KEYS: SandboxBoardKey[] = [
+const QUICK_BOARDS: SandboxBoardKey[] = [
   "Esp8266",
   "Esp32",
   "Esp32C3",
   "ArduinoUno",
-  "AdafruitFeather",
+  "RaspberryPiPico",
+  "Attiny85",
 ];
 
 export function TerminalDemo({ locale }: TerminalDemoProps) {
@@ -154,7 +155,7 @@ export function TerminalDemo({ locale }: TerminalDemoProps) {
             <span className="text-xs font-medium text-muted-foreground mr-1">
               {locale === "zh" ? "目标模拟开发板：" : "Target Board:"}
             </span>
-            {BOARD_KEYS.map((key) => {
+            {QUICK_BOARDS.map((key) => {
               const b = SANDBOX_BOARDS[key];
               return (
                 <button
@@ -174,6 +175,21 @@ export function TerminalDemo({ locale }: TerminalDemoProps) {
                 </button>
               );
             })}
+            <select
+              aria-label="Select target board"
+              value={boardKey}
+              onChange={(e) => {
+                setBoardKey(e.target.value as SandboxBoardKey);
+                setUploadAction(undefined);
+              }}
+              className="rounded-md border border-border bg-background px-2.5 py-1 text-xs font-mono text-foreground outline-none focus:border-primary cursor-pointer"
+            >
+              {BOARD_SPECS.map((board) => (
+                <option key={board.key} value={board.key}>
+                  {board.name} ({board.sram} / {board.flash})
+                </option>
+              ))}
+            </select>
           </div>
 
           <div className="flex flex-wrap items-center gap-2">
