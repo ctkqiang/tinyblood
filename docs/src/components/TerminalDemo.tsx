@@ -11,6 +11,7 @@ import {
   Wifi,
 } from "lucide-react";
 import { Badge } from "@/components/ui/badge";
+import { BloodEditor } from "@/components/BloodEditor";
 import { Button } from "@/components/ui/button";
 import { Card, CardContent, CardHeader } from "@/components/ui/card";
 import {
@@ -59,7 +60,10 @@ export function TerminalDemo({ locale }: TerminalDemoProps) {
     [code, boardKey, revision, locale, runId, uploadAction]
   );
 
-  const lineCount = useMemo(() => code.split("\n").length, [code]);
+  const faultLines = useMemo(
+    () => result.faults.map((f) => f.line),
+    [result.faults]
+  );
 
   const selectPreset = (id: string) => {
     const preset = SANDBOX_PRESETS.find((p) => p.id === id);
@@ -198,20 +202,7 @@ export function TerminalDemo({ locale }: TerminalDemoProps) {
                   : "Edit voltage or memory values & hit Run"}
               </span>
             </div>
-            <div className="relative flex flex-1 min-h-[340px]">
-              <div className="select-none border-r border-zinc-800/80 bg-zinc-950 px-3 py-3 text-right font-mono text-xs leading-6 text-zinc-600">
-                {Array.from({ length: lineCount }, (_, idx) => (
-                  <div key={idx + 1}>{idx + 1}</div>
-                ))}
-              </div>
-              <textarea
-                value={code}
-                onChange={(e) => setCode(e.target.value)}
-                spellCheck={false}
-                aria-label="TinyBlood sandbox code editor"
-                className="w-full flex-1 resize-none bg-zinc-950 p-3 font-mono text-xs leading-6 text-zinc-100 outline-none"
-              />
-            </div>
+            <BloodEditor value={code} onChange={setCode} faultLines={faultLines} />
           </div>
 
           <div className="p-4 sm:p-5 lg:col-span-7">

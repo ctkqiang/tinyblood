@@ -1,11 +1,13 @@
-import { useState } from "react";
+import { useMemo, useState } from "react";
 import { Check, Copy, Terminal } from "lucide-react";
 import { Button } from "@/components/ui/button";
+import { tokenClass, tokenizeBlood } from "@/lib/highlight";
 import { cn } from "@/lib/utils";
 
 interface CodeBlockProps {
   code: string;
   label?: string;
+  language?: "blood" | "shell";
   copyText: string;
   copiedText: string;
   className?: string;
@@ -14,11 +16,14 @@ interface CodeBlockProps {
 export function CodeBlock({
   code,
   label,
+  language,
   copyText,
   copiedText,
   className,
 }: CodeBlockProps) {
   const [copied, setCopied] = useState(false);
+  const isBlood = language === "blood" || (label?.endsWith(".blood") ?? false);
+  const tokens = useMemo(() => (isBlood ? tokenizeBlood(code) : null), [code, isBlood]);
 
   const handleCopy = async () => {
     try {
@@ -62,7 +67,15 @@ export function CodeBlock({
         </Button>
       </div>
       <pre className="overflow-x-auto p-4 text-xs leading-6 text-zinc-100 sm:text-[13px]">
-        <code>{code}</code>
+        <code>
+          {tokens
+            ? tokens.map((tok, idx) => (
+                <span key={idx} className={tokenClass(tok.kind)}>
+                  {tok.value}
+                </span>
+              ))
+            : code}
+        </code>
       </pre>
     </div>
   );
