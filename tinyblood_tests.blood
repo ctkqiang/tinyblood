@@ -129,7 +129,7 @@ test "blocks 20MB firmware upload on 4MB ESP32 and pinpoints exact line" {
     }
 }
 
-test "flutter-style keys distinguish r hot reload R hot restart and t table" {
+test "monitor keys distinguish r hot reload R hot restart and t table" {
     assert tinyblood.monitor.parse_key("r") == tinyblood.monitor.MonitorKey.HotReload
     assert tinyblood.monitor.parse_key("R") == tinyblood.monitor.MonitorKey.HotRestart
     assert tinyblood.monitor.parse_key("t") == tinyblood.monitor.MonitorKey.ShowHardwareTable
