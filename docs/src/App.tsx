@@ -5,7 +5,6 @@ import {
   Cpu,
   Download,
   ExternalLink,
-  Flame,
   Keyboard,
   Languages,
   Moon,
@@ -14,6 +13,7 @@ import {
 } from "lucide-react";
 import { CodeBlock } from "@/components/CodeBlock";
 import { TerminalDemo } from "@/components/TerminalDemo";
+import { TinyBloodLogo } from "@/components/TinyBloodLogo";
 import { Badge } from "@/components/ui/badge";
 import { Button } from "@/components/ui/button";
 import {
@@ -60,9 +60,7 @@ export default function App() {
       <header className="sticky top-0 z-40 border-b border-border/80 bg-background/85 backdrop-blur-md">
         <div className="mx-auto flex h-16 max-w-6xl items-center justify-between px-4 sm:px-6">
           <a href="#top" className="flex items-center gap-2.5">
-            <div className="flex size-8 items-center justify-center rounded-lg bg-primary text-primary-foreground shadow-sm">
-              <Flame className="size-4" />
-            </div>
+            <TinyBloodLogo className="size-9" />
             <div className="flex flex-col">
               <span className="text-sm font-bold tracking-tight">TinyBlood</span>
               <span className="text-[11px] text-muted-foreground">{t.brandSub}</span>
@@ -429,8 +427,9 @@ export default function App() {
       </main>
 
       <footer className="border-t border-border/70 py-8">
-        <div className="mx-auto max-w-6xl px-4 text-center text-xs text-muted-foreground sm:px-6">
-          {t.footerNote}
+        <div className="mx-auto flex max-w-6xl items-center justify-center gap-2.5 px-4 text-center text-xs text-muted-foreground sm:px-6">
+          <TinyBloodLogo className="size-5" />
+          <span>{t.footerNote}</span>
         </div>
       </footer>
     </div>
