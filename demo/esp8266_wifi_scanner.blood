@@ -1,0 +1,338 @@
+namespace tinyblood.demo.esp8266_wifi_scanner
+
+@derive(Copy, Eq, Show)
+pub enum WifiAuthMode {
+    Open,
+    Wep,
+    WpaPsk,
+    Wpa2Psk,
+    WpaWpa2Psk,
+    Wpa3Sae,
+}
+
+pub fn WifiAuthMode.label(mode: WifiAuthMode) -> str {
+    match mode {
+        .Open => "OPEN",
+        .Wep => "WEP",
+        .WpaPsk => "WPA-PSK",
+        .Wpa2Psk => "WPA2-PSK",
+        .WpaWpa2Psk => "WPA/WPA2",
+        .Wpa3Sae => "WPA3-SAE",
+    }
+}
+
+@derive(Eq, Show)
+pub struct WifiNetwork {
+    pub ssid: str,
+    pub bssid: str,
+    pub channel: u8,
+    pub rssi_dbm: i32,
+    pub auth: WifiAuthMode,
+    pub hidden: bool,
+}
+
+@derive(Copy, Eq, Show)
+pub enum ScanError {
+    RadioBusy,
+    RadioDisabled,
+    Timeout,
+}
+
+pub service WifiRadio {
+    fn scan_networks() -> Vec<WifiNetwork> fails { ScanError };
+}
+
+pub layer SimEsp8266Radio: WifiRadio {
+    fn scan_networks() -> Vec<WifiNetwork> fails { ScanError } {
+        let nets: Vec<WifiNetwork> = []
+        nets.push(WifiNetwork {
+            ssid: "Lab-ESP-2.4G",
+            bssid: "A4:CF:12:8B:31:04",
+            channel: 6,
+            rssi_dbm: -42,
+            auth: .Wpa2Psk,
+            hidden: false,
+        })
+        nets.push(WifiNetwork {
+            ssid: "TinyBlood-Bench",
+            bssid: "24:6F:28:11:9A:C0",
+            channel: 1,
+            rssi_dbm: -57,
+            auth: .WpaWpa2Psk,
+            hidden: false,
+        })
+        nets.push(WifiNetwork {
+            ssid: "IoT-Sensor-Mesh",
+            bssid: "EC:FA:BC:44:02:19",
+            channel: 11,
+            rssi_dbm: -71,
+            auth: .Wpa2Psk,
+            hidden: false,
+        })
+        nets.push(WifiNetwork {
+            ssid: "",
+            bssid: "5C:CF:7F:90:E1:72",
+            channel: 3,
+            rssi_dbm: -84,
+            auth: .Open,
+            hidden: true,
+        })
+        nets
+    }
+}
+
+pub fn signal_bars(rssi_dbm: i32) -> str {
+    if rssi_dbm >= -50 {
+        "[####]"
+    } else if rssi_dbm >= -65 {
+        "[### ]"
+    } else if rssi_dbm >= -78 {
+        "[##  ]"
+    } else {
+        "[#   ]"
+    }
+}
+
+priv fn display_width(value: str) -> u64 {
+    let width: u64 = 0
+    for c in value.chars() {
+        if c >= 128 {
+            width = width + 2
+        } else {
+            width = width + 1
+        }
+    }
+    width
+}
+
+priv fn pad_right(value: str, width: u64) -> str {
+    let out = value.clone()
+    let len = display_width(value)
+    if len >= width {
+        out
+    } else {
+        let missing = width - len
+        for _ in 0..missing {
+            out.push(" ")
+        }
+        out
+    }
+}
+
+pub fn sort_by_rssi(move networks: Vec<WifiNetwork>) -> Vec<WifiNetwork> {
+    networks.sort_by { (a: WifiNetwork, b: WifiNetwork) -> std.Ordering =>
+        b.rssi_dbm.cmp(a.rssi_dbm)
+    }
+    networks
+}
+
+pub fn render_wifi_table(locale: tinyblood.i18n.Locale, networks: Vec<WifiNetwork>) -> str {
+    let title = match locale {
+        .Zh => "ESP8266 2.4GHz WiFi 扫描结果",
+        .En => "ESP8266 2.4GHz WiFi Scan Results",
+    }
+    let h_idx = pad_right("#", 3)
+    let h_ssid = pad_right("SSID", 18)
+    let h_bssid = pad_right("BSSID", 18)
+    let h_ch = match locale {
+        .Zh => pad_right("信道", 4),
+        .En => pad_right("CH", 4),
+    }
+    let h_rssi = pad_right("RSSI", 8)
+    let h_sig = match locale {
+        .Zh => pad_right("信号", 8),
+        .En => pad_right("SIGNAL", 8),
+    }
+    let h_auth = match locale {
+        .Zh => "加密方式",
+        .En => "AUTH",
+    }
+
+    let out = "=== ${title} (${networks.len()}) ===\n"
+    out.push("| ${h_idx} | ${h_ssid} | ${h_bssid} | ${h_ch} | ${h_rssi} | ${h_sig} | ${h_auth} |\n")
+    out.push("|-----|--------------------|--------------------|------|----------|----------|------------|\n")
+
+    let index: u64 = 1
+    for ap in networks {
+        let name = if ap.hidden || ap.ssid.is_empty() {
+            match locale {
+                .Zh => "<隐藏网络>",
+                .En => "<hidden>",
+            }
+        } else {
+            ap.ssid.clone()
+        }
+        let rssi_str = "${ap.rssi_dbm}dBm"
+        let ch_str = "${ap.channel}"
+        let bars = signal_bars(ap.rssi_dbm)
+        let auth_str = ap.auth.label()
+        out.push("| ${pad_right("${index}", 3)} | ${pad_right(name, 18)} | ${pad_right(ap.bssid, 18)} | ${pad_right(ch_str, 4)} | ${pad_right(rssi_str, 8)} | ${pad_right(bars, 8)} | ${auth_str} |\n")
+        index = index + 1
+    }
+    out
+}
+
+pub fn run_scan_cycle(
+    mut session: tinyblood.monitor.MonitorSession,
+) -> str needs { WifiRadio, std.sys.Clock } {
+    session.stage_image(
+        34816,
+        327680,
+        "demo/esp8266_wifi_scanner.blood",
+        161,
+        "WifiRadio.scan_networks()",
+    )
+    let _ = session.record_pin_telemetry(
+        "GPIO2",
+        "LED_BUILTIN",
+        301,
+        "OUTPUT",
+        3290,
+        6,
+        "SCAN BLINK",
+        64,
+        "demo/esp8266_wifi_scanner.blood",
+        169,
+        "gpio.write(GPIO2, LOW)",
+    )
+    let _ = session.record_pin_telemetry(
+        "TX0/IO1",
+        "UART0_TX",
+        302,
+        "UART",
+        3300,
+        8,
+        "115200 8N1",
+        256,
+        "demo/esp8266_wifi_scanner.blood",
+        182,
+        "uart0.write(frame)",
+    )
+    let _ = session.record_pin_telemetry(
+        "RF_2G4",
+        "WIFI_STA",
+        303,
+        "RF_RX",
+        3270,
+        72,
+        "CH 1..13",
+        16384,
+        "demo/esp8266_wifi_scanner.blood",
+        195,
+        "wifi.scan_start(STA)",
+    )
+    let _ = session.record_pin_telemetry(
+        "A0",
+        "ADC0_VDD",
+        304,
+        "ADC",
+        3280,
+        1,
+        "VDD 3.28V",
+        32,
+        "demo/esp8266_wifi_scanner.blood",
+        208,
+        "adc.read_vdd()",
+    )
+
+    let out = ""
+    let init_log = session.ingest_line(
+        .Info,
+        "demo/esp8266_wifi_scanner.blood",
+        222,
+        28672,
+        327680,
+        "ESP8266 WiFi STA mode ready",
+    )
+    out.push("${init_log}\n")
+
+    let scanned = try WifiRadio.scan_networks()
+    match scanned {
+        .Ok(raw_nets) => {
+            let nets = sort_by_rssi(move raw_nets)
+            let ram_cursor: u64 = 28672
+            for ap in nets {
+                ram_cursor = ram_cursor + 384
+                let ap_name = if ap.hidden || ap.ssid.is_empty() {
+                    "<hidden>"
+                } else {
+                    ap.ssid.clone()
+                }
+                let line_log = session.ingest_line(
+                    .Debug,
+                    "demo/esp8266_wifi_scanner.blood",
+                    240,
+                    ram_cursor,
+                    327680,
+                    "AP ${ap_name} (${ap.bssid}) ch=${ap.channel} rssi=${ap.rssi_dbm}dBm ${ap.auth.label()}",
+                )
+                out.push("${line_log}\n")
+            }
+            out.push("\n")
+            out.push(render_wifi_table(session.locale(), nets))
+            out.push("\n")
+            out.push(session.hardware_table())
+        },
+        .Err(err) => {
+            let err_log = session.ingest_line(
+                .Error,
+                "demo/esp8266_wifi_scanner.blood",
+                258,
+                28672,
+                327680,
+                "WiFi scan error: ${err}",
+            )
+            out.push("${err_log}\n")
+        },
+    }
+    out
+}
+
+priv fn write_line(text: str) -> () needs { std.sys.Stdio } fails { std.sys.IoError } {
+    std.sys.Stdio.write_out("${text}\n")?
+}
+
+priv fn read_command_line() -> Option<str> needs { std.sys.Stdio } fails { std.sys.IoError, std.Malformed } {
+    let buf = std.bytes.Bytes.new()
+    let n = std.sys.Stdio.read_in(mut buf)?
+    if n == 0 {
+        .None
+    } else {
+        let raw = buf.to_str()?
+        .Some(raw)
+    }
+}
+
+pub fn main() fails { std.sys.IoError, std.Malformed } {
+    provide { std.sys.Host, tinyblood.monitor.SimUploader, SimEsp8266Radio } {
+        let session = tinyblood.monitor.MonitorSession.new(
+            "esp8266-wifi-scanner",
+            .Esp8266,
+            "/dev/cu.usbserial-8266",
+        )
+        write_line(session.banner())?
+        let scan_output = run_scan_cycle(mut session)
+        write_line(scan_output)?
+        while session.running {
+            let prompt = tinyblood.i18n.text(session.locale(), .PromptLabel)
+            std.sys.Stdio.write_out(prompt)?
+            match read_command_line()? {
+                .None => {
+                    session.running = false
+                },
+                .Some(chunk) => {
+                    for line in chunk.lines() {
+                        let trimmed = line.trim()
+                        if !trimmed.is_empty() && session.running {
+                            let step = session.handle_input(trimmed)
+                            write_line(step.output)?
+                            if step.should_exit {
+                                session.running = false
+                            }
+                        }
+                    }
+                },
+            }
+        }
+    }
+}
