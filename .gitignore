@@ -9,3 +9,4 @@
 /tinyblood
 docs/node_modules/
 docs/dist/
+*.tsbuildinfo
