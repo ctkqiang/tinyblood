@@ -51,15 +51,45 @@ jobs:
           fi
           echo "value=${TAG}" >> "$GITHUB_OUTPUT"
 
+      - name: Collect demo firmware manifest and binaries
+        shell: bash
+        run: |
+          mkdir -p release-assets
+          cp tinyblood-docs.tar.gz release-assets/
+          for bin in demo/*.bin demo/build/*.bin; do
+            if [ -f "$bin" ]; then
+              cp "$bin" release-assets/
+            fi
+          done
+          python3 - <<'PY'
+          import glob, json, os
+          demos = []
+          for src in sorted(glob.glob("demo/*.blood")):
+              if src.endswith("_tests.blood"):
+                  continue
+              name = os.path.basename(src).removesuffix(".blood")
+              bin_name = f"{name}.bin"
+              bin_path = os.path.join("release-assets", bin_name)
+              demos.append({
+                  "id": name,
+                  "source": f"/{src}",
+                  "binary": bin_name,
+                  "available": os.path.isfile(bin_path),
+                  "flash_address": "0x0",
+              })
+          with open("release-assets/demos-manifest.json", "w", encoding="utf-8") as f:
+              json.dump({"demos": demos}, f, indent=2)
+          PY
+
       - name: Publish GitHub Release
         env:
           GH_TOKEN: ${{ secrets.GITHUB_TOKEN }}
         run: |
           TAG="${{ steps.tag.outputs.value }}"
           if gh release view "$TAG" >/dev/null 2>&1; then
-            gh release upload "$TAG" tinyblood-docs.tar.gz --clobber
+            gh release upload "$TAG" release-assets/* --clobber
           else
-            gh release create "$TAG" tinyblood-docs.tar.gz \
+            gh release create "$TAG" release-assets/* \
               --title "TinyBlood ${TAG}" \
               --generate-notes
           fi
