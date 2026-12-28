@@ -1,22 +1,22 @@
-# TinyBlood 安装文档与在线沙盒演练场
+# TinyBlood Installation Docs & Interactive Sandbox Playground
 
-> 默认语言：**中文** ｜ English documentation: [README.en.md](./README.en.md)
+> Primary documentation: **English** ｜ 简体中文: [README.en.md](./README.en.md)
 
-本目录包含 TinyBlood 的使用文档、虚拟硬件沙盒与 WebSerial 固件烧录工具。
+This directory contains the TinyBlood developer guide, virtual hardware sandbox, and browser WebSerial firmware flasher.
 
-## 1. 安装 TinyBlood
+## 1. Install TinyBlood
 
-### 前置条件
+### Prerequisite
 
-仅需安装 Blood CLI（开始编写和测试无需手动安装 LLVM、Arduino IDE 或 PlatformIO）：
+Only the Blood CLI is required (no manual LLVM, Arduino IDE, or PlatformIO setup needed to start):
 
 ```bash
 blood --help
 ```
 
-### 在你的 Blood 项目中添加依赖
+### Add TinyBlood to Your Blood Project
 
-从 [GitHub Releases](https://github.com/ctkqiang/tinyblood/releases/latest) 获取最新的 GitHub Actions 发布版本号（文档站点会自动同步最新 `@version`）：
+Use the latest GitHub Actions release tag from [GitHub Releases](https://github.com/ctkqiang/tinyblood/releases/latest) (the React docs site automatically resolves `@version` from the latest release):
 
 ```bash
 blood new my-firmware
@@ -25,7 +25,7 @@ blood pkg add github:ctkqiang/tinyblood@<latest-release>
 blood pkg lock
 ```
 
-或直接克隆本仓库并在本地验证：
+Or clone this repository and verify locally:
 
 ```bash
 blood check
@@ -33,24 +33,24 @@ blood test
 blood lint
 ```
 
-## 2. 在线沙盒演练场与内置演示
+## 2. Interactive Sandbox Playground & Built-in Demos
 
-文档站点下方内置了 **虚拟硬件沙盒演练场**，用户无需连接真实开发板即可在线编辑 Blood 代码并模拟运行：
+Beneath the installation guide, the docs site embeds a **virtual hardware sandbox** where developers can edit and run Blood firmware code in the browser:
 
-- 切换目标开发板（`ESP8266` / `ESP32` / `ESP32-C3` / `Arduino Uno` / `Adafruit Feather M4`）
-- 体验 **ESP8266 WiFi 扫描器**、**引脚过压告警（4.95V -> 3.30V）** 与 **20MB 固件写入 4MB Flash 溢出拦截**
-- 直接触发 `r` 热重载、`R` 热重启、硬件工程师表视图与内存汇总
+- Switch target boards (`ESP8266`, `ESP32`, `ESP32-C3`, `Arduino Uno`, `Adafruit Feather M4`)
+- Load presets including the **ESP8266 WiFi Scanner**, **4.95V Over-Voltage Alert**, and **20MB-on-4MB Flash Overflow Guard**
+- Trigger live `r` Hot Reload, `R` Hot Restart, Hardware Engineer Table View, and Memory Summary
 
-如需在本地终端运行完整交互演示：
+To run the real CLI demos locally from the repo root:
 
 ```bash
 blood run tinyblood.demo.esp8266_wifi_scanner.main
 blood run
 ```
 
-## 3. 已内置开发板规格（来自 `monitor/board.blood`）
+## 3. Supported Boards (`monitor/board.blood`)
 
-| BoardTarget | 开发板 | 架构 | SRAM | Flash | 逻辑电压 | 单脚上限 | 波特率 |
+| BoardTarget | Board | Arch | SRAM | Flash | Logic Voltage | Max Current | Baud |
 |---|---|---|---|---|---|---|---|
 | `.ArduinoUno` | Arduino Uno | `avr` | 2 KB | 31.5 KB | 5.00V | 40 mA | 115200 |
 | `.ArduinoMega` | Arduino Mega 2560 | `avr` | 8 KB | 248 KB | 5.00V | 40 mA | 115200 |

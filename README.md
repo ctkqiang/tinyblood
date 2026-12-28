@@ -7,15 +7,15 @@
 <h1 align="center">TinyBlood</h1>
 
 <p align="center">
-  <strong>用 Blood 语言写嵌入式固件 —— 自带逐行内存画像、硬件电压表格与实时热重载。</strong>
+  <strong>Write embedded firmware in Blood — per-line memory profiling, hardware engineer telemetry tables, and live hot reload.</strong>
   <br />
-  <sub>Write embedded firmware in Blood — per-line memory profiling, hardware engineer telemetry tables, and live hot reload.</sub>
+  <sub>用 Blood 语言写嵌入式固件 —— 自带逐行内存画像、硬件电压表格与实时热重载。</sub>
 </p>
 
 <p align="center">
-  <strong>简体中文</strong>
+  <strong>English</strong>
   &nbsp;·&nbsp;
-  <a href="./README.en.md">English</a>
+  <a href="./README.en.md">简体中文</a>
   &nbsp;·&nbsp;
   <a href="https://github.com/ctkqiang/tinyblood/releases/latest">Releases</a>
 </p>
@@ -29,26 +29,26 @@
 
 ---
 
-> 嵌入式开发不该停留在“改一行代码、手动点上传、在满屏乱码日志里猜哪里炸了”的时代。
-> **装一个 Blood 包，同时服务写固件的软件工程师和焊电路的硬件工程师。**
+> Embedded development shouldn't be stuck in an endless loop of editing a line, clicking upload, and squinting at unreadable serial text.
+> **One Blood package built for both the firmware developer and the hardware engineer soldering the board.**
 
 ---
 
-## 核心亮点
+## Why Developers Use TinyBlood
 
-| 痛点 | TinyBlood 怎么解决 |
+| Everyday Embedded Pain | How TinyBlood Solves It |
 |---|---|
-| **串口日志只给程序员看，硬件工程师看不懂** | 按 `t` 直接弹出**实时硬件表格**：引脚、PIO/外设、PID、电压、电流、信号、内存与源码行号一屏尽览 |
-| **不知道哪一行代码吃光了 2KB / 80KB 内存** | **逐行 SRAM / Flash 增量日志**，自动标注 `+384B` 变动、峰值占用与最耗内存的代码行 |
-| **把 20MB 固件硬刷进 4MB ESP32，或 5V 烧穿 3.3V 引脚** | **烧录前自动拦截 + 过压实时告警**，直接定位到精确 `file:line` 源码并高亮标错 |
-| **每改一次代码都要手动点上传** | 终端直接按 **`r` 热重载** 或 **`R` 热重启**，实时同步固件到设备 |
-| **中文 / 英文团队协作割裂** | 界面与诊断默认中文，按 **`l`** 一键秒切英文 |
+| **Plain serial logs leave hardware engineers blind** | Press `t` for a **live hardware table**: PIN, PIO/Peripheral, PID, exact voltage, current draw, signal state, RAM cost, and source line |
+| **No clue which line blew your 2KB / 80KB SRAM** | **Per-line SRAM & Flash deltas** (`+384B`), usage percentages, peak tracking, and heaviest-line hotspot detection |
+| **Flashing a 20MB image to a 4MB ESP32—or frying a 3.3V pin with 5V** | **Pre-flash overflow blocking & over-voltage alerts** pointing straight to the exact offending `file:line` |
+| **Clicking Upload manually on every tiny tweak** | Press **`r` for Hot Reload** or **`R` for Hot Restart** directly inside the live monitor |
+| **Bilingual teams & global contributors** | Live Chinese / English output toggled anytime with **`l`** |
 
 ---
 
-## 30 秒安装
+## Install in 30 Seconds
 
-只需安装一个 Blood 包——无需手动折腾 LLVM 或重型 IDE：
+Just add one Blood package—no manual LLVM or heavy IDE setup required:
 
 ```bash
 blood new my-firmware
@@ -57,11 +57,11 @@ blood pkg add github:ctkqiang/tinyblood@<latest-release>
 blood pkg lock
 ```
 
-> 最新版本号见 [GitHub Releases](https://github.com/ctkqiang/tinyblood/releases/latest)。
+> Grab the latest tag from [GitHub Releases](https://github.com/ctkqiang/tinyblood/releases/latest).
 
 ---
 
-## 像这样写嵌入式固件
+## What Firmware Looks Like in Blood
 
 ```blood
 namespace my_firmware
@@ -89,68 +89,68 @@ pub fn main() fails { std.sys.IoError } {
 
 ---
 
-## 终端实际效果
+## What You See in Your Terminal
 
-### 1. 硬件工程师实时表格 (`t`)
+### 1. Hardware Engineer Telemetry Table (`t`)
 
 ```text
-=== 硬件实时遥测表视图 [ESP8266 @ 3.30V] ===
-| 引脚     | PIO/外设    | PID    | 模式     | 电压     | 电流     | 信号       | 内存     | 源码位置                            | 状态 |
-|----------|-------------|--------|----------|----------|----------|------------|----------|-------------------------------------|------|
-| GPIO2    | LED_BUILTIN | 301    | OUTPUT   | 3.29V    | 6mA      | SCAN BLINK | 64B      | demo/esp8266_wifi_scanner.blood:169 | 正常 |
-| TX0/IO1  | UART0_TX    | 302    | UART     | 3.30V    | 8mA      | 115200 8N1 | 256B     | demo/esp8266_wifi_scanner.blood:182 | 正常 |
-| RF_2G4   | WIFI_STA    | 303    | RF_RX    | 3.27V    | 72mA     | CH 1..13   | 16384B   | demo/esp8266_wifi_scanner.blood:195 | 正常 |
-| A0       | ADC0_VDD    | 304    | ADC      | 3.28V    | 1mA      | VDD 3.28V  | 32B      | demo/esp8266_wifi_scanner.blood:208 | 正常 |
+=== Hardware Live Telemetry Table View [ESP8266 @ 3.30V] ===
+| PIN      | PIO/PERIPH  | PID    | MODE     | VOLTAGE  | CURRENT  | SIGNAL     | RAM      | SOURCE                              | STATUS |
+|----------|-------------|--------|----------|----------|----------|------------|----------|-------------------------------------|--------|
+| GPIO2    | LED_BUILTIN | 301    | OUTPUT   | 3.29V    | 6mA      | SCAN BLINK | 64B      | demo/esp8266_wifi_scanner.blood:169 | OK     |
+| TX0/IO1  | UART0_TX    | 302    | UART     | 3.30V    | 8mA      | 115200 8N1 | 256B     | demo/esp8266_wifi_scanner.blood:182 | OK     |
+| RF_2G4   | WIFI_STA    | 303    | RF_RX    | 3.27V    | 72mA     | CH 1..13   | 16384B   | demo/esp8266_wifi_scanner.blood:195 | OK     |
+| A0       | ADC0_VDD    | 304    | ADC      | 3.28V    | 1mA      | VDD 3.28V  | 32B      | demo/esp8266_wifi_scanner.blood:208 | OK     |
 ```
 
-### 2. 逐行内存占用日志
+### 2. Per-Line Memory Logs
 
 ```text
-[#1 10ms][INFO][esp8266-wifi-scanner demo/esp8266_wifi_scanner.blood:222][内存 28672/81920B (35%) +28672B | 闪存 327680/4194304B (7%) +327680B] ESP8266 WiFi STA mode ready
-[#2 16ms][DEBUG][esp8266-wifi-scanner demo/esp8266_wifi_scanner.blood:240][内存 29056/81920B (35%) +384B | 闪存 327680/4194304B (7%) +0B] AP Lab-ESP-2.4G (A4:CF:12:8B:31:04) ch=6 rssi=-42dBm WPA2-PSK
+[#1 10ms][INFO][esp8266-wifi-scanner demo/esp8266_wifi_scanner.blood:222][RAM 28672/81920B (35%) +28672B | FLASH 327680/4194304B (7%) +327680B] ESP8266 WiFi STA mode ready
+[#2 16ms][DEBUG][esp8266-wifi-scanner demo/esp8266_wifi_scanner.blood:240][RAM 29056/81920B (35%) +384B | FLASH 327680/4194304B (7%) +0B] AP Lab-ESP-2.4G (A4:CF:12:8B:31:04) ch=6 rssi=-42dBm WPA2-PSK
 ```
 
-### 3. 20MB 固件写入 4MB ESP32？直接拦下并标出罪魁祸首
+### 3. 20MB Image on a 4MB ESP32? Blocked Before Upload with Pinpoint Line Carets
 
 ```text
-[已拦截烧录：固件超出设备硬件内存上限]
-!!! 致命错误：闪存容量溢出（设备无法承载该固件）
-出错源码定位: camera-fw -> model_weights.blood:54
+[Upload blocked: firmware exceeds device memory capacity]
+!!! FATAL: Flash Memory Overflow (firmware exceeds device capacity)
+Exact Fault Location: camera-fw -> model_weights.blood:54
   54 | pub const WEIGHTS: [u8; 20971520] = load_blob()
      | ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^
-实际占用 / 设备上限: 20.00 MB / 4.00 MB | 超出容量: +16.00 MB
-警告：强行烧录将导致设备内存耗尽、无法正常运行甚至硬件异常，已阻止写入
+Required / Device Limit: 20.00 MB / 4.00 MB | Overflow Excess: +16.00 MB
+WARNING: Flashing this image will exhaust device memory and fail on hardware; upload aborted
 ```
 
 ---
 
-## 一行命令体验内置演示
+## Try the Built-in ESP8266 Demo in One Command
 
 ```bash
 blood run tinyblood.demo.esp8266_wifi_scanner.main
 ```
 
-监视器内直接按键控制：
+Control the live monitor with single keys:
 
-| 按键 | 效果 |
+| Key | Action |
 |---|---|
-| `r` | 热重载（增量同步固件，保留日志上下文） |
-| `R` (`Shift+R`) | 热重启（全量重编并重新烧录设备） |
-| `t` | 查看硬件工程师实时表格（电压 / PIO / PID / 电流 / 内存） |
-| `m` | 查看固件峰值内存与最高消耗代码行报告 |
-| `l` | 实时切换中文 / English |
-| `c` / `h` / `q` | 清屏 / 帮助 / 退出 |
+| `r` | Hot Reload — incremental sync preserving log state |
+| `R` (`Shift+R`) | Hot Restart — full rebuild & re-upload with clean reset |
+| `t` | Live Hardware Engineer Table (Voltage / PIO / PID / Current / RAM) |
+| `m` | Peak RAM/Flash & Heaviest-Line Summary |
+| `l` | Toggle Chinese / English live |
+| `c` / `h` / `q` | Clear / Help / Quit |
 
 ---
 
-## 开箱即用：内置 20 款主流开发板
+## 20 Boards Supported Out of the Box
 
-覆盖 **Arduino**、**ESP32 / ESP8266**、**Raspberry Pi Pico**、**STM32**、**Adafruit Feather**、**Teensy 4.1** 与 **ATtiny85**，每款均内置 SRAM / Flash / 逻辑电压防护基线。
+Built-in SRAM, Flash, and logic-voltage safety baselines for **Arduino**, **ESP32 / ESP8266**, **Raspberry Pi Pico**, **STM32**, **Adafruit Feather**, **Teensy 4.1**, and **ATtiny85**.
 
 <details>
-<summary>展开查看全部 20 款开发板规格</summary>
+<summary>View all 20 supported board targets</summary>
 
-| Target | 开发板 | 架构 | SRAM | Flash | 电压 | 单脚上限 |
+| Target | Board | Arch | SRAM | Flash | Voltage | Pin Current |
 |---|---|---|---|---|---|---|
 | `.ArduinoUno` | Arduino Uno | `avr` | 2 KB | 31.5 KB | 5.00V | 40 mA |
 | `.ArduinoMega` | Arduino Mega 2560 | `avr` | 8 KB | 248 KB | 5.00V | 40 mA |
