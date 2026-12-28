@@ -4,6 +4,7 @@ import {
   CloudUpload,
   Cpu,
   Download,
+  ExternalLink,
   Flame,
   Keyboard,
   Languages,
@@ -37,10 +38,13 @@ import {
   STARTER_BLOOD_CODE,
   type Locale,
 } from "@/data/content";
+import { REPO_NAME, REPO_OWNER, useLatestRelease } from "@/lib/release";
 
 export default function App() {
   const [locale, setLocale] = useState<Locale>("zh");
   const [dark, setDark] = useState(true);
+  const release = useLatestRelease();
+  const pkgSpec = `github:${REPO_OWNER}/${REPO_NAME}@${release.tag}`;
   const t = COPY[locale];
 
   useEffect(() => {
@@ -108,10 +112,23 @@ export default function App() {
         <section className="relative overflow-hidden border-b border-border/70 bg-grid-pattern">
           <div className="mx-auto max-w-6xl px-4 py-16 sm:px-6 sm:py-24">
             <div className="max-w-3xl space-y-6">
-              <Badge variant="outline" className="bg-background/90 px-3 py-1 text-xs">
-                <span className="size-2 rounded-full bg-emerald-500" />
-                {t.heroBadge}
-              </Badge>
+              <div className="flex flex-wrap items-center gap-2">
+                <Badge variant="outline" className="bg-background/90 px-3 py-1 text-xs">
+                  <span className="size-2 rounded-full bg-emerald-500" />
+                  {t.heroBadge}
+                </Badge>
+                <a
+                  href={release.url}
+                  target="_blank"
+                  rel="noreferrer"
+                  className="inline-flex items-center gap-1.5 rounded-full border border-primary/35 bg-primary/10 px-3 py-1 text-xs font-mono font-medium text-foreground transition-colors hover:bg-primary/20"
+                >
+                  <span>
+                    {locale === "zh" ? "最新版本" : "Latest Release"}: {release.tag}
+                  </span>
+                  <ExternalLink className="size-3" />
+                </a>
+              </div>
               <h1 className="text-3xl font-bold tracking-tight sm:text-5xl leading-[1.15]">
                 {t.heroTitle}
               </h1>
@@ -134,8 +151,8 @@ export default function App() {
                   {t.quickInstallLabel}
                 </p>
                 <CodeBlock
-                  label="install"
-                  code={"blood new my-firmware\ncd my-firmware\nblood pkg add github:<owner>/tinyblood@v0.1.0\nblood pkg lock"}
+                  label={`install (${release.tag})`}
+                  code={`blood new my-firmware\ncd my-firmware\nblood pkg add ${pkgSpec}\nblood pkg lock`}
                   copyText={t.copy}
                   copiedText={t.copied}
                 />
@@ -177,8 +194,8 @@ export default function App() {
               </CardHeader>
               <CardContent>
                 <CodeBlock
-                  label="package or git clone"
-                  code={"blood pkg add github:<owner>/tinyblood@v0.1.0\nblood pkg lock"}
+                  label={`github:${REPO_OWNER}/${REPO_NAME}`}
+                  code={`blood pkg add ${pkgSpec}\nblood pkg lock`}
                   copyText={t.copy}
                   copiedText={t.copied}
                 />
