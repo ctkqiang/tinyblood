@@ -1,0 +1,5 @@
+Package {
+    name: "tinyblood"
+    version: "0.1.0"
+    entry: "tinyblood.main"
+}
