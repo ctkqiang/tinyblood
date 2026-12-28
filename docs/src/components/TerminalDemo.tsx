@@ -1,11 +1,13 @@
-import { useState } from "react";
+import { useMemo, useState } from "react";
 import {
   Activity,
   AlertTriangle,
   Cpu,
+  Gauge,
+  Play,
   RefreshCw,
   RotateCcw,
-  ShieldAlert,
+  TerminalSquare,
   Wifi,
 } from "lucide-react";
 import { Badge } from "@/components/ui/badge";
@@ -20,383 +22,506 @@ import {
   TableRow,
 } from "@/components/ui/table";
 import { Tabs, TabsContent, TabsList, TabsTrigger } from "@/components/ui/tabs";
+import { type Locale } from "@/data/content";
 import {
-  COPY,
-  ESP8266_PIN_ROWS,
-  WIFI_NETWORKS,
-  type Locale,
-} from "@/data/content";
-
-interface LogRow {
-  seq: number;
-  ms: number;
-  level: "INFO" | "DEBUG" | "WARN";
-  source: string;
-  sram: number;
-  sramDelta: number;
-  flash: number;
-  flashDelta: number;
-  message: string;
-}
-
-const INITIAL_LOGS: LogRow[] = [
-  {
-    seq: 1,
-    ms: 12,
-    level: "INFO",
-    source: "demo/esp8266_wifi_scanner.blood:222",
-    sram: 28672,
-    sramDelta: 28672,
-    flash: 327680,
-    flashDelta: 327680,
-    message: "ESP8266 WiFi STA mode ready",
-  },
-  {
-    seq: 2,
-    ms: 48,
-    level: "DEBUG",
-    source: "demo/esp8266_wifi_scanner.blood:240",
-    sram: 29056,
-    sramDelta: 384,
-    flash: 327680,
-    flashDelta: 0,
-    message: "AP Lab-ESP-2.4G (A4:CF:12:8B:31:04) ch=6 rssi=-42dBm WPA2-PSK",
-  },
-  {
-    seq: 3,
-    ms: 52,
-    level: "DEBUG",
-    source: "demo/esp8266_wifi_scanner.blood:240",
-    sram: 29440,
-    sramDelta: 384,
-    flash: 327680,
-    flashDelta: 0,
-    message: "AP TinyBlood-Bench (24:6F:28:11:9A:C0) ch=1 rssi=-57dBm WPA/WPA2",
-  },
-  {
-    seq: 4,
-    ms: 55,
-    level: "DEBUG",
-    source: "demo/esp8266_wifi_scanner.blood:240",
-    sram: 29824,
-    sramDelta: 384,
-    flash: 327680,
-    flashDelta: 0,
-    message: "AP IoT-Sensor-Mesh (EC:FA:BC:44:02:19) ch=11 rssi=-71dBm WPA2-PSK",
-  },
-  {
-    seq: 5,
-    ms: 59,
-    level: "DEBUG",
-    source: "demo/esp8266_wifi_scanner.blood:240",
-    sram: 30208,
-    sramDelta: 384,
-    flash: 327680,
-    flashDelta: 0,
-    message: "AP <hidden> (5C:CF:7F:90:E1:72) ch=3 rssi=-84dBm OPEN",
-  },
-];
+  SANDBOX_BOARDS,
+  SANDBOX_PRESETS,
+  executeSandboxCode,
+  formatBytesHuman,
+  formatVoltageV,
+  generateRunId,
+  type SandboxBoardKey,
+} from "@/lib/sandbox";
 
 interface TerminalDemoProps {
   locale: Locale;
 }
 
+const BOARD_KEYS: SandboxBoardKey[] = [
+  "Esp8266",
+  "Esp32",
+  "Esp32C3",
+  "ArduinoUno",
+  "AdafruitFeather",
+];
+
 export function TerminalDemo({ locale }: TerminalDemoProps) {
-  const t = COPY[locale];
+  const [presetId, setPresetId] = useState(SANDBOX_PRESETS[0].id);
+  const [boardKey, setBoardKey] = useState<SandboxBoardKey>(SANDBOX_PRESETS[0].board);
+  const [code, setCode] = useState(SANDBOX_PRESETS[0].code);
   const [activeTab, setActiveTab] = useState("logs");
   const [revision, setRevision] = useState(1);
-  const [logs, setLogs] = useState<LogRow[]>(INITIAL_LOGS);
-  const [overflowBlocked, setOverflowBlocked] = useState(false);
+  const [runId, setRunId] = useState(() => generateRunId());
+  const [uploadAction, setUploadAction] = useState<"reload" | "restart" | undefined>(undefined);
+
+  const result = useMemo(
+    () => executeSandboxCode(code, boardKey, revision, locale, runId, uploadAction),
+    [code, boardKey, revision, locale, runId, uploadAction]
+  );
+
+  const lineCount = useMemo(() => code.split("\n").length, [code]);
+
+  const selectPreset = (id: string) => {
+    const preset = SANDBOX_PRESETS.find((p) => p.id === id);
+    if (!preset) return;
+    setPresetId(preset.id);
+    setBoardKey(preset.board);
+    setCode(preset.code);
+    setRevision(1);
+    setUploadAction(undefined);
+    setRunId(generateRunId());
+    if (preset.id === "overflow-20mb" || preset.id === "overvoltage-alert") {
+      setActiveTab("guard");
+    } else {
+      setActiveTab("logs");
+    }
+  };
+
+  const handleRun = () => {
+    setUploadAction(undefined);
+    setRunId(generateRunId());
+    const next = executeSandboxCode(code, boardKey, revision, locale, runId);
+    if (next.faults.length > 0) {
+      setActiveTab("guard");
+    }
+  };
 
   const handleHotReload = () => {
     const nextRev = revision + 1;
-    const prev = logs[logs.length - 1];
-    const nextSram = (prev?.sram ?? 30208) + 64;
-    const nextFlash = (prev?.flash ?? 327680) + 128;
-    setOverflowBlocked(false);
     setRevision(nextRev);
-    setActiveTab("logs");
-    setLogs((current) => [
-      ...current,
-      {
-        seq: (prev?.seq ?? 0) + 1,
-        ms: (prev?.ms ?? 60) + 85,
-        level: "INFO",
-        source: "uploader.blood:1",
-        sram: nextSram,
-        sramDelta: 64,
-        flash: nextFlash,
-        flashDelta: 128,
-        message:
-          locale === "zh"
-            ? `热重载完成 (#${nextRev}, 85ms)`
-            : `Hot reload completed (#${nextRev}, 85ms)`,
-      },
-    ]);
+    setUploadAction("reload");
+    const next = executeSandboxCode(code, boardKey, nextRev, locale, runId, "reload");
+    setActiveTab(next.uploadBlocked ? "guard" : "logs");
   };
 
   const handleHotRestart = () => {
     const nextRev = revision + 1;
-    setOverflowBlocked(false);
+    const nextRun = generateRunId();
     setRevision(nextRev);
-    setActiveTab("logs");
-    setLogs([
-      {
-        seq: 1,
-        ms: 420,
-        level: "INFO",
-        source: "uploader.blood:1",
-        sram: 28672,
-        sramDelta: 28672,
-        flash: 327680 + nextRev * 128,
-        flashDelta: 327680 + nextRev * 128,
-        message:
-          locale === "zh"
-            ? `热重启并烧录完成 (#${nextRev}, 420ms)`
-            : `Hot restart and upload completed (#${nextRev}, 420ms)`,
-      },
-    ]);
-  };
-
-  const handleSimulateOverflow = () => {
-    setOverflowBlocked(true);
-    setActiveTab("guard");
-  };
-
-  const handleReset = () => {
-    setRevision(1);
-    setLogs(INITIAL_LOGS);
-    setOverflowBlocked(false);
-    setActiveTab("logs");
+    setRunId(nextRun);
+    setUploadAction("restart");
+    const next = executeSandboxCode(code, boardKey, nextRev, locale, nextRun, "restart");
+    setActiveTab(next.uploadBlocked ? "guard" : "logs");
   };
 
   return (
     <Card className="overflow-hidden border-border/80 shadow-md">
-      <CardHeader className="border-b border-border/80 bg-muted/40 py-4">
+      <CardHeader className="space-y-4 border-b border-border/80 bg-muted/40 py-4">
         <div className="flex flex-wrap items-center justify-between gap-3">
-          <div className="flex flex-wrap items-center gap-2">
-            <Badge variant="default" className="font-mono">
-              ESP8266 · xtensa32
-            </Badge>
-            <Badge variant="outline" className="font-mono">
-              3.30V · 80 KB SRAM · 4 MB Flash
-            </Badge>
-            <Badge variant={overflowBlocked ? "danger" : "success"} className="font-mono">
-              {locale === "zh" ? `固件版本 #${revision}` : `Rev #${revision}`}
-            </Badge>
+          <div className="flex flex-wrap items-center gap-1.5">
+            {SANDBOX_PRESETS.map((preset) => (
+              <Button
+                key={preset.id}
+                size="sm"
+                variant={presetId === preset.id ? "default" : "outline"}
+                onClick={() => selectPreset(preset.id)}
+              >
+                {locale === "zh" ? preset.labelZh : preset.labelEn}
+              </Button>
+            ))}
           </div>
+
           <div className="flex flex-wrap items-center gap-2">
+            <Button size="sm" onClick={handleRun}>
+              <Play className="size-3.5" />
+              {locale === "zh" ? "沙盒运行" : "Run Sandbox"}
+            </Button>
             <Button size="sm" variant="secondary" onClick={handleHotReload}>
               <RefreshCw className="size-3.5" />
-              {t.actionReload}
+              {locale === "zh" ? "r 热重载" : "r Hot Reload"}
             </Button>
             <Button size="sm" variant="secondary" onClick={handleHotRestart}>
               <RotateCcw className="size-3.5" />
-              {t.actionRestart}
+              {locale === "zh" ? "R 热重启" : "R Hot Restart"}
             </Button>
-            <Button size="sm" variant="destructive" onClick={handleSimulateOverflow}>
-              <ShieldAlert className="size-3.5" />
-              {t.actionOverflow}
-            </Button>
-            <Button size="sm" variant="outline" onClick={handleReset}>
-              {t.actionReset}
-            </Button>
+          </div>
+        </div>
+
+        <div className="flex flex-wrap items-center justify-between gap-2 pt-1">
+          <div className="flex flex-wrap items-center gap-1.5">
+            <span className="text-xs font-medium text-muted-foreground mr-1">
+              {locale === "zh" ? "目标模拟开发板：" : "Target Board:"}
+            </span>
+            {BOARD_KEYS.map((key) => {
+              const b = SANDBOX_BOARDS[key];
+              return (
+                <button
+                  key={key}
+                  type="button"
+                  onClick={() => {
+                    setBoardKey(key);
+                    setUploadAction(undefined);
+                  }}
+                  className={`rounded-md border px-2.5 py-1 text-xs font-mono transition-colors cursor-pointer ${
+                    boardKey === key
+                      ? "border-primary bg-primary/15 text-foreground font-semibold"
+                      : "border-border bg-background/70 text-muted-foreground hover:text-foreground"
+                  }`}
+                >
+                  {b.name}
+                </button>
+              );
+            })}
+          </div>
+
+          <div className="flex flex-wrap items-center gap-2">
+            <Badge variant="outline" className="font-mono">
+              run: {result.runId}
+            </Badge>
+            <Badge variant="outline" className="font-mono">
+              {formatVoltageV(result.board.logicVoltageMv)} · {formatBytesHuman(result.board.sramBytes)} SRAM · {formatBytesHuman(result.board.flashBytes)} Flash
+            </Badge>
+            <Badge variant={result.faults.length > 0 ? "danger" : "success"} className="font-mono">
+              {result.uploadBlocked
+                ? locale === "zh"
+                  ? "烧录已拦截"
+                  : "Upload Blocked"
+                : locale === "zh"
+                  ? `版本 #${result.revision}`
+                  : `Rev #${result.revision}`}
+            </Badge>
           </div>
         </div>
       </CardHeader>
 
-      <CardContent className="p-4 sm:p-6">
-        <Tabs value={activeTab} onValueChange={setActiveTab}>
-          <TabsList className="w-full justify-start overflow-x-auto">
-            <TabsTrigger value="logs">
-              <Activity className="size-3.5" />
-              {t.tabLogs}
-            </TabsTrigger>
-            <TabsTrigger value="wifi">
-              <Wifi className="size-3.5" />
-              {t.tabWifi}
-            </TabsTrigger>
-            <TabsTrigger value="hardware">
-              <Cpu className="size-3.5" />
-              {t.tabHardware}
-            </TabsTrigger>
-            <TabsTrigger value="guard">
-              <AlertTriangle className="size-3.5" />
-              {t.tabGuard}
-            </TabsTrigger>
-          </TabsList>
+      <CardContent className="p-0">
+        <div className="grid lg:grid-cols-12">
+          <div className="border-b border-border lg:col-span-5 lg:border-b-0 lg:border-r bg-zinc-950 text-zinc-100 flex flex-col">
+            <div className="flex items-center justify-between border-b border-zinc-800 bg-zinc-900/80 px-4 py-2.5">
+              <div className="flex items-center gap-2 text-xs text-zinc-300 font-mono">
+                <TerminalSquare className="size-3.5 text-primary" />
+                <span>sandbox.blood</span>
+              </div>
+              <span className="text-[11px] text-zinc-400">
+                {locale === "zh"
+                  ? "可直接编辑电压 / 内存数值并点击运行"
+                  : "Edit voltage or memory values & hit Run"}
+              </span>
+            </div>
+            <div className="relative flex flex-1 min-h-[340px]">
+              <div className="select-none border-r border-zinc-800/80 bg-zinc-950 px-3 py-3 text-right font-mono text-xs leading-6 text-zinc-600">
+                {Array.from({ length: lineCount }, (_, idx) => (
+                  <div key={idx + 1}>{idx + 1}</div>
+                ))}
+              </div>
+              <textarea
+                value={code}
+                onChange={(e) => setCode(e.target.value)}
+                spellCheck={false}
+                aria-label="TinyBlood sandbox code editor"
+                className="w-full flex-1 resize-none bg-zinc-950 p-3 font-mono text-xs leading-6 text-zinc-100 outline-none"
+              />
+            </div>
+          </div>
 
-          <TabsContent value="logs">
-            <div className="rounded-xl border border-zinc-800 bg-zinc-950 p-4 font-mono text-xs leading-6 text-zinc-200 overflow-x-auto">
-              {logs.map((row) => {
-                const ramPct = Math.floor((row.sram * 100) / 81920);
-                const flashPct = Math.floor((row.flash * 100) / 4194304);
-                const ramLabel = locale === "zh" ? "内存" : "RAM";
-                const flashLabel = locale === "zh" ? "闪存" : "FLASH";
-                return (
-                  <div key={`${row.seq}-${row.ms}`} className="whitespace-nowrap py-0.5">
-                    <span className="text-zinc-500">
-                      [#{row.seq} {row.ms}ms]
-                    </span>
-                    <span
-                      className={
-                        row.level === "INFO"
-                          ? "text-emerald-400"
-                          : row.level === "WARN"
-                            ? "text-amber-400"
-                            : "text-sky-400"
-                      }
-                    >
-                      [{row.level}]
-                    </span>
-                    <span className="text-zinc-400">[{row.source}]</span>
-                    <span className="text-amber-300">
-                      [{ramLabel} {row.sram}/81920B ({ramPct}%) +{row.sramDelta}B | {flashLabel}{" "}
-                      {row.flash}/4194304B ({flashPct}%) +{row.flashDelta}B]
-                    </span>{" "}
-                    <span className="text-zinc-100">{row.message}</span>
+          <div className="p-4 sm:p-5 lg:col-span-7">
+            <Tabs value={activeTab} onValueChange={setActiveTab}>
+              <TabsList className="w-full justify-start overflow-x-auto">
+                <TabsTrigger value="logs">
+                  <Activity className="size-3.5" />
+                  {locale === "zh" ? "串口日志" : "Serial Logs"}
+                  <span className="ml-1 text-[11px] text-muted-foreground">({result.logs.length})</span>
+                </TabsTrigger>
+                <TabsTrigger value="hardware">
+                  <Cpu className="size-3.5" />
+                  {locale === "zh" ? "硬件表视图 (t)" : "HW Table (t)"}
+                  <span className="ml-1 text-[11px] text-muted-foreground">({result.pins.length})</span>
+                </TabsTrigger>
+                <TabsTrigger value="wifi">
+                  <Wifi className="size-3.5" />
+                  {locale === "zh" ? "WiFi 扫描" : "WiFi Scan"}
+                  <span className="ml-1 text-[11px] text-muted-foreground">({result.wifiNetworks.length})</span>
+                </TabsTrigger>
+                <TabsTrigger value="memory">
+                  <Gauge className="size-3.5" />
+                  {locale === "zh" ? "内存汇总 (m)" : "Memory (m)"}
+                </TabsTrigger>
+                <TabsTrigger value="guard">
+                  <AlertTriangle className="size-3.5" />
+                  {locale === "zh" ? "防护告警" : "Guard"}
+                  {result.faults.length > 0 && (
+                    <Badge variant="danger" className="ml-1 px-1.5 py-0 text-[10px]">
+                      {result.faults.length}
+                    </Badge>
+                  )}
+                </TabsTrigger>
+              </TabsList>
+
+              <TabsContent value="logs">
+                <div className="rounded-xl border border-zinc-800 bg-zinc-950 p-4 font-mono text-xs leading-6 text-zinc-200 overflow-x-auto min-h-[260px]">
+                  <div className="text-zinc-500 pb-2 mb-2 border-b border-zinc-800/90">
+                    [{result.runId}] {result.board.name} ({result.board.arch}) · rev #{result.revision}
                   </div>
-                );
-              })}
-            </div>
-          </TabsContent>
+                  {result.logs.length === 0 ? (
+                    <div className="text-zinc-500">
+                      {locale === "zh"
+                        ? "当前代码中没有 ingest_line 调用。"
+                        : "No ingest_line calls found in sandbox code."}
+                    </div>
+                  ) : (
+                    result.logs.map((row) => {
+                      const ramPct = Math.floor((row.sram * 100) / result.board.sramBytes);
+                      const flashPct = Math.floor((row.flash * 100) / result.board.flashBytes);
+                      const ramLabel = locale === "zh" ? "内存" : "RAM";
+                      const flashLabel = locale === "zh" ? "闪存" : "FLASH";
+                      const sramSign = row.sramDelta >= 0 ? `+${row.sramDelta}B` : `${row.sramDelta}B`;
+                      const flashSign = row.flashDelta >= 0 ? `+${row.flashDelta}B` : `${row.flashDelta}B`;
+                      return (
+                        <div key={`${row.seq}-${row.ms}`} className="whitespace-nowrap py-0.5">
+                          <span className="text-zinc-500">[#{row.seq} {row.ms}ms]</span>
+                          <span
+                            className={
+                              row.level === "INFO"
+                                ? "text-emerald-400"
+                                : row.level === "WARN" || row.level === "ERROR"
+                                  ? "text-amber-400"
+                                  : "text-sky-400"
+                            }
+                          >
+                            [{row.level}]
+                          </span>
+                          <span className="text-zinc-400">[{row.source}]</span>
+                          <span className="text-amber-300">
+                            [{ramLabel} {row.sram}/{result.board.sramBytes}B ({ramPct}%) {sramSign} | {flashLabel} {row.flash}/{result.board.flashBytes}B ({flashPct}%) {flashSign}]
+                          </span>
+                          {row.highMem && (
+                            <span className="text-red-400 font-semibold">
+                              {" "}
+                              [{locale === "zh" ? "高内存告警" : "HIGH-MEM"}]
+                            </span>
+                          )}{" "}
+                          <span className="text-zinc-100">{row.message}</span>
+                        </div>
+                      );
+                    })
+                  )}
+                </div>
+              </TabsContent>
 
-          <TabsContent value="wifi">
-            <div className="rounded-xl border border-border overflow-hidden">
-              <Table>
-                <TableHeader className="bg-muted/50">
-                  <TableRow>
-                    <TableHead>#</TableHead>
-                    <TableHead>SSID</TableHead>
-                    <TableHead>BSSID</TableHead>
-                    <TableHead>{locale === "zh" ? "信道" : "CH"}</TableHead>
-                    <TableHead>RSSI</TableHead>
-                    <TableHead>{locale === "zh" ? "信号" : "SIGNAL"}</TableHead>
-                    <TableHead>{locale === "zh" ? "加密方式" : "AUTH"}</TableHead>
-                  </TableRow>
-                </TableHeader>
-                <TableBody>
-                  {WIFI_NETWORKS.map((ap, idx) => (
-                    <TableRow key={ap.bssid}>
-                      <TableCell className="font-mono text-muted-foreground">{idx + 1}</TableCell>
-                      <TableCell className="font-medium">
-                        {ap.hidden
-                          ? locale === "zh"
-                            ? "<隐藏网络>"
-                            : "<hidden>"
-                          : ap.ssid}
-                      </TableCell>
-                      <TableCell className="font-mono text-xs text-muted-foreground">
-                        {ap.bssid}
-                      </TableCell>
-                      <TableCell className="font-mono">{ap.channel}</TableCell>
-                      <TableCell className="font-mono">{ap.rssi} dBm</TableCell>
-                      <TableCell>
-                        <Badge
-                          variant={
-                            ap.rssi >= -55
-                              ? "success"
-                              : ap.rssi >= -75
-                                ? "warning"
-                                : "secondary"
-                          }
-                          className="font-mono"
-                        >
-                          {ap.bars}
-                        </Badge>
-                      </TableCell>
-                      <TableCell className="font-mono text-xs">{ap.auth}</TableCell>
-                    </TableRow>
-                  ))}
-                </TableBody>
-              </Table>
-            </div>
-          </TabsContent>
+              <TabsContent value="hardware">
+                <div className="rounded-xl border border-border overflow-hidden">
+                  {result.pins.length === 0 ? (
+                    <div className="p-6 text-center text-sm text-muted-foreground">
+                      {locale === "zh"
+                        ? "在编辑器中调用 session.record_pin_telemetry(...) 以查看实时引脚遥测表。"
+                        : "Call session.record_pin_telemetry(...) in the editor to inspect live pin telemetry."}
+                    </div>
+                  ) : (
+                    <Table>
+                      <TableHeader className="bg-muted/50">
+                        <TableRow>
+                          <TableHead>{locale === "zh" ? "引脚" : "PIN"}</TableHead>
+                          <TableHead>{locale === "zh" ? "PIO/外设" : "PIO/PERIPH"}</TableHead>
+                          <TableHead>PID</TableHead>
+                          <TableHead>{locale === "zh" ? "模式" : "MODE"}</TableHead>
+                          <TableHead>{locale === "zh" ? "电压" : "VOLTAGE"}</TableHead>
+                          <TableHead>{locale === "zh" ? "电流" : "CURRENT"}</TableHead>
+                          <TableHead>{locale === "zh" ? "信号" : "SIGNAL"}</TableHead>
+                          <TableHead>{locale === "zh" ? "内存" : "RAM"}</TableHead>
+                          <TableHead>{locale === "zh" ? "源码位置" : "SOURCE"}</TableHead>
+                          <TableHead>{locale === "zh" ? "状态" : "STATUS"}</TableHead>
+                        </TableRow>
+                      </TableHeader>
+                      <TableBody>
+                        {result.pins.map((row) => (
+                          <TableRow key={row.pin}>
+                            <TableCell className="font-mono font-semibold">{row.pin}</TableCell>
+                            <TableCell className="font-mono text-xs">{row.pio}</TableCell>
+                            <TableCell className="font-mono text-xs">{row.pid}</TableCell>
+                            <TableCell>
+                              <Badge variant="secondary" className="font-mono">
+                                {row.mode}
+                              </Badge>
+                            </TableCell>
+                            <TableCell
+                              className={`font-mono ${
+                                row.overVoltage
+                                  ? "text-red-500 font-semibold"
+                                  : "text-emerald-600 dark:text-emerald-400"
+                              }`}
+                            >
+                              {row.voltageV}
+                            </TableCell>
+                            <TableCell className="font-mono">{row.currentMa}mA</TableCell>
+                            <TableCell className="font-mono text-xs">{row.signal}</TableCell>
+                            <TableCell className="font-mono text-xs">{row.ramBytes}B</TableCell>
+                            <TableCell className="font-mono text-xs text-muted-foreground">
+                              {row.source}
+                            </TableCell>
+                            <TableCell>
+                              <Badge variant={row.overVoltage ? "danger" : "success"}>
+                                {row.overVoltage
+                                  ? locale === "zh"
+                                    ? "过压危险"
+                                    : "OVER-V!"
+                                  : locale === "zh"
+                                    ? "正常"
+                                    : "OK"}
+                              </Badge>
+                            </TableCell>
+                          </TableRow>
+                        ))}
+                      </TableBody>
+                    </Table>
+                  )}
+                </div>
+              </TabsContent>
 
-          <TabsContent value="hardware">
-            <div className="rounded-xl border border-border overflow-hidden">
-              <Table>
-                <TableHeader className="bg-muted/50">
-                  <TableRow>
-                    <TableHead>{locale === "zh" ? "引脚" : "PIN"}</TableHead>
-                    <TableHead>{locale === "zh" ? "PIO/外设" : "PIO/PERIPH"}</TableHead>
-                    <TableHead>PID</TableHead>
-                    <TableHead>{locale === "zh" ? "模式" : "MODE"}</TableHead>
-                    <TableHead>{locale === "zh" ? "电压" : "VOLTAGE"}</TableHead>
-                    <TableHead>{locale === "zh" ? "电流" : "CURRENT"}</TableHead>
-                    <TableHead>{locale === "zh" ? "信号" : "SIGNAL"}</TableHead>
-                    <TableHead>{locale === "zh" ? "内存" : "RAM"}</TableHead>
-                    <TableHead>{locale === "zh" ? "源码位置" : "SOURCE"}</TableHead>
-                    <TableHead>{locale === "zh" ? "状态" : "STATUS"}</TableHead>
-                  </TableRow>
-                </TableHeader>
-                <TableBody>
-                  {ESP8266_PIN_ROWS.map((row) => (
-                    <TableRow key={row.pin}>
-                      <TableCell className="font-mono font-semibold">{row.pin}</TableCell>
-                      <TableCell className="font-mono text-xs">{row.pio}</TableCell>
-                      <TableCell className="font-mono text-xs">{row.pid}</TableCell>
-                      <TableCell>
-                        <Badge variant="secondary" className="font-mono">
-                          {row.mode}
-                        </Badge>
-                      </TableCell>
-                      <TableCell className="font-mono text-emerald-600 dark:text-emerald-400">
-                        {row.voltageV}
-                      </TableCell>
-                      <TableCell className="font-mono">{row.currentMa}mA</TableCell>
-                      <TableCell className="font-mono text-xs">{row.signal}</TableCell>
-                      <TableCell className="font-mono text-xs">{row.ramBytes}B</TableCell>
-                      <TableCell className="font-mono text-xs text-muted-foreground">
-                        {row.source}
-                      </TableCell>
-                      <TableCell>
-                        <Badge variant="success">
-                          {locale === "zh" ? "正常" : "OK"}
-                        </Badge>
-                      </TableCell>
-                    </TableRow>
-                  ))}
-                </TableBody>
-              </Table>
-            </div>
-          </TabsContent>
+              <TabsContent value="wifi">
+                <div className="rounded-xl border border-border overflow-hidden">
+                  {result.wifiNetworks.length === 0 ? (
+                    <div className="p-6 text-center text-sm text-muted-foreground">
+                      {locale === "zh"
+                        ? "切换到 ESP8266 WiFi 扫描器模板，或在代码中调用 WifiRadio.scan_networks()。"
+                        : "Select the ESP8266 WiFi Scanner preset or call WifiRadio.scan_networks() in the editor."}
+                    </div>
+                  ) : (
+                    <Table>
+                      <TableHeader className="bg-muted/50">
+                        <TableRow>
+                          <TableHead>#</TableHead>
+                          <TableHead>SSID</TableHead>
+                          <TableHead>BSSID</TableHead>
+                          <TableHead>{locale === "zh" ? "信道" : "CH"}</TableHead>
+                          <TableHead>RSSI</TableHead>
+                          <TableHead>{locale === "zh" ? "信号" : "SIGNAL"}</TableHead>
+                          <TableHead>{locale === "zh" ? "加密方式" : "AUTH"}</TableHead>
+                        </TableRow>
+                      </TableHeader>
+                      <TableBody>
+                        {result.wifiNetworks.map((ap, idx) => (
+                          <TableRow key={ap.bssid}>
+                            <TableCell className="font-mono text-muted-foreground">{idx + 1}</TableCell>
+                            <TableCell className="font-medium">
+                              {ap.hidden ? (locale === "zh" ? "<隐藏网络>" : "<hidden>") : ap.ssid}
+                            </TableCell>
+                            <TableCell className="font-mono text-xs text-muted-foreground">
+                              {ap.bssid}
+                            </TableCell>
+                            <TableCell className="font-mono">{ap.channel}</TableCell>
+                            <TableCell className="font-mono">{ap.rssi} dBm</TableCell>
+                            <TableCell>
+                              <Badge
+                                variant={
+                                  ap.rssi >= -55 ? "success" : ap.rssi >= -75 ? "warning" : "secondary"
+                                }
+                                className="font-mono"
+                              >
+                                {ap.bars}
+                              </Badge>
+                            </TableCell>
+                            <TableCell className="font-mono text-xs">{ap.auth}</TableCell>
+                          </TableRow>
+                        ))}
+                      </TableBody>
+                    </Table>
+                  )}
+                </div>
+              </TabsContent>
 
-          <TabsContent value="guard">
-            <div className="rounded-xl border border-red-500/40 bg-zinc-950 p-4 font-mono text-xs leading-6 text-zinc-100 overflow-x-auto">
-              <div className="text-red-400 font-semibold">
-                {locale === "zh"
-                  ? "[已拦截烧录：固件超出设备硬件内存上限]"
-                  : "[Upload blocked: firmware exceeds device memory capacity]"}
-              </div>
-              <div className="text-red-300 mt-1">
-                {locale === "zh"
-                  ? "!!! 致命错误：闪存容量溢出（设备无法承载该固件）"
-                  : "!!! FATAL: Flash Memory Overflow (firmware exceeds device capacity)"}
-              </div>
-              <div className="text-zinc-300 mt-2">
-                {locale === "zh" ? "出错源码定位" : "Exact Fault Location"}: camera-fw -&gt;
-                model_weights.blood:54
-              </div>
-              <div className="text-amber-300 mt-1">
-                {"  54 | pub const WEIGHTS: [u8; 20971520] = load_blob()"}
-              </div>
-              <div className="text-red-400">
-                {"     | ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^"}
-              </div>
-              <div className="text-zinc-200 mt-2">
-                {locale === "zh"
-                  ? "实际占用 / 设备上限: 20.00 MB / 4.00 MB | 超出容量: +16.00 MB"
-                  : "Required / Device Limit: 20.00 MB / 4.00 MB | Overflow Excess: +16.00 MB"}
-              </div>
-              <div className="text-red-300 mt-1">
-                {locale === "zh"
-                  ? "警告：强行烧录将导致设备内存耗尽、无法正常运行甚至硬件异常，已阻止写入"
-                  : "WARNING: Flashing this image will exhaust device memory and fail on hardware; upload aborted"}
-              </div>
-            </div>
-          </TabsContent>
-        </Tabs>
+              <TabsContent value="memory">
+                <div className="grid gap-3 sm:grid-cols-2">
+                  <div className="rounded-xl border border-border bg-muted/30 p-4">
+                    <div className="text-xs text-muted-foreground">
+                      {locale === "zh" ? "峰值 SRAM 占用" : "Peak SRAM Usage"}
+                    </div>
+                    <div className="mt-1 font-mono text-lg font-bold">
+                      {formatBytesHuman(result.peakSram)} / {formatBytesHuman(result.board.sramBytes)}
+                    </div>
+                    <div className="mt-2 h-2 w-full overflow-hidden rounded-full bg-muted">
+                      <div
+                        className={`h-full rounded-full transition-all ${
+                          result.peakSram > result.board.sramBytes
+                            ? "bg-red-500"
+                            : result.peakSram / result.board.sramBytes >= 0.8
+                              ? "bg-amber-500"
+                              : "bg-emerald-500"
+                        }`}
+                        style={{
+                          width: `${Math.min(100, Math.round((result.peakSram / result.board.sramBytes) * 100))}%`,
+                        }}
+                      />
+                    </div>
+                  </div>
+
+                  <div className="rounded-xl border border-border bg-muted/30 p-4">
+                    <div className="text-xs text-muted-foreground">
+                      {locale === "zh" ? "峰值 Flash 占用" : "Peak Flash Usage"}
+                    </div>
+                    <div className="mt-1 font-mono text-lg font-bold">
+                      {formatBytesHuman(result.peakFlash)} / {formatBytesHuman(result.board.flashBytes)}
+                    </div>
+                    <div className="mt-2 h-2 w-full overflow-hidden rounded-full bg-muted">
+                      <div
+                        className={`h-full rounded-full transition-all ${
+                          result.peakFlash > result.board.flashBytes
+                            ? "bg-red-500"
+                            : "bg-primary"
+                        }`}
+                        style={{
+                          width: `${Math.min(100, Math.round((result.peakFlash / result.board.flashBytes) * 100))}%`,
+                        }}
+                      />
+                    </div>
+                  </div>
+
+                  <div className="rounded-xl border border-border bg-muted/30 p-4 sm:col-span-2">
+                    <div className="text-xs text-muted-foreground">
+                      {locale === "zh" ? "最高内存消耗代码行" : "Heaviest Allocating Source Line"}
+                    </div>
+                    <div className="mt-1 font-mono text-sm font-semibold">{result.heaviestLine}</div>
+                  </div>
+                </div>
+              </TabsContent>
+
+              <TabsContent value="guard">
+                {result.faults.length === 0 ? (
+                  <div className="rounded-xl border border-emerald-500/30 bg-emerald-500/5 p-5 text-sm text-emerald-700 dark:text-emerald-300">
+                    {locale === "zh"
+                      ? `硬件防护通过：当前代码未超出 ${result.board.name} 的 SRAM / Flash 与 ${formatVoltageV(result.board.logicVoltageMv)} 耐压上限。尝试在左侧把 Flash 改成 20971520 或把引脚电压改成 4950 来触发实时拦截。`
+                      : `Hardware guard passed for ${result.board.name} (${formatVoltageV(result.board.logicVoltageMv)}). Try changing Flash to 20971520 or a pin voltage to 4950 in the editor to trigger live protection.`}
+                  </div>
+                ) : (
+                  <div className="space-y-3">
+                    {result.faults.map((fault, idx) => (
+                      <div
+                        key={`${fault.kind}-${fault.line}-${idx}`}
+                        className="rounded-xl border border-red-500/40 bg-zinc-950 p-4 font-mono text-xs leading-6 text-zinc-100 overflow-x-auto"
+                      >
+                        <div className="text-red-400 font-semibold">
+                          {fault.kind === "FlashOverflow"
+                            ? locale === "zh"
+                              ? "[已拦截烧录] 致命错误：闪存容量溢出"
+                              : "[Upload Blocked] FATAL: Flash Memory Overflow"
+                            : fault.kind === "SramOverflow"
+                              ? locale === "zh"
+                                ? "[已拦截烧录] 致命错误：运行内存 SRAM 溢出"
+                                : "[Upload Blocked] FATAL: SRAM Overflow"
+                              : locale === "zh"
+                                ? "[硬件告警] 引脚电压超过芯片耐压上限"
+                                : "[Hardware Alert] Pin Voltage Exceeds Board Tolerance"}
+                        </div>
+                        <div className="text-zinc-300 mt-1.5">
+                          {locale === "zh" ? "出错源码定位" : "Exact Fault Location"}: {fault.file}:{fault.line}
+                        </div>
+                        <div className="text-amber-300 mt-1">
+                          {`  ${fault.line} | ${fault.sourceCode}`}
+                        </div>
+                        <div className="text-red-400">
+                          {`     | ${"^".repeat(Math.min(54, Math.max(6, fault.sourceCode.length)))}`}
+                        </div>
+                        <div className="text-zinc-200 mt-1.5">
+                          {locale === "zh" ? "实际占用 / 设备上限" : "Required / Limit"}: {fault.usedLabel} /{" "}
+                          {fault.limitLabel} | {locale === "zh" ? "超出" : "Excess"}: {fault.excessLabel}
+                        </div>
+                      </div>
+                    ))}
+                  </div>
+                )}
+              </TabsContent>
+            </Tabs>
+          </div>
+        </div>
       </CardContent>
     </Card>
   );
