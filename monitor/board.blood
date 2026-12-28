@@ -1,0 +1,115 @@
+namespace tinyblood.monitor
+
+@derive(Copy, Eq, Show)
+pub enum BoardTarget {
+    ArduinoUno,
+    ArduinoMega,
+    ArduinoNano,
+    Esp32,
+    Esp32C3,
+    Esp32S3,
+    Esp8266,
+    AdafruitFeather,
+}
+
+@derive(Eq, Show)
+pub struct BoardSpec {
+    pub name: str,
+    pub arch: str,
+    pub sram_bytes: u64,
+    pub flash_bytes: u64,
+    pub logic_voltage_mv: u32,
+    pub max_current_ma: u32,
+    pub default_baud: u32,
+}
+
+pub fn BoardTarget.spec(board: BoardTarget) -> BoardSpec {
+    match board {
+        .ArduinoUno => BoardSpec {
+            name: "Arduino Uno",
+            arch: "avr",
+            sram_bytes: 2048,
+            flash_bytes: 32256,
+            logic_voltage_mv: 5000,
+            max_current_ma: 40,
+            default_baud: 115200,
+        },
+        .ArduinoMega => BoardSpec {
+            name: "Arduino Mega 2560",
+            arch: "avr",
+            sram_bytes: 8192,
+            flash_bytes: 253952,
+            logic_voltage_mv: 5000,
+            max_current_ma: 40,
+            default_baud: 115200,
+        },
+        .ArduinoNano => BoardSpec {
+            name: "Arduino Nano",
+            arch: "avr",
+            sram_bytes: 2048,
+            flash_bytes: 30720,
+            logic_voltage_mv: 5000,
+            max_current_ma: 40,
+            default_baud: 115200,
+        },
+        .Esp32 => BoardSpec {
+            name: "ESP32",
+            arch: "xtensa32",
+            sram_bytes: 532480,
+            flash_bytes: 4194304,
+            logic_voltage_mv: 3300,
+            max_current_ma: 40,
+            default_baud: 115200,
+        },
+        .Esp32C3 => BoardSpec {
+            name: "ESP32-C3",
+            arch: "riscv32",
+            sram_bytes: 409600,
+            flash_bytes: 4194304,
+            logic_voltage_mv: 3300,
+            max_current_ma: 40,
+            default_baud: 115200,
+        },
+        .Esp32S3 => BoardSpec {
+            name: "ESP32-S3",
+            arch: "xtensa32",
+            sram_bytes: 524288,
+            flash_bytes: 8388608,
+            logic_voltage_mv: 3300,
+            max_current_ma: 40,
+            default_baud: 115200,
+        },
+        .Esp8266 => BoardSpec {
+            name: "ESP8266",
+            arch: "xtensa32",
+            sram_bytes: 81920,
+            flash_bytes: 4194304,
+            logic_voltage_mv: 3300,
+            max_current_ma: 12,
+            default_baud: 115200,
+        },
+        .AdafruitFeather => BoardSpec {
+            name: "Adafruit Feather M4",
+            arch: "thumbv7em",
+            sram_bytes: 196608,
+            flash_bytes: 524288,
+            logic_voltage_mv: 3300,
+            max_current_ma: 20,
+            default_baud: 115200,
+        },
+    }
+}
+
+pub fn BoardTarget.make_memory(
+    board: BoardTarget,
+    sram_used_bytes: u64,
+    flash_used_bytes: u64,
+) -> tinyblood.logger.MemorySnapshot {
+    let s = board.spec()
+    tinyblood.logger.MemorySnapshot.new(
+        sram_used_bytes,
+        s.sram_bytes,
+        flash_used_bytes,
+        s.flash_bytes,
+    )
+}
