@@ -1,0 +1,392 @@
+import { useEffect, useState } from "react";
+import {
+  ArrowRight,
+  CloudUpload,
+  Cpu,
+  Flame,
+  Keyboard,
+  Languages,
+  Moon,
+  ShieldCheck,
+  Sun,
+} from "lucide-react";
+import { CodeBlock } from "@/components/CodeBlock";
+import { TerminalDemo } from "@/components/TerminalDemo";
+import { Badge } from "@/components/ui/badge";
+import { Button } from "@/components/ui/button";
+import {
+  Card,
+  CardContent,
+  CardDescription,
+  CardHeader,
+  CardTitle,
+} from "@/components/ui/card";
+import {
+  Table,
+  TableBody,
+  TableCell,
+  TableHead,
+  TableHeader,
+  TableRow,
+} from "@/components/ui/table";
+import { BOARD_SPECS, COPY, SHORTCUTS, type Locale } from "@/data/content";
+
+export default function App() {
+  const [locale, setLocale] = useState<Locale>("zh");
+  const [dark, setDark] = useState(true);
+  const t = COPY[locale];
+
+  useEffect(() => {
+    document.documentElement.classList.toggle("dark", dark);
+  }, [dark]);
+
+  useEffect(() => {
+    document.documentElement.lang = locale === "zh" ? "zh-CN" : "en";
+  }, [locale]);
+
+  return (
+    <div className="min-h-screen bg-background text-foreground">
+      <header className="sticky top-0 z-40 border-b border-border/80 bg-background/85 backdrop-blur-md">
+        <div className="mx-auto flex h-16 max-w-6xl items-center justify-between px-4 sm:px-6">
+          <a href="#top" className="flex items-center gap-2.5">
+            <div className="flex size-8 items-center justify-center rounded-lg bg-primary text-primary-foreground shadow-sm">
+              <Flame className="size-4" />
+            </div>
+            <div className="flex flex-col">
+              <span className="text-sm font-bold tracking-tight">TinyBlood</span>
+              <span className="text-[11px] text-muted-foreground">{t.brandSub}</span>
+            </div>
+          </a>
+
+          <nav className="hidden items-center gap-6 text-sm text-muted-foreground md:flex">
+            <a href="#guide" className="transition-colors hover:text-foreground">
+              {t.navGuide}
+            </a>
+            <a href="#playground" className="transition-colors hover:text-foreground">
+              {t.navPlayground}
+            </a>
+            <a href="#shortcuts" className="transition-colors hover:text-foreground">
+              {t.navShortcuts}
+            </a>
+            <a href="#boards" className="transition-colors hover:text-foreground">
+              {t.navBoards}
+            </a>
+            <a href="#deploy" className="transition-colors hover:text-foreground">
+              {t.navDeploy}
+            </a>
+          </nav>
+
+          <div className="flex items-center gap-2">
+            <Button
+              variant="outline"
+              size="sm"
+              onClick={() => setLocale((prev) => (prev === "zh" ? "en" : "zh"))}
+            >
+              <Languages className="size-3.5" />
+              <span>{locale === "zh" ? "中文 / EN" : "EN / 中文"}</span>
+            </Button>
+            <Button
+              variant="ghost"
+              size="icon"
+              aria-label="Toggle theme"
+              onClick={() => setDark((prev) => !prev)}
+            >
+              {dark ? <Sun className="size-4" /> : <Moon className="size-4" />}
+            </Button>
+          </div>
+        </div>
+      </header>
+
+      <main id="top">
+        <section className="relative overflow-hidden border-b border-border/70 bg-grid-pattern">
+          <div className="mx-auto max-w-6xl px-4 py-16 sm:px-6 sm:py-24">
+            <div className="max-w-3xl space-y-6">
+              <Badge variant="outline" className="bg-background/90 px-3 py-1 text-xs">
+                <span className="size-2 rounded-full bg-emerald-500" />
+                {t.heroBadge}
+              </Badge>
+              <h1 className="text-3xl font-bold tracking-tight sm:text-5xl leading-[1.15]">
+                {t.heroTitle}
+              </h1>
+              <p className="text-base text-muted-foreground sm:text-lg leading-relaxed">
+                {t.heroDesc}
+              </p>
+              <div className="flex flex-wrap gap-3 pt-1">
+                <Button asChild size="lg">
+                  <a href="#guide">
+                    {t.heroPrimaryCta}
+                    <ArrowRight className="size-4" />
+                  </a>
+                </Button>
+                <Button asChild size="lg" variant="outline" className="bg-background/90">
+                  <a href="#playground">{t.heroSecondaryCta}</a>
+                </Button>
+              </div>
+              <div className="pt-4 max-w-2xl">
+                <p className="mb-2 text-xs font-medium text-muted-foreground">
+                  {t.quickRunLabel}
+                </p>
+                <CodeBlock
+                  label="ESP8266 WiFi Scanner"
+                  code="blood run tinyblood.demo.esp8266_wifi_scanner.main"
+                  copyText={t.copy}
+                  copiedText={t.copied}
+                />
+              </div>
+            </div>
+          </div>
+        </section>
+
+        <section id="guide" className="mx-auto max-w-6xl px-4 py-16 sm:px-6">
+          <div className="mb-8 max-w-2xl space-y-2">
+            <div className="flex items-center gap-2 text-xs font-semibold uppercase tracking-wider text-primary">
+              <ShieldCheck className="size-4" />
+              <span>{t.navGuide}</span>
+            </div>
+            <h2 className="text-2xl font-bold tracking-tight sm:text-3xl">{t.stepsTitle}</h2>
+            <p className="text-sm text-muted-foreground sm:text-base">{t.stepsSubtitle}</p>
+          </div>
+
+          <div className="grid gap-5 md:grid-cols-2">
+            <Card>
+              <CardHeader>
+                <CardTitle>{t.step1Title}</CardTitle>
+                <CardDescription>{t.step1Desc}</CardDescription>
+              </CardHeader>
+              <CardContent>
+                <CodeBlock
+                  label="check + lint"
+                  code={"blood check\nblood lint"}
+                  copyText={t.copy}
+                  copiedText={t.copied}
+                />
+              </CardContent>
+            </Card>
+
+            <Card>
+              <CardHeader>
+                <CardTitle>{t.step2Title}</CardTitle>
+                <CardDescription>{t.step2Desc}</CardDescription>
+              </CardHeader>
+              <CardContent>
+                <CodeBlock
+                  label="unit tests"
+                  code="blood test"
+                  copyText={t.copy}
+                  copiedText={t.copied}
+                />
+              </CardContent>
+            </Card>
+
+            <Card>
+              <CardHeader>
+                <CardTitle>{t.step3Title}</CardTitle>
+                <CardDescription>{t.step3Desc}</CardDescription>
+              </CardHeader>
+              <CardContent>
+                <CodeBlock
+                  label="demo/esp8266_wifi_scanner.blood"
+                  code="blood run tinyblood.demo.esp8266_wifi_scanner.main"
+                  copyText={t.copy}
+                  copiedText={t.copied}
+                />
+              </CardContent>
+            </Card>
+
+            <Card>
+              <CardHeader>
+                <CardTitle>{t.step4Title}</CardTitle>
+                <CardDescription>{t.step4Desc}</CardDescription>
+              </CardHeader>
+              <CardContent>
+                <CodeBlock
+                  label="main.blood"
+                  code="blood run"
+                  copyText={t.copy}
+                  copiedText={t.copied}
+                />
+              </CardContent>
+            </Card>
+          </div>
+        </section>
+
+        <section
+          id="playground"
+          className="border-y border-border/70 bg-muted/25 py-16"
+        >
+          <div className="mx-auto max-w-6xl px-4 sm:px-6">
+            <div className="mb-8 max-w-2xl space-y-2">
+              <div className="flex items-center gap-2 text-xs font-semibold uppercase tracking-wider text-primary">
+                <Cpu className="size-4" />
+                <span>{t.navPlayground}</span>
+              </div>
+              <h2 className="text-2xl font-bold tracking-tight sm:text-3xl">
+                {t.playgroundTitle}
+              </h2>
+              <p className="text-sm text-muted-foreground sm:text-base">
+                {t.playgroundSubtitle}
+              </p>
+            </div>
+            <TerminalDemo locale={locale} />
+          </div>
+        </section>
+
+        <section id="shortcuts" className="mx-auto max-w-6xl px-4 py-16 sm:px-6">
+          <div className="mb-8 max-w-2xl space-y-2">
+            <div className="flex items-center gap-2 text-xs font-semibold uppercase tracking-wider text-primary">
+              <Keyboard className="size-4" />
+              <span>{t.navShortcuts}</span>
+            </div>
+            <h2 className="text-2xl font-bold tracking-tight sm:text-3xl">
+              {t.shortcutsTitle}
+            </h2>
+            <p className="text-sm text-muted-foreground sm:text-base">
+              {t.shortcutsSubtitle}
+            </p>
+          </div>
+
+          <div className="grid gap-4 sm:grid-cols-2 lg:grid-cols-3">
+            {SHORTCUTS.map((item) => (
+              <Card key={item.key} className="hover:border-primary/40">
+                <CardHeader className="pb-3">
+                  <div className="flex items-center justify-between gap-2">
+                    <CardTitle className="text-base">
+                      {locale === "zh" ? item.titleZh : item.titleEn}
+                    </CardTitle>
+                    <kbd className="rounded-md border border-border bg-muted px-2 py-0.5 text-xs font-semibold text-foreground">
+                      {item.key}
+                    </kbd>
+                  </div>
+                </CardHeader>
+                <CardContent>
+                  <p className="text-sm text-muted-foreground leading-relaxed">
+                    {locale === "zh" ? item.descZh : item.descEn}
+                  </p>
+                </CardContent>
+              </Card>
+            ))}
+          </div>
+        </section>
+
+        <section id="boards" className="border-t border-border/70 bg-muted/20 py-16">
+          <div className="mx-auto max-w-6xl px-4 sm:px-6">
+            <div className="mb-8 max-w-2xl space-y-2">
+              <div className="flex items-center gap-2 text-xs font-semibold uppercase tracking-wider text-primary">
+                <Cpu className="size-4" />
+                <span>{t.navBoards}</span>
+              </div>
+              <h2 className="text-2xl font-bold tracking-tight sm:text-3xl">
+                {t.boardsTitle}
+              </h2>
+              <p className="text-sm text-muted-foreground sm:text-base">
+                {t.boardsSubtitle}
+              </p>
+            </div>
+
+            <Card className="overflow-hidden">
+              <Table>
+                <TableHeader className="bg-muted/50">
+                  <TableRow>
+                    <TableHead>{t.colBoard}</TableHead>
+                    <TableHead>{t.colFamily}</TableHead>
+                    <TableHead>{t.colArch}</TableHead>
+                    <TableHead>{t.colSram}</TableHead>
+                    <TableHead>{t.colFlash}</TableHead>
+                    <TableHead>{t.colVolt}</TableHead>
+                    <TableHead>{t.colCurr}</TableHead>
+                  </TableRow>
+                </TableHeader>
+                <TableBody>
+                  {BOARD_SPECS.map((board) => (
+                    <TableRow key={board.name}>
+                      <TableCell className="font-semibold">{board.name}</TableCell>
+                      <TableCell>
+                        <Badge
+                          variant={
+                            board.badge === "ESP"
+                              ? "default"
+                              : board.badge === "Arduino"
+                                ? "success"
+                                : "secondary"
+                          }
+                        >
+                          {board.badge}
+                        </Badge>
+                      </TableCell>
+                      <TableCell className="font-mono text-xs">{board.arch}</TableCell>
+                      <TableCell className="font-mono text-xs">{board.sram}</TableCell>
+                      <TableCell className="font-mono text-xs">{board.flash}</TableCell>
+                      <TableCell className="font-mono text-xs">{board.voltage}</TableCell>
+                      <TableCell className="font-mono text-xs">{board.maxCurrent}</TableCell>
+                    </TableRow>
+                  ))}
+                </TableBody>
+              </Table>
+            </Card>
+          </div>
+        </section>
+
+        <section id="deploy" className="mx-auto max-w-6xl px-4 py-16 sm:px-6">
+          <div className="mb-8 max-w-2xl space-y-2">
+            <div className="flex items-center gap-2 text-xs font-semibold uppercase tracking-wider text-primary">
+              <CloudUpload className="size-4" />
+              <span>{t.navDeploy}</span>
+            </div>
+            <h2 className="text-2xl font-bold tracking-tight sm:text-3xl">
+              {t.deployTitle}
+            </h2>
+            <p className="text-sm text-muted-foreground sm:text-base">
+              {t.deploySubtitle}
+            </p>
+          </div>
+
+          <div className="grid gap-5 md:grid-cols-2">
+            <Card>
+              <CardHeader>
+                <CardTitle>GitHub Pages / Static Build</CardTitle>
+                <CardDescription>
+                  {locale === "zh"
+                    ? "生成静态文件至 docs/dist，可直接发布到 GitHub Pages。"
+                    : "Builds static assets into docs/dist ready for GitHub Pages."}
+                </CardDescription>
+              </CardHeader>
+              <CardContent>
+                <CodeBlock
+                  label="docs build"
+                  code={"cd docs\nnpm install\nnpm run build"}
+                  copyText={t.copy}
+                  copiedText={t.copied}
+                />
+              </CardContent>
+            </Card>
+
+            <Card>
+              <CardHeader>
+                <CardTitle>AWS S3 Sync</CardTitle>
+                <CardDescription>
+                  {locale === "zh"
+                    ? "将编译后的静态 HTML/JS/CSS 同步到 S3 存储桶。"
+                    : "Syncs compiled static HTML, JS, and CSS directly to an S3 bucket."}
+                </CardDescription>
+              </CardHeader>
+              <CardContent>
+                <CodeBlock
+                  label="aws s3"
+                  code="aws s3 sync docs/dist s3://<your-bucket-name> --delete"
+                  copyText={t.copy}
+                  copiedText={t.copied}
+                />
+              </CardContent>
+            </Card>
+          </div>
+        </section>
+      </main>
+
+      <footer className="border-t border-border/70 py-8">
+        <div className="mx-auto max-w-6xl px-4 text-center text-xs text-muted-foreground sm:px-6">
+          {t.footerNote}
+        </div>
+      </footer>
+    </div>
+  );
+}
