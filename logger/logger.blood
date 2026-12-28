@@ -1,0 +1,228 @@
+namespace tinyblood.logger
+
+@derive(Copy, Eq, Show)
+pub enum LogLevel {
+    Trace,
+    Debug,
+    Info,
+    Warn,
+    Error,
+    Fatal,
+}
+
+pub fn LogLevel.tag(level: LogLevel) -> str {
+    match level {
+        .Trace => "TRACE",
+        .Debug => "DEBUG",
+        .Info => "INFO",
+        .Warn => "WARN",
+        .Error => "ERROR",
+        .Fatal => "FATAL",
+    }
+}
+
+@derive(Eq, Show)
+pub struct SourceLoc {
+    pub firmware: str,
+    pub file: str,
+    pub line: u32,
+}
+
+pub fn SourceLoc.new(firmware: str, file: str, line: u32) -> SourceLoc {
+    SourceLoc {
+        firmware: firmware.clone(),
+        file: file.clone(),
+        line,
+    }
+}
+
+@derive(Eq, Show)
+pub struct LogEntry {
+    pub seq: u64,
+    pub timestamp_ms: u64,
+    pub level: LogLevel,
+    pub source: SourceLoc,
+    pub memory: MemorySnapshot,
+    pub delta: MemoryDelta,
+    pub message: str,
+}
+
+@derive(Eq, Show)
+pub struct LineMemoryHotspot {
+    pub firmware: str,
+    pub file: str,
+    pub line: u32,
+    pub sram_used_bytes: u64,
+    pub sram_delta_bytes: i64,
+    pub flash_used_bytes: u64,
+}
+
+@derive(Eq, Show)
+pub struct MemoryReport {
+    pub total_lines: u64,
+    pub peak_sram_bytes: u64,
+    pub sram_total_bytes: u64,
+    pub peak_flash_bytes: u64,
+    pub flash_total_bytes: u64,
+    pub high_mem_events: u64,
+    pub heaviest_line: Option<LineMemoryHotspot>,
+}
+
+pub struct FirmwareLogger {
+    pub locale: tinyblood.i18n.Locale,
+    pub high_sram_threshold_percent: u64,
+    pub entries: Vec<LogEntry>,
+    priv next_seq: u64,
+    priv last_memory: Option<MemorySnapshot>,
+}
+
+pub fn FirmwareLogger.new(locale: tinyblood.i18n.Locale) -> FirmwareLogger {
+    FirmwareLogger {
+        locale,
+        high_sram_threshold_percent: 80,
+        entries: [],
+        next_seq: 1,
+        last_memory: .None,
+    }
+}
+
+pub fn FirmwareLogger.default() -> FirmwareLogger {
+    FirmwareLogger.new(tinyblood.i18n.default_locale())
+}
+
+pub fn FirmwareLogger.set_threshold(mut logger: FirmwareLogger, threshold_percent: u64) {
+    logger.high_sram_threshold_percent = threshold_percent
+}
+
+pub fn FirmwareLogger.set_locale(mut logger: FirmwareLogger, locale: tinyblood.i18n.Locale) {
+    logger.locale = locale
+}
+
+pub fn FirmwareLogger.record(
+    mut logger: FirmwareLogger,
+    timestamp_ms: u64,
+    level: LogLevel,
+    source: SourceLoc,
+    memory: MemorySnapshot,
+    message: str,
+) -> LogEntry {
+    let delta = match logger.last_memory {
+        .Some(prev) => memory.diff_from(prev),
+        .None => MemoryDelta {
+            sram_delta_bytes: memory.sram_used_bytes.to_i64(),
+            flash_delta_bytes: memory.flash_used_bytes.to_i64(),
+        },
+    }
+    let entry = LogEntry {
+        seq: logger.next_seq,
+        timestamp_ms,
+        level,
+        source: source.clone(),
+        memory,
+        delta,
+        message: message.clone(),
+    }
+    logger.next_seq = logger.next_seq + 1
+    logger.last_memory = .Some(memory)
+    logger.entries.push(entry.clone())
+    entry
+}
+
+pub fn FirmwareLogger.format_entry(logger: FirmwareLogger, entry: LogEntry) -> str {
+    let ram_label = tinyblood.i18n.text(logger.locale, .RamLabel)
+    let flash_label = tinyblood.i18n.text(logger.locale, .FlashLabel)
+    let ram_pct = entry.memory.sram_percent()
+    let flash_pct = entry.memory.flash_percent()
+    let ram_delta = format_signed_bytes(entry.delta.sram_delta_bytes)
+    let flash_delta = format_signed_bytes(entry.delta.flash_delta_bytes)
+    let warn_suffix = if entry.memory.is_sram_high(logger.high_sram_threshold_percent) {
+        let tag = tinyblood.i18n.text(logger.locale, .MemoryWarningTag)
+        " [${tag}]"
+    } else {
+        ""
+    }
+    "[#${entry.seq} ${entry.timestamp_ms}ms][${entry.level.tag()}][${entry.source.firmware} ${entry.source.file}:${entry.source.line}][${ram_label} ${entry.memory.sram_used_bytes}/${entry.memory.sram_total_bytes}B (${ram_pct}%) ${ram_delta} | ${flash_label} ${entry.memory.flash_used_bytes}/${entry.memory.flash_total_bytes}B (${flash_pct}%) ${flash_delta}]${warn_suffix} ${entry.message}"
+}
+
+pub fn FirmwareLogger.memory_report(logger: FirmwareLogger) -> MemoryReport {
+    let peak_sram: u64 = 0
+    let sram_total: u64 = 0
+    let peak_flash: u64 = 0
+    let flash_total: u64 = 0
+    let high_mem_events: u64 = 0
+    let heaviest: Option<LineMemoryHotspot> = .None
+    let heaviest_score: i64 = -1
+
+    for entry in logger.entries {
+        if entry.memory.sram_used_bytes > peak_sram {
+            peak_sram = entry.memory.sram_used_bytes
+        }
+        if entry.memory.sram_total_bytes > sram_total {
+            sram_total = entry.memory.sram_total_bytes
+        }
+        if entry.memory.flash_used_bytes > peak_flash {
+            peak_flash = entry.memory.flash_used_bytes
+        }
+        if entry.memory.flash_total_bytes > flash_total {
+            flash_total = entry.memory.flash_total_bytes
+        }
+        if entry.memory.is_sram_high(logger.high_sram_threshold_percent) {
+            high_mem_events = high_mem_events + 1
+        }
+        let score = if entry.delta.sram_delta_bytes > 0 {
+            entry.delta.sram_delta_bytes
+        } else {
+            0
+        }
+        if score > heaviest_score {
+            heaviest_score = score
+            heaviest = .Some(LineMemoryHotspot {
+                firmware: entry.source.firmware.clone(),
+                file: entry.source.file.clone(),
+                line: entry.source.line,
+                sram_used_bytes: entry.memory.sram_used_bytes,
+                sram_delta_bytes: entry.delta.sram_delta_bytes,
+                flash_used_bytes: entry.memory.flash_used_bytes,
+            })
+        }
+    }
+
+    MemoryReport {
+        total_lines: logger.entries.len(),
+        peak_sram_bytes: peak_sram,
+        sram_total_bytes: sram_total,
+        peak_flash_bytes: peak_flash,
+        flash_total_bytes: flash_total,
+        high_mem_events,
+        heaviest_line: heaviest,
+    }
+}
+
+pub fn FirmwareLogger.format_report(logger: FirmwareLogger) -> str {
+    let r = logger.memory_report()
+    let title = tinyblood.i18n.text(logger.locale, .MemorySummaryTitle)
+    let total_label = tinyblood.i18n.text(logger.locale, .TotalLinesLabel)
+    let peak_ram_label = tinyblood.i18n.text(logger.locale, .PeakRamLabel)
+    let peak_flash_label = tinyblood.i18n.text(logger.locale, .PeakFlashLabel)
+    let heaviest_label = tinyblood.i18n.text(logger.locale, .HeaviestLineLabel)
+    let ram_pct = if r.sram_total_bytes == 0 {
+        0
+    } else {
+        (r.peak_sram_bytes * 100) / r.sram_total_bytes
+    }
+    let flash_pct = if r.flash_total_bytes == 0 {
+        0
+    } else {
+        (r.peak_flash_bytes * 100) / r.flash_total_bytes
+    }
+    let hot_line = match r.heaviest_line {
+        .Some(h) => "${h.firmware} ${h.file}:${h.line} (${format_signed_bytes(h.sram_delta_bytes)}, ${h.sram_used_bytes}B)",
+        .None => "-",
+    }
+    "=== ${title} ===\n${total_label}: ${r.total_lines}\n${peak_ram_label}: ${r.peak_sram_bytes}/${r.sram_total_bytes}B (${ram_pct}%)\n${peak_flash_label}: ${r.peak_flash_bytes}/${r.flash_total_bytes}B (${flash_pct}%)\n${heaviest_label}: ${hot_line}"
+}
+
+pub fn FirmwareLogger.clear(mut logger: FirmwareLogger) {
+    logger.entries.clear()
+    logger.last_memory = .None
+}
