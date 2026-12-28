@@ -3,12 +3,13 @@ import {
   ArrowRight,
   CloudUpload,
   Cpu,
+  Download,
   Flame,
   Keyboard,
   Languages,
   Moon,
-  ShieldCheck,
   Sun,
+  Terminal,
 } from "lucide-react";
 import { CodeBlock } from "@/components/CodeBlock";
 import { TerminalDemo } from "@/components/TerminalDemo";
@@ -29,7 +30,13 @@ import {
   TableHeader,
   TableRow,
 } from "@/components/ui/table";
-import { BOARD_SPECS, COPY, SHORTCUTS, type Locale } from "@/data/content";
+import {
+  BOARD_SPECS,
+  COPY,
+  SHORTCUTS,
+  STARTER_BLOOD_CODE,
+  type Locale,
+} from "@/data/content";
 
 export default function App() {
   const [locale, setLocale] = useState<Locale>("zh");
@@ -59,8 +66,8 @@ export default function App() {
           </a>
 
           <nav className="hidden items-center gap-6 text-sm text-muted-foreground md:flex">
-            <a href="#guide" className="transition-colors hover:text-foreground">
-              {t.navGuide}
+            <a href="#install" className="transition-colors hover:text-foreground">
+              {t.navInstall}
             </a>
             <a href="#playground" className="transition-colors hover:text-foreground">
               {t.navPlayground}
@@ -113,7 +120,7 @@ export default function App() {
               </p>
               <div className="flex flex-wrap gap-3 pt-1">
                 <Button asChild size="lg">
-                  <a href="#guide">
+                  <a href="#install">
                     {t.heroPrimaryCta}
                     <ArrowRight className="size-4" />
                   </a>
@@ -124,11 +131,11 @@ export default function App() {
               </div>
               <div className="pt-4 max-w-2xl">
                 <p className="mb-2 text-xs font-medium text-muted-foreground">
-                  {t.quickRunLabel}
+                  {t.quickInstallLabel}
                 </p>
                 <CodeBlock
-                  label="ESP8266 WiFi Scanner"
-                  code="blood run tinyblood.demo.esp8266_wifi_scanner.main"
+                  label="install"
+                  code={"blood new my-firmware\ncd my-firmware\nblood pkg add github:<owner>/tinyblood@v0.1.0\nblood pkg lock"}
                   copyText={t.copy}
                   copiedText={t.copied}
                 />
@@ -137,26 +144,26 @@ export default function App() {
           </div>
         </section>
 
-        <section id="guide" className="mx-auto max-w-6xl px-4 py-16 sm:px-6">
+        <section id="install" className="mx-auto max-w-6xl px-4 py-16 sm:px-6">
           <div className="mb-8 max-w-2xl space-y-2">
             <div className="flex items-center gap-2 text-xs font-semibold uppercase tracking-wider text-primary">
-              <ShieldCheck className="size-4" />
-              <span>{t.navGuide}</span>
+              <Download className="size-4" />
+              <span>{t.navInstall}</span>
             </div>
-            <h2 className="text-2xl font-bold tracking-tight sm:text-3xl">{t.stepsTitle}</h2>
-            <p className="text-sm text-muted-foreground sm:text-base">{t.stepsSubtitle}</p>
+            <h2 className="text-2xl font-bold tracking-tight sm:text-3xl">{t.installTitle}</h2>
+            <p className="text-sm text-muted-foreground sm:text-base">{t.installSubtitle}</p>
           </div>
 
           <div className="grid gap-5 md:grid-cols-2">
             <Card>
               <CardHeader>
-                <CardTitle>{t.step1Title}</CardTitle>
-                <CardDescription>{t.step1Desc}</CardDescription>
+                <CardTitle>{t.installStep1Title}</CardTitle>
+                <CardDescription>{t.installStep1Desc}</CardDescription>
               </CardHeader>
               <CardContent>
                 <CodeBlock
-                  label="check + lint"
-                  code={"blood check\nblood lint"}
+                  label="check blood cli"
+                  code="blood --help"
                   copyText={t.copy}
                   copiedText={t.copied}
                 />
@@ -165,13 +172,13 @@ export default function App() {
 
             <Card>
               <CardHeader>
-                <CardTitle>{t.step2Title}</CardTitle>
-                <CardDescription>{t.step2Desc}</CardDescription>
+                <CardTitle>{t.installStep2Title}</CardTitle>
+                <CardDescription>{t.installStep2Desc}</CardDescription>
               </CardHeader>
               <CardContent>
                 <CodeBlock
-                  label="unit tests"
-                  code="blood test"
+                  label="package or git clone"
+                  code={"blood pkg add github:<owner>/tinyblood@v0.1.0\nblood pkg lock"}
                   copyText={t.copy}
                   copiedText={t.copied}
                 />
@@ -180,28 +187,28 @@ export default function App() {
 
             <Card>
               <CardHeader>
-                <CardTitle>{t.step3Title}</CardTitle>
-                <CardDescription>{t.step3Desc}</CardDescription>
+                <CardTitle>{t.installStep3Title}</CardTitle>
+                <CardDescription>{t.installStep3Desc}</CardDescription>
               </CardHeader>
               <CardContent>
                 <CodeBlock
-                  label="demo/esp8266_wifi_scanner.blood"
-                  code="blood run tinyblood.demo.esp8266_wifi_scanner.main"
+                  label="verify toolchain"
+                  code={"blood check\nblood test\nblood lint"}
                   copyText={t.copy}
                   copiedText={t.copied}
                 />
               </CardContent>
             </Card>
 
-            <Card>
+            <Card className="md:col-span-2">
               <CardHeader>
-                <CardTitle>{t.step4Title}</CardTitle>
-                <CardDescription>{t.step4Desc}</CardDescription>
+                <CardTitle>{t.installStep4Title}</CardTitle>
+                <CardDescription>{t.installStep4Desc}</CardDescription>
               </CardHeader>
               <CardContent>
                 <CodeBlock
                   label="main.blood"
-                  code="blood run"
+                  code={STARTER_BLOOD_CODE}
                   copyText={t.copy}
                   copiedText={t.copied}
                 />
@@ -214,10 +221,10 @@ export default function App() {
           id="playground"
           className="border-y border-border/70 bg-muted/25 py-16"
         >
-          <div className="mx-auto max-w-6xl px-4 sm:px-6">
-            <div className="mb-8 max-w-2xl space-y-2">
+          <div className="mx-auto max-w-6xl px-4 sm:px-6 space-y-8">
+            <div className="max-w-2xl space-y-2">
               <div className="flex items-center gap-2 text-xs font-semibold uppercase tracking-wider text-primary">
-                <Cpu className="size-4" />
+                <Terminal className="size-4" />
                 <span>{t.navPlayground}</span>
               </div>
               <h2 className="text-2xl font-bold tracking-tight sm:text-3xl">
@@ -227,7 +234,29 @@ export default function App() {
                 {t.playgroundSubtitle}
               </p>
             </div>
+
             <TerminalDemo locale={locale} />
+
+            <Card>
+              <CardHeader>
+                <CardTitle className="text-base">{t.localDemoTitle}</CardTitle>
+                <CardDescription>{t.localDemoDesc}</CardDescription>
+              </CardHeader>
+              <CardContent className="grid gap-4 md:grid-cols-2">
+                <CodeBlock
+                  label="ESP8266 WiFi Scanner Demo"
+                  code="blood run tinyblood.demo.esp8266_wifi_scanner.main"
+                  copyText={t.copy}
+                  copiedText={t.copied}
+                />
+                <CodeBlock
+                  label="ESP32-C3 Controller Demo"
+                  code="blood run"
+                  copyText={t.copy}
+                  copiedText={t.copied}
+                />
+              </CardContent>
+            </Card>
           </div>
         </section>
 
