@@ -1,0 +1,115 @@
+namespace tinyblood.demo.arduino_due_dac_waveform
+
+@derive(Copy, Eq, Show)
+pub struct DacSample {
+    pub channel: u8,
+    pub raw_12bit: u16,
+    pub output_mv: u32,
+}
+
+pub service DacSynthesizer {
+    fn generate_table() -> Vec<DacSample>;
+}
+
+pub layer SimDueDac: DacSynthesizer {
+    fn generate_table() -> Vec<DacSample> {
+        let out: Vec<DacSample> = []
+        out.push(DacSample { channel: 0, raw_12bit: 2048, output_mv: 1650 })
+        out.push(DacSample { channel: 0, raw_12bit: 3496, output_mv: 2470 })
+        out.push(DacSample { channel: 0, raw_12bit: 600, output_mv: 830 })
+        out
+    }
+}
+
+pub fn run_waveform(
+    mut session: tinyblood.monitor.MonitorSession,
+) -> str needs { DacSynthesizer, std.sys.Clock } {
+    session.stage_image(
+        16384,
+        65536,
+        "demo/arduino_due_dac_waveform.blood",
+        25,
+        "DacSynthesizer.generate_table()",
+    )
+    let _ = session.record_pin_telemetry(
+        "DAC0",
+        "DACC_CH0",
+        131,
+        "DAC",
+        2470,
+        5,
+        "SINE 1kHz",
+        1024,
+        "demo/arduino_due_dac_waveform.blood",
+        33,
+        "dacc.write_dma(DAC0, lut)",
+    )
+    let _ = session.record_pin_telemetry(
+        "DAC1",
+        "DACC_CH1",
+        132,
+        "DAC",
+        1650,
+        5,
+        "COS 1kHz",
+        1024,
+        "demo/arduino_due_dac_waveform.blood",
+        46,
+        "dacc.write_dma(DAC1, lut)",
+    )
+    let out = ""
+    let ram: u64 = 12288
+    for sample in DacSynthesizer.generate_table() {
+        ram = ram + 128
+        let line = session.ingest_line(
+            .Debug,
+            "demo/arduino_due_dac_waveform.blood",
+            62,
+            ram,
+            65536,
+            "DAC${sample.channel} code=${sample.raw_12bit} vout=${tinyblood.logger.format_voltage_v(sample.output_mv)}",
+        )
+        out.push("${line}\n")
+    }
+    out.push("\n${session.hardware_table()}")
+    out
+}
+
+priv fn write_line(text: str) -> () needs { std.sys.Stdio } fails { std.sys.IoError } {
+    std.sys.Stdio.write_out("${text}\n")?
+}
+
+priv fn read_command_line() -> Option<str> needs { std.sys.Stdio } fails { std.sys.IoError, std.Malformed } {
+    let buf = std.bytes.Bytes.new()
+    let n = std.sys.Stdio.read_in(mut buf)?
+    if n == 0 { .None } else { .Some(buf.to_str()?) }
+}
+
+pub fn main() fails { std.sys.IoError, std.Malformed } {
+    provide { std.sys.Host, tinyblood.monitor.SimUploader, SimDueDac } {
+        let session = tinyblood.monitor.MonitorSession.new(
+            "due-dac-waveform",
+            .ArduinoDue,
+            "/dev/cu.usbmodem14401",
+        )
+        write_line(session.banner())?
+        write_line(run_waveform(mut session))?
+        while session.running {
+            let prompt = tinyblood.i18n.text(session.locale(), .PromptLabel)
+            std.sys.Stdio.write_out(prompt)?
+            match read_command_line()? {
+                .None => { session.running = false },
+                .Some(chunk) => {
+                    for line in chunk.lines() {
+                        let trimmed = line.trim()
+                        if !trimmed.is_empty() && session.running {
+                            let step = session.handle_input(trimmed)
+                            write_line(step.output)?
+                            if step.should_exit { session.running = false }
+                        }
+                    }
+                },
+            }
+        }
+    }
+}

@@ -1,0 +1,115 @@
+namespace tinyblood.demo.arduino_leonardo_usb_macropad
+
+@derive(Eq, Show)
+pub struct HidMacroEvent {
+    pub key_index: u8,
+    pub shortcut: str,
+    pub hid_usage: u8,
+}
+
+pub service HidMatrix {
+    fn poll_keys() -> Vec<HidMacroEvent>;
+}
+
+pub layer SimLeonardoPad: HidMatrix {
+    fn poll_keys() -> Vec<HidMacroEvent> {
+        let evs: Vec<HidMacroEvent> = []
+        evs.push(HidMacroEvent { key_index: 1, shortcut: "BUILD", hid_usage: 59 })
+        evs.push(HidMacroEvent { key_index: 2, shortcut: "FLASH", hid_usage: 60 })
+        evs.push(HidMacroEvent { key_index: 3, shortcut: "MUTE", hid_usage: 127 })
+        evs
+    }
+}
+
+pub fn run_macropad(
+    mut session: tinyblood.monitor.MonitorSession,
+) -> str needs { HidMatrix, std.sys.Clock } {
+    session.stage_image(
+        768,
+        10240,
+        "demo/arduino_leonardo_usb_macropad.blood",
+        25,
+        "HidMatrix.poll_keys()",
+    )
+    let _ = session.record_pin_telemetry(
+        "D2",
+        "ATMEGA32U4_ROW0",
+        121,
+        "INPUT_PU",
+        4940,
+        2,
+        "KEY1 DOWN",
+        40,
+        "demo/arduino_leonardo_usb_macropad.blood",
+        33,
+        "matrix.scan_row(D2)",
+    )
+    let _ = session.record_pin_telemetry(
+        "USB_DP",
+        "USB_HID_EP1",
+        122,
+        "USB_FS",
+        3300,
+        14,
+        "8B REPORT",
+        128,
+        "demo/arduino_leonardo_usb_macropad.blood",
+        46,
+        "usb_hid.send_report(key)",
+    )
+    let out = ""
+    let ram: u64 = 512
+    for ev in HidMatrix.poll_keys() {
+        ram = ram + 32
+        let line = session.ingest_line(
+            .Info,
+            "demo/arduino_leonardo_usb_macropad.blood",
+            62,
+            ram,
+            10240,
+            "key=#${ev.key_index} macro=${ev.shortcut} hid=0x${ev.hid_usage}",
+        )
+        out.push("${line}\n")
+    }
+    out.push("\n${session.hardware_table()}")
+    out
+}
+
+priv fn write_line(text: str) -> () needs { std.sys.Stdio } fails { std.sys.IoError } {
+    std.sys.Stdio.write_out("${text}\n")?
+}
+
+priv fn read_command_line() -> Option<str> needs { std.sys.Stdio } fails { std.sys.IoError, std.Malformed } {
+    let buf = std.bytes.Bytes.new()
+    let n = std.sys.Stdio.read_in(mut buf)?
+    if n == 0 { .None } else { .Some(buf.to_str()?) }
+}
+
+pub fn main() fails { std.sys.IoError, std.Malformed } {
+    provide { std.sys.Host, tinyblood.monitor.SimUploader, SimLeonardoPad } {
+        let session = tinyblood.monitor.MonitorSession.new(
+            "leonardo-usb-macropad",
+            .ArduinoLeonardo,
+            "/dev/cu.usbmodem14301",
+        )
+        write_line(session.banner())?
+        write_line(run_macropad(mut session))?
+        while session.running {
+            let prompt = tinyblood.i18n.text(session.locale(), .PromptLabel)
+            std.sys.Stdio.write_out(prompt)?
+            match read_command_line()? {
+                .None => { session.running = false },
+                .Some(chunk) => {
+                    for line in chunk.lines() {
+                        let trimmed = line.trim()
+                        if !trimmed.is_empty() && session.running {
+                            let step = session.handle_input(trimmed)
+                            write_line(step.output)?
+                            if step.should_exit { session.running = false }
+                        }
+                    }
+                },
+            }
+        }
+    }
+}

@@ -1,0 +1,148 @@
+namespace tinyblood.demo.arduino_mega_cnc_stepper
+
+@derive(Copy, Eq, Show)
+pub enum AxisId {
+    AxisX,
+    AxisY,
+    AxisZ,
+    AxisA,
+}
+
+pub fn AxisId.label(axis: AxisId) -> str {
+    match axis {
+        .AxisX => "X",
+        .AxisY => "Y",
+        .AxisZ => "Z",
+        .AxisA => "A",
+    }
+}
+
+@derive(Copy, Eq, Show)
+pub struct StepMove {
+    pub axis: AxisId,
+    pub steps: i32,
+    pub feed_hz: u32,
+    pub endstop_hit: bool,
+}
+
+pub service StepperPlanner {
+    fn plan_moves() -> Vec<StepMove>;
+}
+
+pub layer SimMegaStepper: StepperPlanner {
+    fn plan_moves() -> Vec<StepMove> {
+        let moves: Vec<StepMove> = []
+        moves.push(StepMove { axis: .AxisX, steps: 1600, feed_hz: 4000, endstop_hit: false })
+        moves.push(StepMove { axis: .AxisY, steps: 800, feed_hz: 4000, endstop_hit: false })
+        moves.push(StepMove { axis: .AxisZ, steps: -200, feed_hz: 1200, endstop_hit: true })
+        moves.push(StepMove { axis: .AxisA, steps: 400, feed_hz: 2400, endstop_hit: false })
+        moves
+    }
+}
+
+pub fn run_cnc_demo(
+    mut session: tinyblood.monitor.MonitorSession,
+) -> str needs { StepperPlanner, std.sys.Clock } {
+    session.stage_image(
+        2048,
+        28672,
+        "demo/arduino_mega_cnc_stepper.blood",
+        44,
+        "StepperPlanner.plan_moves()",
+    )
+    let _ = session.record_pin_telemetry(
+        "D54/PF0",
+        "TIMER1_OC1A",
+        201,
+        "STEP",
+        4950,
+        12,
+        "4000 Hz",
+        192,
+        "demo/arduino_mega_cnc_stepper.blood",
+        52,
+        "stepper.pulse(X_STEP, 4000)",
+    )
+    let _ = session.record_pin_telemetry(
+        "D60/PF6",
+        "TIMER3_OC3A",
+        202,
+        "STEP",
+        4940,
+        12,
+        "4000 Hz",
+        192,
+        "demo/arduino_mega_cnc_stepper.blood",
+        65,
+        "stepper.pulse(Y_STEP, 4000)",
+    )
+    let _ = session.record_pin_telemetry(
+        "D3/PE5",
+        "INT5_ENDSTOP",
+        203,
+        "INPUT_PU",
+        4880,
+        2,
+        "Z_MIN HIT",
+        64,
+        "demo/arduino_mega_cnc_stepper.blood",
+        78,
+        "endstop.read(Z_MIN)",
+    )
+    let out = ""
+    let ram: u64 = 1280
+    for mv in StepperPlanner.plan_moves() {
+        ram = ram + 96
+        let stop_tag = if mv.endstop_hit { "ENDSTOP" } else { "CLEAR" }
+        let line = session.ingest_line(
+            .Info,
+            "demo/arduino_mega_cnc_stepper.blood",
+            94,
+            ram,
+            28672,
+            "axis=${mv.axis.label()} steps=${mv.steps} feed=${mv.feed_hz}Hz ${stop_tag}",
+        )
+        out.push("${line}\n")
+    }
+    out.push("\n${session.hardware_table()}")
+    out
+}
+
+priv fn write_line(text: str) -> () needs { std.sys.Stdio } fails { std.sys.IoError } {
+    std.sys.Stdio.write_out("${text}\n")?
+}
+
+priv fn read_command_line() -> Option<str> needs { std.sys.Stdio } fails { std.sys.IoError, std.Malformed } {
+    let buf = std.bytes.Bytes.new()
+    let n = std.sys.Stdio.read_in(mut buf)?
+    if n == 0 { .None } else { .Some(buf.to_str()?) }
+}
+
+pub fn main() fails { std.sys.IoError, std.Malformed } {
+    provide { std.sys.Host, tinyblood.monitor.SimUploader, SimMegaStepper } {
+        let session = tinyblood.monitor.MonitorSession.new(
+            "mega-cnc-stepper",
+            .ArduinoMega,
+            "/dev/cu.usbmodem14201",
+        )
+        write_line(session.banner())?
+        write_line(run_cnc_demo(mut session))?
+        while session.running {
+            let prompt = tinyblood.i18n.text(session.locale(), .PromptLabel)
+            std.sys.Stdio.write_out(prompt)?
+            match read_command_line()? {
+                .None => { session.running = false },
+                .Some(chunk) => {
+                    for line in chunk.lines() {
+                        let trimmed = line.trim()
+                        if !trimmed.is_empty() && session.running {
+                            let step = session.handle_input(trimmed)
+                            write_line(step.output)?
+                            if step.should_exit { session.running = false }
+                        }
+                    }
+                },
+            }
+        }
+    }
+}

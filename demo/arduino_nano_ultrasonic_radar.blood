@@ -1,0 +1,134 @@
+namespace tinyblood.demo.arduino_nano_ultrasonic_radar
+
+@derive(Copy, Eq, Show)
+pub struct RadarPing {
+    pub angle_deg: u16,
+    pub distance_cm: u16,
+    pub alert_buzzer: bool,
+}
+
+pub service UltrasonicSensor {
+    fn sweep() -> Vec<RadarPing>;
+}
+
+pub layer SimNanoSonar: UltrasonicSensor {
+    fn sweep() -> Vec<RadarPing> {
+        let pings: Vec<RadarPing> = []
+        pings.push(RadarPing { angle_deg: 30, distance_cm: 118, alert_buzzer: false })
+        pings.push(RadarPing { angle_deg: 90, distance_cm: 22, alert_buzzer: true })
+        pings.push(RadarPing { angle_deg: 150, distance_cm: 86, alert_buzzer: false })
+        pings
+    }
+}
+
+pub fn run_radar_sweep(
+    mut session: tinyblood.monitor.MonitorSession,
+) -> str needs { UltrasonicSensor, std.sys.Clock } {
+    session.stage_image(
+        560,
+        7424,
+        "demo/arduino_nano_ultrasonic_radar.blood",
+        25,
+        "UltrasonicSensor.sweep()",
+    )
+    let _ = session.record_pin_telemetry(
+        "D9",
+        "TIMER1_TRIG",
+        111,
+        "OUTPUT",
+        4970,
+        8,
+        "10us PULSE",
+        32,
+        "demo/arduino_nano_ultrasonic_radar.blood",
+        33,
+        "sonar.trigger(D9, 10)",
+    )
+    let _ = session.record_pin_telemetry(
+        "D10",
+        "TIMER1_ICP",
+        112,
+        "INPUT",
+        4910,
+        2,
+        "ECHO 1280us",
+        48,
+        "demo/arduino_nano_ultrasonic_radar.blood",
+        46,
+        "sonar.capture_echo(D10)",
+    )
+    let _ = session.record_pin_telemetry(
+        "D6",
+        "TIMER0_PWM",
+        113,
+        "PWM",
+        4850,
+        18,
+        "BUZZ 2.4kHz",
+        24,
+        "demo/arduino_nano_ultrasonic_radar.blood",
+        59,
+        "buzzer.tone(D6, 2400)",
+    )
+    let out = ""
+    let ram: u64 = 384
+    for ping in UltrasonicSensor.sweep() {
+        ram = ram + 28
+        let lvl = if ping.alert_buzzer {
+            tinyblood.logger.LogLevel.Warn
+        } else {
+            tinyblood.logger.LogLevel.Info
+        }
+        let tag = if ping.alert_buzzer { "PROXIMITY ALERT" } else { "CLEAR" }
+        let line = session.ingest_line(
+            lvl,
+            "demo/arduino_nano_ultrasonic_radar.blood",
+            79,
+            ram,
+            7424,
+            "angle=${ping.angle_deg}deg dist=${ping.distance_cm}cm ${tag}",
+        )
+        out.push("${line}\n")
+    }
+    out.push("\n${session.hardware_table()}")
+    out
+}
+
+priv fn write_line(text: str) -> () needs { std.sys.Stdio } fails { std.sys.IoError } {
+    std.sys.Stdio.write_out("${text}\n")?
+}
+
+priv fn read_command_line() -> Option<str> needs { std.sys.Stdio } fails { std.sys.IoError, std.Malformed } {
+    let buf = std.bytes.Bytes.new()
+    let n = std.sys.Stdio.read_in(mut buf)?
+    if n == 0 { .None } else { .Some(buf.to_str()?) }
+}
+
+pub fn main() fails { std.sys.IoError, std.Malformed } {
+    provide { std.sys.Host, tinyblood.monitor.SimUploader, SimNanoSonar } {
+        let session = tinyblood.monitor.MonitorSession.new(
+            "nano-ultrasonic-radar",
+            .ArduinoNano,
+            "/dev/cu.usbserial-nano0",
+        )
+        write_line(session.banner())?
+        write_line(run_radar_sweep(mut session))?
+        while session.running {
+            let prompt = tinyblood.i18n.text(session.locale(), .PromptLabel)
+            std.sys.Stdio.write_out(prompt)?
+            match read_command_line()? {
+                .None => { session.running = false },
+                .Some(chunk) => {
+                    for line in chunk.lines() {
+                        let trimmed = line.trim()
+                        if !trimmed.is_empty() && session.running {
+                            let step = session.handle_input(trimmed)
+                            write_line(step.output)?
+                            if step.should_exit { session.running = false }
+                        }
+                    }
+                },
+            }
+        }
+    }
+}

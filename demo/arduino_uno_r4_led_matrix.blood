@@ -1,0 +1,115 @@
+namespace tinyblood.demo.arduino_uno_r4_led_matrix
+
+@derive(Eq, Show)
+pub struct MatrixFrame {
+    pub frame_id: u32,
+    pub glyph: str,
+    pub active_leds: u8,
+}
+
+pub service LedMatrix12x8 {
+    fn frames() -> Vec<MatrixFrame>;
+}
+
+pub layer SimUnoR4Matrix: LedMatrix12x8 {
+    fn frames() -> Vec<MatrixFrame> {
+        let list: Vec<MatrixFrame> = []
+        list.push(MatrixFrame { frame_id: 1, glyph: "HEART", active_leds: 28 })
+        list.push(MatrixFrame { frame_id: 2, glyph: "PULSE", active_leds: 36 })
+        list.push(MatrixFrame { frame_id: 3, glyph: "OK", active_leds: 22 })
+        list
+    }
+}
+
+pub fn run_matrix_demo(
+    mut session: tinyblood.monitor.MonitorSession,
+) -> str needs { LedMatrix12x8, std.sys.Clock } {
+    session.stage_image(
+        8192,
+        49152,
+        "demo/arduino_uno_r4_led_matrix.blood",
+        25,
+        "LedMatrix12x8.frames()",
+    )
+    let _ = session.record_pin_telemetry(
+        "MATRIX",
+        "RA4M1_CHARLIE",
+        141,
+        "LED_12x8",
+        4950,
+        7,
+        "60 FPS",
+        384,
+        "demo/arduino_uno_r4_led_matrix.blood",
+        33,
+        "matrix.load_frame(glyph)",
+    )
+    let _ = session.record_pin_telemetry(
+        "D4/D5",
+        "CAN0_TXRX",
+        142,
+        "CAN",
+        4980,
+        6,
+        "500 kbps",
+        256,
+        "demo/arduino_uno_r4_led_matrix.blood",
+        46,
+        "can0.publish(frame_id)",
+    )
+    let out = ""
+    let ram: u64 = 6144
+    for frame in LedMatrix12x8.frames() {
+        ram = ram + 96
+        let line = session.ingest_line(
+            .Info,
+            "demo/arduino_uno_r4_led_matrix.blood",
+            62,
+            ram,
+            49152,
+            "frame=#${frame.frame_id} glyph=${frame.glyph} leds=${frame.active_leds}/96",
+        )
+        out.push("${line}\n")
+    }
+    out.push("\n${session.hardware_table()}")
+    out
+}
+
+priv fn write_line(text: str) -> () needs { std.sys.Stdio } fails { std.sys.IoError } {
+    std.sys.Stdio.write_out("${text}\n")?
+}
+
+priv fn read_command_line() -> Option<str> needs { std.sys.Stdio } fails { std.sys.IoError, std.Malformed } {
+    let buf = std.bytes.Bytes.new()
+    let n = std.sys.Stdio.read_in(mut buf)?
+    if n == 0 { .None } else { .Some(buf.to_str()?) }
+}
+
+pub fn main() fails { std.sys.IoError, std.Malformed } {
+    provide { std.sys.Host, tinyblood.monitor.SimUploader, SimUnoR4Matrix } {
+        let session = tinyblood.monitor.MonitorSession.new(
+            "uno-r4-led-matrix",
+            .ArduinoUnoR4,
+            "/dev/cu.usbmodem14501",
+        )
+        write_line(session.banner())?
+        write_line(run_matrix_demo(mut session))?
+        while session.running {
+            let prompt = tinyblood.i18n.text(session.locale(), .PromptLabel)
+            std.sys.Stdio.write_out(prompt)?
+            match read_command_line()? {
+                .None => { session.running = false },
+                .Some(chunk) => {
+                    for line in chunk.lines() {
+                        let trimmed = line.trim()
+                        if !trimmed.is_empty() && session.running {
+                            let step = session.handle_input(trimmed)
+                            write_line(step.output)?
+                            if step.should_exit { session.running = false }
+                        }
+                    }
+                },
+            }
+        }
+    }
+}
