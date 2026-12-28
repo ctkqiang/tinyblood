@@ -1,0 +1,432 @@
+namespace tinyblood.monitor
+
+@derive(Eq, Show)
+pub enum MonitorKey {
+    HotReload,
+    HotRestart,
+    ShowHardwareTable,
+    ShowMemory,
+    ToggleLocale,
+    ClearScreen,
+    ShowHelp,
+    Quit,
+    Unknown { raw: str },
+}
+
+pub fn parse_key(raw: str) -> MonitorKey {
+    let trimmed = raw.trim()
+    if trimmed == "r" {
+        MonitorKey.HotReload
+    } else if trimmed == "R" {
+        MonitorKey.HotRestart
+    } else if trimmed == "t" || trimmed == "T" {
+        MonitorKey.ShowHardwareTable
+    } else if trimmed == "m" || trimmed == "M" {
+        MonitorKey.ShowMemory
+    } else if trimmed == "l" || trimmed == "L" {
+        MonitorKey.ToggleLocale
+    } else if trimmed == "c" || trimmed == "C" {
+        MonitorKey.ClearScreen
+    } else if trimmed == "h" || trimmed == "H" || trimmed == "?" {
+        MonitorKey.ShowHelp
+    } else if trimmed == "q" || trimmed == "Q" {
+        MonitorKey.Quit
+    } else {
+        MonitorKey.Unknown { raw: trimmed }
+    }
+}
+
+@derive(Eq, Show)
+pub enum MonitorEvent {
+    SessionStarted { firmware: str, board: BoardTarget, port: str, baud: u32 },
+    SerialLineLogged { seq: u64, line: u32, sram_used_bytes: u64, flash_used_bytes: u64 },
+    PinTelemetryUpdated { pin_label: str, voltage_mv: u32, pid: u32 },
+    FaultDetected { kind: tinyblood.logger.FaultKind, file: str, line: u32 },
+    UploadBlockedOverflow { mode: UploadMode, revision: u64, used_bytes: u64, limit_bytes: u64 },
+    UploadTriggered { mode: UploadMode, revision: u64 },
+    UploadSucceeded { receipt: UploadReceipt },
+    UploadFailed { mode: UploadMode, revision: u64, reason: str },
+    HardwareTableViewed,
+    LocaleSwitched { locale: tinyblood.i18n.Locale },
+    MemorySummaryViewed,
+    ScreenCleared,
+    HelpViewed,
+    SessionStopped,
+}
+
+@derive(Eq, Show)
+pub struct MonitorStep {
+    pub output: str,
+    pub should_exit: bool,
+    pub event_count: u64,
+}
+
+@derive(Eq, Show)
+pub struct StagedImage {
+    pub sram_bytes: u64,
+    pub flash_bytes: u64,
+    pub file: str,
+    pub line: u32,
+    pub source_code: str,
+}
+
+pub struct MonitorSession {
+    pub firmware: str,
+    pub board: BoardTarget,
+    pub port: str,
+    pub baud: u32,
+    pub revision: u64,
+    pub logger: tinyblood.logger.FirmwareLogger,
+    pub pin_rows: Vec<tinyblood.logger.HardwarePinRow>,
+    pub staged: Option<StagedImage>,
+    pub events: Vec<MonitorEvent>,
+    pub running: bool,
+}
+
+pub fn MonitorSession.new(firmware: str, board: BoardTarget, port: str) -> MonitorSession {
+    let spec = board.spec()
+    let baud = spec.default_baud
+    let start_event = MonitorEvent.SessionStarted {
+        firmware: firmware.clone(),
+        board,
+        port: port.clone(),
+        baud,
+    }
+    let events: Vec<MonitorEvent> = []
+    events.push(start_event)
+    MonitorSession {
+        firmware: firmware.clone(),
+        board,
+        port: port.clone(),
+        baud,
+        revision: 1,
+        logger: tinyblood.logger.FirmwareLogger.default(),
+        pin_rows: [],
+        staged: .None,
+        events,
+        running: true,
+    }
+}
+
+pub fn MonitorSession.locale(session: MonitorSession) -> tinyblood.i18n.Locale {
+    session.logger.locale
+}
+
+pub fn MonitorSession.stage_image(
+    mut session: MonitorSession,
+    sram_bytes: u64,
+    flash_bytes: u64,
+    file: str,
+    line: u32,
+    source_code: str,
+) {
+    session.staged = .Some(StagedImage {
+        sram_bytes,
+        flash_bytes,
+        file: file.clone(),
+        line,
+        source_code: source_code.clone(),
+    })
+}
+
+pub fn MonitorSession.banner(session: MonitorSession) -> str {
+    let loc = session.logger.locale
+    let spec = session.board.spec()
+    let title = tinyblood.i18n.text(loc, .BannerTitle)
+    let board_label = tinyblood.i18n.text(loc, .BoardLabel)
+    let port_label = tinyblood.i18n.text(loc, .PortLabel)
+    let baud_label = tinyblood.i18n.text(loc, .BaudLabel)
+    let rev_label = tinyblood.i18n.text(loc, .RevisionLabel)
+    let lang_tag = tinyblood.i18n.locale_code(loc)
+    let help = session.help_text()
+    "============================================================\n${title} [${lang_tag}]\n${board_label}: ${spec.name} (${spec.arch}, ${tinyblood.logger.format_voltage_v(spec.logic_voltage_mv)}, ${tinyblood.logger.format_size_human(spec.flash_bytes)} Flash) | ${port_label}: ${session.port} | ${baud_label}: ${session.baud} | ${rev_label}: #${session.revision}\n------------------------------------------------------------\n${help}\n============================================================"
+}
+
+pub fn MonitorSession.help_text(session: MonitorSession) -> str {
+    let loc = session.logger.locale
+    let r_hint = tinyblood.i18n.text(loc, .HotReloadHint)
+    let shift_r_hint = tinyblood.i18n.text(loc, .HotRestartHint)
+    let t_hint = tinyblood.i18n.text(loc, .TableHint)
+    let m_hint = tinyblood.i18n.text(loc, .MemorySummaryHint)
+    let l_hint = tinyblood.i18n.text(loc, .LocaleHint)
+    let c_hint = tinyblood.i18n.text(loc, .ClearHint)
+    let h_hint = tinyblood.i18n.text(loc, .HelpHint)
+    let q_hint = tinyblood.i18n.text(loc, .QuitHint)
+    "  r  ${r_hint}\n  R  ${shift_r_hint}\n  t  ${t_hint}\n  m  ${m_hint}\n  l  ${l_hint}\n  c  ${c_hint}\n  h  ${h_hint}\n  q  ${q_hint}"
+}
+
+pub fn MonitorSession.hardware_table(session: MonitorSession) -> str {
+    let spec = session.board.spec()
+    tinyblood.logger.render_hardware_table(
+        session.logger.locale,
+        spec.name,
+        spec.logic_voltage_mv,
+        session.pin_rows,
+    )
+}
+
+pub fn MonitorSession.record_pin_telemetry(
+    mut session: MonitorSession,
+    pin_label: str,
+    pio_channel: str,
+    pid: u32,
+    mode: str,
+    voltage_mv: u32,
+    current_ma: u32,
+    signal_state: str,
+    sram_bytes: u64,
+    file: str,
+    line: u32,
+    source_code: str,
+) -> Option<str> {
+    let spec = session.board.spec()
+    let source = tinyblood.logger.SourceLoc.new(session.firmware, file, line)
+    let row = tinyblood.logger.HardwarePinRow {
+        pin_label: pin_label.clone(),
+        pio_channel: pio_channel.clone(),
+        pid,
+        mode: mode.clone(),
+        voltage_mv,
+        max_voltage_mv: spec.logic_voltage_mv,
+        current_ma,
+        signal_state: signal_state.clone(),
+        sram_bytes,
+        source: source.clone(),
+    }
+    let replaced = false
+    for existing in mut session.pin_rows {
+        if existing.pin_label == row.pin_label {
+            existing = row.clone()
+            replaced = true
+        }
+    }
+    if !replaced {
+        session.pin_rows.push(row)
+    }
+    session.events.push(MonitorEvent.PinTelemetryUpdated {
+        pin_label: pin_label.clone(),
+        voltage_mv,
+        pid,
+    })
+    match tinyblood.logger.check_pin_voltage(
+        pin_label,
+        voltage_mv,
+        spec.logic_voltage_mv,
+        source,
+        source_code,
+    ) {
+        .Some(diag) => {
+            session.events.push(MonitorEvent.FaultDetected {
+                kind: diag.kind,
+                file: file.clone(),
+                line,
+            })
+            .Some(tinyblood.logger.format_line_diagnostic(session.logger.locale, diag))
+        },
+        .None => .None,
+    }
+}
+
+pub fn MonitorSession.check_staged_budget(mut session: MonitorSession) -> Option<tinyblood.logger.LineDiagnostic> {
+    match session.staged {
+        .None => .None,
+        .Some(img) => {
+            let spec = session.board.spec()
+            let source = tinyblood.logger.SourceLoc.new(session.firmware, img.file, img.line)
+            tinyblood.logger.check_memory_budget(
+                spec.name,
+                spec.sram_bytes,
+                spec.flash_bytes,
+                img.sram_bytes,
+                img.flash_bytes,
+                source,
+                img.source_code,
+            )
+        },
+    }
+}
+
+pub fn MonitorSession.ingest_line(
+    mut session: MonitorSession,
+    level: tinyblood.logger.LogLevel,
+    file: str,
+    line: u32,
+    sram_used_bytes: u64,
+    flash_used_bytes: u64,
+    message: str,
+) -> str needs { std.sys.Clock } {
+    let now_ms = std.sys.Clock.now() / 1000000
+    let mem = session.board.make_memory(sram_used_bytes, flash_used_bytes)
+    let source = tinyblood.logger.SourceLoc.new(session.firmware, file, line)
+    let entry = session.logger.record(now_ms, level, source, mem, message)
+    session.events.push(MonitorEvent.SerialLineLogged {
+        seq: entry.seq,
+        line,
+        sram_used_bytes,
+        flash_used_bytes,
+    })
+    session.logger.format_entry(entry)
+}
+
+pub fn MonitorSession.trigger_upload(
+    mut session: MonitorSession,
+    mode: UploadMode,
+) -> str needs { Uploader, std.sys.Clock } {
+    let next_rev = session.revision + 1
+    let loc = session.logger.locale
+    if session.check_staged_budget() is .Some(diag) {
+        session.events.push(MonitorEvent.FaultDetected {
+            kind: diag.kind,
+            file: diag.source.file.clone(),
+            line: diag.source.line,
+        })
+        session.events.push(MonitorEvent.UploadBlockedOverflow {
+            mode,
+            revision: next_rev,
+            used_bytes: diag.used_bytes,
+            limit_bytes: diag.limit_bytes,
+        })
+        let blocked = tinyblood.i18n.text(loc, .UploadBlockedOverflow)
+        let diag_text = tinyblood.logger.format_line_diagnostic(loc, diag)
+        return "[${blocked}]\n${diag_text}"
+    }
+    session.events.push(MonitorEvent.UploadTriggered { mode, revision: next_rev })
+    let start_key = match mode {
+        .HotReload => tinyblood.i18n.MessageKey.HotReloadStarted,
+        .HotRestart => tinyblood.i18n.MessageKey.HotRestartStarted,
+    }
+    let start_msg = tinyblood.i18n.text(loc, start_key)
+    let result = try Uploader.upload(
+        session.firmware,
+        session.board,
+        session.port,
+        mode,
+        next_rev,
+    )
+    match result {
+        .Ok(receipt) => {
+            session.revision = receipt.revision
+            if !receipt.preserved_state {
+                session.logger.clear()
+            }
+            session.events.push(MonitorEvent.UploadSucceeded { receipt })
+            let done_key = match mode {
+                .HotReload => tinyblood.i18n.MessageKey.HotReloadDone,
+                .HotRestart => tinyblood.i18n.MessageKey.HotRestartDone,
+            }
+            let done_msg = tinyblood.i18n.text(loc, done_key)
+            let log_line = session.ingest_line(
+                .Info,
+                "uploader.blood",
+                1,
+                receipt.sram_used_bytes,
+                receipt.flash_used_bytes,
+                "${done_msg} (#${receipt.revision}, ${receipt.duration_ms}ms)",
+            )
+            "${start_msg}...\n${log_line}"
+        },
+        .Err(err) => {
+            let reason = format_monitor_error(err)
+            session.events.push(MonitorEvent.UploadFailed {
+                mode,
+                revision: next_rev,
+                reason: reason.clone(),
+            })
+            let fail_label = tinyblood.i18n.text(loc, .UploadFailed)
+            "${start_msg}...\n[${fail_label}] ${reason}"
+        },
+    }
+}
+
+pub fn MonitorSession.handle_input(
+    mut session: MonitorSession,
+    raw: str,
+) -> MonitorStep needs { Uploader, std.sys.Clock } {
+    let key = parse_key(raw)
+    match key {
+        .HotReload => {
+            let out = session.trigger_upload(.HotReload)
+            MonitorStep {
+                output: out,
+                should_exit: false,
+                event_count: session.events.len(),
+            }
+        },
+        .HotRestart => {
+            let out = session.trigger_upload(.HotRestart)
+            MonitorStep {
+                output: out,
+                should_exit: false,
+                event_count: session.events.len(),
+            }
+        },
+        .ShowHardwareTable => {
+            session.events.push(MonitorEvent.HardwareTableViewed)
+            MonitorStep {
+                output: session.hardware_table(),
+                should_exit: false,
+                event_count: session.events.len(),
+            }
+        },
+        .ShowMemory => {
+            session.events.push(MonitorEvent.MemorySummaryViewed)
+            MonitorStep {
+                output: session.logger.format_report(),
+                should_exit: false,
+                event_count: session.events.len(),
+            }
+        },
+        .ToggleLocale => {
+            let next_loc = tinyblood.i18n.toggle_locale(session.logger.locale)
+            session.logger.set_locale(next_loc)
+            session.events.push(MonitorEvent.LocaleSwitched { locale: next_loc })
+            let notice = tinyblood.i18n.text(next_loc, .LocaleSwitchedNotice)
+            MonitorStep {
+                output: "${notice}\n${session.banner()}",
+                should_exit: false,
+                event_count: session.events.len(),
+            }
+        },
+        .ClearScreen => {
+            session.logger.clear()
+            session.events.push(MonitorEvent.ScreenCleared)
+            MonitorStep {
+                output: tinyblood.i18n.text(session.logger.locale, .ScreenClearedNotice),
+                should_exit: false,
+                event_count: session.events.len(),
+            }
+        },
+        .ShowHelp => {
+            session.events.push(MonitorEvent.HelpViewed)
+            MonitorStep {
+                output: session.help_text(),
+                should_exit: false,
+                event_count: session.events.len(),
+            }
+        },
+        .Quit => {
+            session.running = false
+            session.events.push(MonitorEvent.SessionStopped)
+            MonitorStep {
+                output: tinyblood.i18n.text(session.logger.locale, .MonitorStoppedNotice),
+                should_exit: true,
+                event_count: session.events.len(),
+            }
+        },
+        .Unknown { raw: _ } => {
+            MonitorStep {
+                output: tinyblood.i18n.text(session.logger.locale, .UnknownCommandNotice),
+                should_exit: false,
+                event_count: session.events.len(),
+            }
+        },
+    }
+}
+
+priv fn format_monitor_error(err: MonitorError) -> str {
+    match err {
+        .UploadRejected { reason } => "upload rejected: ${reason}",
+        .PortUnavailable { port } => "port unavailable: ${port}",
+        .ProtocolError { detail } => "protocol error: ${detail}",
+    }
+}
