@@ -11,11 +11,12 @@ CLEAN_MSG="$(grep -v '^#' "$MSG_FILE" || true)"
 
 SUBJECT="$(printf "%s\n" "$CLEAN_MSG" | head -n 1 | sed 's/^[[:space:]]*//;s/[[:space:]]*$//')"
 SUBJECT_PLAIN="$(printf "%s" "$SUBJECT" | sed 's/^\[ai-assisted\][[:space:]]*//')"
-SUBJECT_LEN="$(printf "%s" "$SUBJECT_PLAIN" | wc -c | tr -d ' ')"
 
-if [ "$SUBJECT_LEN" -lt 20 ]; then
-    printf "\n[commit-msg] Commit rejected: subject line is too short (%s chars, minimum 20).\n" "$SUBJECT_LEN" >&2
-    printf "[commit-msg] 提交被拒绝：提交标题过短（当前 %s 字符，至少需要 20 字符）。\n" "$SUBJECT_LEN" >&2
+if ! printf "%s\n" "$SUBJECT_PLAIN" | grep -Eq '^(feat|fix|chore|docs|refactor|test|ci|build|perf|style)\([a-z0-9._/-]+\): .{15,}$'; then
+    printf "\n[commit-msg] Commit rejected: subject must follow Conventional Commits with scope and a clear description (min 15 chars after colon).\n" >&2
+    printf "[commit-msg] Format: feat(scope): <description>  or  [ai-assisted] feat(scope): <description>\n" >&2
+    printf "[commit-msg] Allowed types: feat, fix, chore, docs, refactor, test, ci, build, perf, style\n" >&2
+    printf "[commit-msg] 提交被拒绝：标题必须符合带作用域的规范提交格式，例如 feat(logger): ... 或 [ai-assisted] chore(git): ...，且冒号后说明不少于 15 字符。\n" >&2
     exit 1
 fi
 
