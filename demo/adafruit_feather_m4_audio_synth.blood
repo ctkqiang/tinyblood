@@ -1,0 +1,115 @@
+namespace tinyblood.demo.adafruit_feather_m4_audio_synth
+
+@derive(Eq, Show)
+pub struct SynthVoice {
+    pub note: str,
+    pub freq_hz: u32,
+    pub vu_pct: u8,
+}
+
+pub service AudioSynth {
+    fn render_chord() -> Vec<SynthVoice>;
+}
+
+pub layer SimFeatherM4Synth: AudioSynth {
+    fn render_chord() -> Vec<SynthVoice> {
+        let voices: Vec<SynthVoice> = []
+        voices.push(SynthVoice { note: "C4", freq_hz: 262, vu_pct: 68 })
+        voices.push(SynthVoice { note: "E4", freq_hz: 330, vu_pct: 74 })
+        voices.push(SynthVoice { note: "G4", freq_hz: 392, vu_pct: 81 })
+        voices
+    }
+}
+
+pub fn run_audio_synth(
+    mut session: tinyblood.monitor.MonitorSession,
+) -> str needs { AudioSynth, std.sys.Clock } {
+    session.stage_image(
+        40960,
+        131072,
+        "demo/adafruit_feather_m4_audio_synth.blood",
+        26,
+        "AudioSynth.render_chord()",
+    )
+    let _ = session.record_pin_telemetry(
+        "A0/DAC0",
+        "SAMD51_DAC0",
+        351,
+        "DAC_AUDIO",
+        1650,
+        8,
+        "44.1 kHz",
+        8192,
+        "demo/adafruit_feather_m4_audio_synth.blood",
+        34,
+        "dac0.stream_pcm(buf)",
+    )
+    let _ = session.record_pin_telemetry(
+        "D8",
+        "NEOPIXEL_VU",
+        352,
+        "WS2812",
+        3290,
+        14,
+        "VU 81%",
+        128,
+        "demo/adafruit_feather_m4_audio_synth.blood",
+        47,
+        "neopixel.set_vu(81)",
+    )
+    let out = ""
+    let ram: u64 = 32768
+    for voice in AudioSynth.render_chord() {
+        ram = ram + 512
+        let line = session.ingest_line(
+            .Info,
+            "demo/adafruit_feather_m4_audio_synth.blood",
+            63,
+            ram,
+            131072,
+            "voice note=${voice.note} freq=${voice.freq_hz}Hz vu=${voice.vu_pct}%",
+        )
+        out.push("${line}\n")
+    }
+    out.push("\n${session.hardware_table()}")
+    out
+}
+
+priv fn write_line(text: str) -> () needs { std.sys.Stdio } fails { std.sys.IoError } {
+    std.sys.Stdio.write_out("${text}\n")?
+}
+
+priv fn read_command_line() -> Option<str> needs { std.sys.Stdio } fails { std.sys.IoError, std.Malformed } {
+    let buf = std.bytes.Bytes.new()
+    let n = std.sys.Stdio.read_in(mut buf)?
+    if n == 0 { .None } else { .Some(buf.to_str()?) }
+}
+
+pub fn main() fails { std.sys.IoError, std.Malformed } {
+    provide { std.sys.Host, tinyblood.monitor.SimUploader, SimFeatherM4Synth } {
+        let session = tinyblood.monitor.MonitorSession.new(
+            "feather-m4-audio-synth",
+            .AdafruitFeather,
+            "/dev/cu.usbmodem-m4",
+        )
+        write_line(session.banner())?
+        write_line(run_audio_synth(mut session))?
+        while session.running {
+            let prompt = tinyblood.i18n.text(session.locale(), .PromptLabel)
+            std.sys.Stdio.write_out(prompt)?
+            match read_command_line()? {
+                .None => { session.running = false },
+                .Some(chunk) => {
+                    for line in chunk.lines() {
+                        let trimmed = line.trim()
+                        if !trimmed.is_empty() && session.running {
+                            let step = session.handle_input(trimmed)
+                            write_line(step.output)?
+                            if step.should_exit { session.running = false }
+                        }
+                    }
+                },
+            }
+        }
+    }
+}

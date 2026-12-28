@@ -1,0 +1,116 @@
+namespace tinyblood.demo.raspberry_pi_pico_pio_neopixel
+
+@derive(Copy, Eq, Show)
+pub struct RgbPixel {
+    pub index: u16,
+    pub r: u8,
+    pub g: u8,
+    pub b: u8,
+}
+
+pub service PioStrip {
+    fn render_frame() -> Vec<RgbPixel>;
+}
+
+pub layer SimPicoNeoPixel: PioStrip {
+    fn render_frame() -> Vec<RgbPixel> {
+        let pixels: Vec<RgbPixel> = []
+        pixels.push(RgbPixel { index: 0, r: 220, g: 38, b: 38 })
+        pixels.push(RgbPixel { index: 1, r: 16, g: 185, b: 129 })
+        pixels.push(RgbPixel { index: 2, r: 59, g: 130, b: 246 })
+        pixels
+    }
+}
+
+pub fn run_neopixel(
+    mut session: tinyblood.monitor.MonitorSession,
+) -> str needs { PioStrip, std.sys.Clock } {
+    session.stage_image(
+        24576,
+        131072,
+        "demo/raspberry_pi_pico_pio_neopixel.blood",
+        26,
+        "PioStrip.render_frame()",
+    )
+    let _ = session.record_pin_telemetry(
+        "GP16",
+        "PIO0/SM0",
+        311,
+        "WS2812",
+        3290,
+        10,
+        "800 kHz",
+        512,
+        "demo/raspberry_pi_pico_pio_neopixel.blood",
+        34,
+        "pio0.put_grb(GP16, px)",
+    )
+    let _ = session.record_pin_telemetry(
+        "GP25",
+        "SIO_LED",
+        312,
+        "OUTPUT",
+        3300,
+        4,
+        "SYNC OK",
+        32,
+        "demo/raspberry_pi_pico_pio_neopixel.blood",
+        47,
+        "gpio.write(GP25, HIGH)",
+    )
+    let out = ""
+    let ram: u64 = 16384
+    for px in PioStrip.render_frame() {
+        ram = ram + 48
+        let line = session.ingest_line(
+            .Debug,
+            "demo/raspberry_pi_pico_pio_neopixel.blood",
+            63,
+            ram,
+            131072,
+            "PIO0 pixel[#${px.index}] rgb=(${px.r},${px.g},${px.b})",
+        )
+        out.push("${line}\n")
+    }
+    out.push("\n${session.hardware_table()}")
+    out
+}
+
+priv fn write_line(text: str) -> () needs { std.sys.Stdio } fails { std.sys.IoError } {
+    std.sys.Stdio.write_out("${text}\n")?
+}
+
+priv fn read_command_line() -> Option<str> needs { std.sys.Stdio } fails { std.sys.IoError, std.Malformed } {
+    let buf = std.bytes.Bytes.new()
+    let n = std.sys.Stdio.read_in(mut buf)?
+    if n == 0 { .None } else { .Some(buf.to_str()?) }
+}
+
+pub fn main() fails { std.sys.IoError, std.Malformed } {
+    provide { std.sys.Host, tinyblood.monitor.SimUploader, SimPicoNeoPixel } {
+        let session = tinyblood.monitor.MonitorSession.new(
+            "pico-pio-neopixel",
+            .RaspberryPiPico,
+            "/dev/cu.usbmodem-pico",
+        )
+        write_line(session.banner())?
+        write_line(run_neopixel(mut session))?
+        while session.running {
+            let prompt = tinyblood.i18n.text(session.locale(), .PromptLabel)
+            std.sys.Stdio.write_out(prompt)?
+            match read_command_line()? {
+                .None => { session.running = false },
+                .Some(chunk) => {
+                    for line in chunk.lines() {
+                        let trimmed = line.trim()
+                        if !trimmed.is_empty() && session.running {
+                            let step = session.handle_input(trimmed)
+                            write_line(step.output)?
+                            if step.should_exit { session.running = false }
+                        }
+                    }
+                },
+            }
+        }
+    }
+}

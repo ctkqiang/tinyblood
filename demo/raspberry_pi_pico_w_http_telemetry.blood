@@ -1,0 +1,114 @@
+namespace tinyblood.demo.raspberry_pi_pico_w_http_telemetry
+
+@derive(Eq, Show)
+pub struct HttpPostMetric {
+    pub endpoint: str,
+    pub status_code: u16,
+    pub payload_bytes: u32,
+}
+
+pub service PicoHttpClient {
+    fn push_metrics() -> Vec<HttpPostMetric>;
+}
+
+pub layer SimPicoWHttp: PicoHttpClient {
+    fn push_metrics() -> Vec<HttpPostMetric> {
+        let rows: Vec<HttpPostMetric> = []
+        rows.push(HttpPostMetric { endpoint: "/api/v1/temp", status_code: 200, payload_bytes: 96 })
+        rows.push(HttpPostMetric { endpoint: "/api/v1/vsys", status_code: 201, payload_bytes: 64 })
+        rows
+    }
+}
+
+pub fn run_http_station(
+    mut session: tinyblood.monitor.MonitorSession,
+) -> str needs { PicoHttpClient, std.sys.Clock } {
+    session.stage_image(
+        57344,
+        393216,
+        "demo/raspberry_pi_pico_w_http_telemetry.blood",
+        25,
+        "PicoHttpClient.push_metrics()",
+    )
+    let _ = session.record_pin_telemetry(
+        "CYW43",
+        "PIO1_GSPI",
+        321,
+        "WIFI_STA",
+        3280,
+        11,
+        "HTTP 200",
+        16384,
+        "demo/raspberry_pi_pico_w_http_telemetry.blood",
+        33,
+        "cyw43.http_post(url, body)",
+    )
+    let _ = session.record_pin_telemetry(
+        "ADC4",
+        "RP2040_TEMP",
+        322,
+        "ADC",
+        706,
+        1,
+        "DIE 27.4C",
+        64,
+        "demo/raspberry_pi_pico_w_http_telemetry.blood",
+        46,
+        "adc.read_temp()",
+    )
+    let out = ""
+    let ram: u64 = 45056
+    for req in PicoHttpClient.push_metrics() {
+        ram = ram + 256
+        let line = session.ingest_line(
+            .Info,
+            "demo/raspberry_pi_pico_w_http_telemetry.blood",
+            62,
+            ram,
+            393216,
+            "POST ${req.endpoint} -> HTTP ${req.status_code} (${req.payload_bytes}B)",
+        )
+        out.push("${line}\n")
+    }
+    out.push("\n${session.hardware_table()}")
+    out
+}
+
+priv fn write_line(text: str) -> () needs { std.sys.Stdio } fails { std.sys.IoError } {
+    std.sys.Stdio.write_out("${text}\n")?
+}
+
+priv fn read_command_line() -> Option<str> needs { std.sys.Stdio } fails { std.sys.IoError, std.Malformed } {
+    let buf = std.bytes.Bytes.new()
+    let n = std.sys.Stdio.read_in(mut buf)?
+    if n == 0 { .None } else { .Some(buf.to_str()?) }
+}
+
+pub fn main() fails { std.sys.IoError, std.Malformed } {
+    provide { std.sys.Host, tinyblood.monitor.SimUploader, SimPicoWHttp } {
+        let session = tinyblood.monitor.MonitorSession.new(
+            "picow-http-telemetry",
+            .RaspberryPiPicoW,
+            "/dev/cu.usbmodem-picow",
+        )
+        write_line(session.banner())?
+        write_line(run_http_station(mut session))?
+        while session.running {
+            let prompt = tinyblood.i18n.text(session.locale(), .PromptLabel)
+            std.sys.Stdio.write_out(prompt)?
+            match read_command_line()? {
+                .None => { session.running = false },
+                .Some(chunk) => {
+                    for line in chunk.lines() {
+                        let trimmed = line.trim()
+                        if !trimmed.is_empty() && session.running {
+                            let step = session.handle_input(trimmed)
+                            write_line(step.output)?
+                            if step.should_exit { session.running = false }
+                        }
+                    }
+                },
+            }
+        }
+    }
+}

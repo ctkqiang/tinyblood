@@ -1,0 +1,114 @@
+namespace tinyblood.demo.teensy41_dsp_audio_fft
+
+@derive(Copy, Eq, Show)
+pub struct FftBin {
+    pub freq_hz: u32,
+    pub magnitude_db: i32,
+}
+
+pub service DspAnalyzer {
+    fn compute_bins() -> Vec<FftBin>;
+}
+
+pub layer SimTeensyFft: DspAnalyzer {
+    fn compute_bins() -> Vec<FftBin> {
+        let bins: Vec<FftBin> = []
+        bins.push(FftBin { freq_hz: 440, magnitude_db: -6 })
+        bins.push(FftBin { freq_hz: 880, magnitude_db: -18 })
+        bins.push(FftBin { freq_hz: 1760, magnitude_db: -31 })
+        bins
+    }
+}
+
+pub fn run_dsp_fft(
+    mut session: tinyblood.monitor.MonitorSession,
+) -> str needs { DspAnalyzer, std.sys.Clock } {
+    session.stage_image(
+        262144,
+        1048576,
+        "demo/teensy41_dsp_audio_fft.blood",
+        25,
+        "DspAnalyzer.compute_bins()",
+    )
+    let _ = session.record_pin_telemetry(
+        "D7/OUT1A",
+        "SAI1_I2S",
+        371,
+        "I2S_DMA",
+        3290,
+        3,
+        "44.1kHz 16b",
+        65536,
+        "demo/teensy41_dsp_audio_fft.blood",
+        33,
+        "sai1.read_block(1024)",
+    )
+    let _ = session.record_pin_telemetry(
+        "ITCM_DSP",
+        "IMXRT_600M",
+        372,
+        "FFT_1024",
+        3300,
+        3,
+        "0.42ms FFT",
+        131072,
+        "demo/teensy41_dsp_audio_fft.blood",
+        46,
+        "dsp.fft1024_f32(frame)",
+    )
+    let out = ""
+    let ram: u64 = 196608
+    for bin in DspAnalyzer.compute_bins() {
+        ram = ram + 4096
+        let line = session.ingest_line(
+            .Debug,
+            "demo/teensy41_dsp_audio_fft.blood",
+            62,
+            ram,
+            1048576,
+            "FFT1024 bin=${bin.freq_hz}Hz mag=${bin.magnitude_db}dBFS",
+        )
+        out.push("${line}\n")
+    }
+    out.push("\n${session.hardware_table()}")
+    out
+}
+
+priv fn write_line(text: str) -> () needs { std.sys.Stdio } fails { std.sys.IoError } {
+    std.sys.Stdio.write_out("${text}\n")?
+}
+
+priv fn read_command_line() -> Option<str> needs { std.sys.Stdio } fails { std.sys.IoError, std.Malformed } {
+    let buf = std.bytes.Bytes.new()
+    let n = std.sys.Stdio.read_in(mut buf)?
+    if n == 0 { .None } else { .Some(buf.to_str()?) }
+}
+
+pub fn main() fails { std.sys.IoError, std.Malformed } {
+    provide { std.sys.Host, tinyblood.monitor.SimUploader, SimTeensyFft } {
+        let session = tinyblood.monitor.MonitorSession.new(
+            "teensy41-dsp-audio-fft",
+            .Teensy41,
+            "/dev/cu.usbmodem-teensy",
+        )
+        write_line(session.banner())?
+        write_line(run_dsp_fft(mut session))?
+        while session.running {
+            let prompt = tinyblood.i18n.text(session.locale(), .PromptLabel)
+            std.sys.Stdio.write_out(prompt)?
+            match read_command_line()? {
+                .None => { session.running = false },
+                .Some(chunk) => {
+                    for line in chunk.lines() {
+                        let trimmed = line.trim()
+                        if !trimmed.is_empty() && session.running {
+                            let step = session.handle_input(trimmed)
+                            write_line(step.output)?
+                            if step.should_exit { session.running = false }
+                        }
+                    }
+                },
+            }
+        }
+    }
+}

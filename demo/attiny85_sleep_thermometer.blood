@@ -1,0 +1,114 @@
+namespace tinyblood.demo.attiny85_sleep_thermometer
+
+@derive(Copy, Eq, Show)
+pub struct WakeReading {
+    pub wake_cycle: u16,
+    pub temp_c: i16,
+    pub sleep_sec: u8,
+}
+
+pub service SleepProbe {
+    fn wake_samples() -> Vec<WakeReading>;
+}
+
+pub layer SimAttinyProbe: SleepProbe {
+    fn wake_samples() -> Vec<WakeReading> {
+        let list: Vec<WakeReading> = []
+        list.push(WakeReading { wake_cycle: 1, temp_c: 23, sleep_sec: 8 })
+        list.push(WakeReading { wake_cycle: 2, temp_c: 24, sleep_sec: 8 })
+        list
+    }
+}
+
+pub fn run_sleep_probe(
+    mut session: tinyblood.monitor.MonitorSession,
+) -> str needs { SleepProbe, std.sys.Clock } {
+    session.stage_image(
+        192,
+        2560,
+        "demo/attiny85_sleep_thermometer.blood",
+        25,
+        "SleepProbe.wake_samples()",
+    )
+    let _ = session.record_pin_telemetry(
+        "PB4/ADC2",
+        "AVR_ADC2",
+        381,
+        "ADC",
+        2480,
+        1,
+        "NTC 24C",
+        24,
+        "demo/attiny85_sleep_thermometer.blood",
+        33,
+        "adc.sample(PB4)",
+    )
+    let _ = session.record_pin_telemetry(
+        "PB0",
+        "WDT_SLEEP",
+        382,
+        "OUTPUT",
+        4950,
+        4,
+        "8s PWR_DOWN",
+        16,
+        "demo/attiny85_sleep_thermometer.blood",
+        46,
+        "wdt.sleep_power_down(8)",
+    )
+    let out = ""
+    let ram: u64 = 128
+    for sample in SleepProbe.wake_samples() {
+        ram = ram + 16
+        let line = session.ingest_line(
+            .Info,
+            "demo/attiny85_sleep_thermometer.blood",
+            62,
+            ram,
+            2560,
+            "WDT wake=#${sample.wake_cycle} temp=${sample.temp_c}C sleep=${sample.sleep_sec}s",
+        )
+        out.push("${line}\n")
+    }
+    out.push("\n${session.hardware_table()}")
+    out
+}
+
+priv fn write_line(text: str) -> () needs { std.sys.Stdio } fails { std.sys.IoError } {
+    std.sys.Stdio.write_out("${text}\n")?
+}
+
+priv fn read_command_line() -> Option<str> needs { std.sys.Stdio } fails { std.sys.IoError, std.Malformed } {
+    let buf = std.bytes.Bytes.new()
+    let n = std.sys.Stdio.read_in(mut buf)?
+    if n == 0 { .None } else { .Some(buf.to_str()?) }
+}
+
+pub fn main() fails { std.sys.IoError, std.Malformed } {
+    provide { std.sys.Host, tinyblood.monitor.SimUploader, SimAttinyProbe } {
+        let session = tinyblood.monitor.MonitorSession.new(
+            "attiny85-sleep-thermometer",
+            .Attiny85,
+            "/dev/cu.usbserial-tiny85",
+        )
+        write_line(session.banner())?
+        write_line(run_sleep_probe(mut session))?
+        while session.running {
+            let prompt = tinyblood.i18n.text(session.locale(), .PromptLabel)
+            std.sys.Stdio.write_out(prompt)?
+            match read_command_line()? {
+                .None => { session.running = false },
+                .Some(chunk) => {
+                    for line in chunk.lines() {
+                        let trimmed = line.trim()
+                        if !trimmed.is_empty() && session.running {
+                            let step = session.handle_input(trimmed)
+                            write_line(step.output)?
+                            if step.should_exit { session.running = false }
+                        }
+                    }
+                },
+            }
+        }
+    }
+}

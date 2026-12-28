@@ -1,0 +1,114 @@
+namespace tinyblood.demo.stm32f411_imu_flight_filter
+
+@derive(Copy, Eq, Show)
+pub struct AttitudeSample {
+    pub roll_deg_x10: i32,
+    pub pitch_deg_x10: i32,
+    pub loop_hz: u16,
+}
+
+pub service ImuFilter {
+    fn sample_attitude() -> Vec<AttitudeSample>;
+}
+
+pub layer SimBlackPillImu: ImuFilter {
+    fn sample_attitude() -> Vec<AttitudeSample> {
+        let rows: Vec<AttitudeSample> = []
+        rows.push(AttitudeSample { roll_deg_x10: 12, pitch_deg_x10: -5, loop_hz: 250 })
+        rows.push(AttitudeSample { roll_deg_x10: 4, pitch_deg_x10: -2, loop_hz: 250 })
+        rows
+    }
+}
+
+pub fn run_imu_filter(
+    mut session: tinyblood.monitor.MonitorSession,
+) -> str needs { ImuFilter, std.sys.Clock } {
+    session.stage_image(
+        24576,
+        98304,
+        "demo/stm32f411_imu_flight_filter.blood",
+        25,
+        "ImuFilter.sample_attitude()",
+    )
+    let _ = session.record_pin_telemetry(
+        "PA5..7",
+        "SPI1_MPU6050",
+        341,
+        "SPI_DMA",
+        3290,
+        12,
+        "10 MHz",
+        2048,
+        "demo/stm32f411_imu_flight_filter.blood",
+        33,
+        "spi1.read_imu_dma()",
+    )
+    let _ = session.record_pin_telemetry(
+        "PB6..9",
+        "TIM4_ESC_PWM",
+        342,
+        "DSHOT",
+        3280,
+        8,
+        "250 Hz",
+        512,
+        "demo/stm32f411_imu_flight_filter.blood",
+        46,
+        "tim4.write_esc_mix()",
+    )
+    let out = ""
+    let ram: u64 = 18432
+    for sample in ImuFilter.sample_attitude() {
+        ram = ram + 192
+        let line = session.ingest_line(
+            .Debug,
+            "demo/stm32f411_imu_flight_filter.blood",
+            62,
+            ram,
+            98304,
+            "IMU roll_x10=${sample.roll_deg_x10} pitch_x10=${sample.pitch_deg_x10} rate=${sample.loop_hz}Hz",
+        )
+        out.push("${line}\n")
+    }
+    out.push("\n${session.hardware_table()}")
+    out
+}
+
+priv fn write_line(text: str) -> () needs { std.sys.Stdio } fails { std.sys.IoError } {
+    std.sys.Stdio.write_out("${text}\n")?
+}
+
+priv fn read_command_line() -> Option<str> needs { std.sys.Stdio } fails { std.sys.IoError, std.Malformed } {
+    let buf = std.bytes.Bytes.new()
+    let n = std.sys.Stdio.read_in(mut buf)?
+    if n == 0 { .None } else { .Some(buf.to_str()?) }
+}
+
+pub fn main() fails { std.sys.IoError, std.Malformed } {
+    provide { std.sys.Host, tinyblood.monitor.SimUploader, SimBlackPillImu } {
+        let session = tinyblood.monitor.MonitorSession.new(
+            "stm32f411-imu-flight",
+            .Stm32F411,
+            "/dev/cu.usbmodem-f411",
+        )
+        write_line(session.banner())?
+        write_line(run_imu_filter(mut session))?
+        while session.running {
+            let prompt = tinyblood.i18n.text(session.locale(), .PromptLabel)
+            std.sys.Stdio.write_out(prompt)?
+            match read_command_line()? {
+                .None => { session.running = false },
+                .Some(chunk) => {
+                    for line in chunk.lines() {
+                        let trimmed = line.trim()
+                        if !trimmed.is_empty() && session.running {
+                            let step = session.handle_input(trimmed)
+                            write_line(step.output)?
+                            if step.should_exit { session.running = false }
+                        }
+                    }
+                },
+            }
+        }
+    }
+}
