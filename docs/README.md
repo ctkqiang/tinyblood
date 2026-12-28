@@ -1,17 +1,29 @@
-# TinyBlood 文档与演示运行指南
+# TinyBlood 安装文档与在线沙盒演练场
 
 > 默认语言：**中文** ｜ English documentation: [README.en.md](./README.en.md)
 
-本目录包含 TinyBlood 的静态文档站点源码（React + TypeScript + Vite + Tailwind CSS + shadcn/ui），可直接构建并部署到 **GitHub Pages** 或 **AWS S3**。
+本目录包含 TinyBlood 的静态文档与交互式沙盒网站（React + TypeScript + Vite + Tailwind CSS + shadcn/ui），支持直接部署至 **GitHub Pages** 或 **AWS S3**。
 
-## 1. 环境要求
+## 1. 安装 TinyBlood
 
-- Blood 工具链（`blood check` / `blood test` / `blood run`）
-- Node.js 20+（仅用于本地预览或构建静态文档站点）
+### 前置条件
 
-## 2. 测试并运行 ESP8266 WiFi 扫描器演示
+仅需安装 Blood CLI（开始编写和测试无需手动安装 LLVM、Arduino IDE 或 PlatformIO）：
 
-在仓库根目录依次执行：
+```bash
+blood --help
+```
+
+### 在你的 Blood 项目中添加依赖
+
+```bash
+blood new my-firmware
+cd my-firmware
+blood pkg add github:<owner>/tinyblood@v0.1.0
+blood pkg lock
+```
+
+或直接克隆本仓库并在本地验证：
 
 ```bash
 blood check
@@ -19,32 +31,22 @@ blood test
 blood lint
 ```
 
-运行 ESP8266 2.4GHz WiFi 扫描器演示：
+## 2. 在线沙盒演练场与内置演示
+
+文档站点下方内置了 **虚拟硬件沙盒演练场**，用户无需连接真实开发板即可在线编辑 Blood 代码并模拟运行：
+
+- 切换目标开发板（`ESP8266` / `ESP32` / `ESP32-C3` / `Arduino Uno` / `Adafruit Feather M4`）
+- 体验 **ESP8266 WiFi 扫描器**、**引脚过压告警（4.95V -> 3.30V）** 与 **20MB 固件写入 4MB Flash 溢出拦截**
+- 直接触发 `r` 热重载、`R` 热重启、硬件工程师表视图与内存汇总
+
+如需在本地终端运行完整交互演示：
 
 ```bash
 blood run tinyblood.demo.esp8266_wifi_scanner.main
-```
-
-运行默认控制器监视器演示：
-
-```bash
 blood run
 ```
 
-## 3. 监视器交互快捷键（Flutter 风格）
-
-| 快捷键 | 动作 | 说明 |
-|---|---|---|
-| `r` | 热重载（Hot Reload） | 增量同步固件更新到设备，保留日志历史 |
-| `R` (`Shift+R`) | 热重启（Hot Restart） | 全量重编并烧录固件，重置监视器状态 |
-| `t` | 硬件遥测表格视图 | 展示引脚、PIO/外设、PID、电压、电流、信号、内存与源码位置 |
-| `m` | 固件内存汇总报告 | 统计总行数、峰值 SRAM / Flash 与最高内存消耗行 |
-| `l` | 语言切换 | 中文（默认）与 English 实时切换 |
-| `c` | 清屏 | 清空当前日志缓冲 |
-| `h` | 帮助 | 打印快捷键列表 |
-| `q` | 退出 | 结束串口监视器会话 |
-
-## 4. 本地预览与静态构建（GitHub Pages / AWS S3）
+## 3. 本地预览与静态部署（GitHub Pages / AWS S3）
 
 ```bash
 cd docs
@@ -52,15 +54,10 @@ npm install
 npm run dev
 ```
 
-构建生产静态产物到 `docs/dist/`（已配置相对路径 `base: "./"`，兼容任意子路径和对象存储）：
+生成生产静态文件到 `docs/dist/`（相对路径 `base: "./"`）：
 
 ```bash
 cd docs
 npm run build
-```
-
-部署到 AWS S3 示例：
-
-```bash
 aws s3 sync docs/dist s3://<your-bucket-name> --delete
 ```
