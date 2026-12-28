@@ -1,4 +1,4 @@
-import { BOARD_SPECS, type SandboxBoardKey } from "@/data/content";
+import { BOARD_SPECS, type BoardFamily, type SandboxBoardKey } from "@/data/content";
 import { REPO_NAME, REPO_OWNER } from "@/lib/release";
 
 export interface DemoFirmwareEntry {
@@ -12,6 +12,7 @@ export interface DemoFirmwareEntry {
   descZh: string;
   descEn: string;
   boardKey: SandboxBoardKey;
+  family: BoardFamily;
   sramBytes: number;
   flashBytes: number;
   defaultBaud: number;
@@ -33,6 +34,136 @@ const RAW_DEMO_MODULES = import.meta.glob("../../../demo/*.blood", {
 
 const VALID_BOARD_KEYS = new Set<string>(BOARD_SPECS.map((b) => b.key));
 
+interface DemoMetaCopy {
+  titleZh: string;
+  titleEn: string;
+  descZh: string;
+  descEn: string;
+}
+
+const DEMO_META_MAP: Record<string, DemoMetaCopy> = {
+  "arduino_uno_blink_relay.blood": {
+    titleZh: "Arduino Uno 交通灯与继电器控制",
+    titleEn: "Arduino Uno Traffic LED & Relay",
+    descZh: "在 2KB SRAM 约束下驱动 D13 指示灯与 D7 继电器，实时监控 5V 引脚电流与内存增量。",
+    descEn: "Drives D13 LED and D7 relay within 2KB SRAM with 5V current and byte-delta telemetry.",
+  },
+  "arduino_mega_cnc_stepper.blood": {
+    titleZh: "Arduino Mega 2560 四轴 CNC 步进控制器",
+    titleEn: "Arduino Mega 4-Axis CNC Stepper",
+    descZh: "四轴步进脉冲调度与 Z 轴限位开关中断监测，适合多路 GPIO 工业控制。",
+    descEn: "4-axis stepper planner with Z-axis endstop interrupt monitoring across Mega timers.",
+  },
+  "arduino_nano_ultrasonic_radar.blood": {
+    titleZh: "Arduino Nano 超声波测距雷达",
+    titleEn: "Arduino Nano Ultrasonic Radar",
+    descZh: "HC-SR04 脉冲触发、回波计时与 2.4kHz 蜂鸣器近距告警。",
+    descEn: "HC-SR04 trigger/echo timing sweep with 2.4kHz proximity alert buzzer.",
+  },
+  "arduino_leonardo_usb_macropad.blood": {
+    titleZh: "Arduino Leonardo 原生 USB-HID 宏键盘",
+    titleEn: "Arduino Leonardo USB-HID Macropad",
+    descZh: "基于 ATmega32u4 原生 USB HID 端点，扫描按键矩阵发送编译/烧录快捷键。",
+    descEn: "Native ATmega32u4 USB-HID keypad scanning row matrix for build/flash macros.",
+  },
+  "arduino_due_dac_waveform.blood": {
+    titleZh: "Arduino Due 双路 12 位 DAC 波形发生器",
+    titleEn: "Arduino Due Dual 12-Bit DAC Synth",
+    descZh: "利用 SAM3X8E 硬件 DACC 双通道输出 1kHz 正弦与余弦模拟波形。",
+    descEn: "Outputs 1kHz sine/cosine analog waveforms from SAM3X8E dual 12-bit DAC channels.",
+  },
+  "arduino_uno_r4_led_matrix.blood": {
+    titleZh: "Arduino Uno R4 12×8 LED 点阵与 CAN 总线",
+    titleEn: "Arduino Uno R4 12x8 LED Matrix & CAN",
+    descZh: "驱动板载 96 颗 LED 点阵动画并通过 RA4M1 CAN0 发布帧状态。",
+    descEn: "Renders 60fps glyphs on the onboard 12x8 LED matrix while publishing CAN0 frames.",
+  },
+  "arduino_mkr_wifi1010_mqtt_env.blood": {
+    titleZh: "Arduino MKR WiFi 1010 环境监测 MQTT 节点",
+    titleEn: "Arduino MKR WiFi 1010 MQTT Env Node",
+    descZh: "通过 I2C 读取 BME280 温湿度与锂电池电压，经 NINA-W10 WiFi 上报 MQTT。",
+    descEn: "Reads I2C BME280 telemetry and LiPo voltage and publishes over NINA-W10 MQTT.",
+  },
+  "esp32_ble_beacon_scanner.blood": {
+    titleZh: "ESP32 BLE 蓝牙信标扫描器",
+    titleEn: "ESP32 BLE Beacon Scanner",
+    descZh: "扫描 BLE 4.2 广播信道 37-39，记录信标 MAC、RSSI、Major/Minor 与射频功耗。",
+    descEn: "Scans BLE 4.2 advertising channels 37-39 with MAC, RSSI, Major/Minor, and RF current.",
+  },
+  "esp32_c3_pwm_motor_pid.blood": {
+    titleZh: "ESP32-C3 RISC-V 闭环 PID 电机调速",
+    titleEn: "ESP32-C3 RISC-V Motor PID Loop",
+    descZh: "20kHz LEDC PWM 驱动与霍尔编码器转速闭环控制，实时跟踪占空比与 RPM。",
+    descEn: "20kHz LEDC PWM drive paired with Hall encoder RPM feedback in a closed PID loop.",
+  },
+  "esp32_s3_camera_edge_infer.blood": {
+    titleZh: "ESP32-S3 DVP 摄像头与边缘推理",
+    titleEn: "ESP32-S3 Camera & Edge Inference",
+    descZh: "QVGA DVP DMA 采集结合 INT8 边缘视觉检测，监控大帧缓冲内存占用。",
+    descEn: "QVGA DVP DMA capture paired with INT8 edge PCB inspection and frame buffer profiling.",
+  },
+  "esp32_c6_zigbee_smart_plug.blood": {
+    titleZh: "ESP32-C6 Zigbee 智能计量插座",
+    titleEn: "ESP32-C6 Zigbee Smart Power Plug",
+    descZh: "基于 IEEE 802.15.4 射频汇报实时功率负载并控制继电器通断。",
+    descEn: "Reports real-time wattage and controls relay state over IEEE 802.15.4 Zigbee mesh.",
+  },
+  "esp8266_wifi_scanner.blood": {
+    titleZh: "ESP8266 2.4GHz WiFi 扫描器",
+    titleEn: "ESP8266 2.4GHz WiFi Scanner",
+    descZh: "扫描周围 2.4GHz 热点并按 RSSI 排序，实时输出加密方式、信道与 80KB SRAM 增量。",
+    descEn: "Scans nearby 2.4GHz APs sorted by RSSI with auth mode, channel, and 80KB SRAM deltas.",
+  },
+  "raspberry_pi_pico_pio_neopixel.blood": {
+    titleZh: "Raspberry Pi Pico PIO WS2812 灯带驱动",
+    titleEn: "Raspberry Pi Pico PIO NeoPixel Driver",
+    descZh: "使用 RP2040 PIO0 状态机以 800kHz 精准时序驱动 WS2812 RGB 灯珠。",
+    descEn: "Drives WS2812 RGB LEDs at 800kHz via RP2040 PIO0 state machine with zero CPU bit-banging.",
+  },
+  "raspberry_pi_pico_w_http_telemetry.blood": {
+    titleZh: "Raspberry Pi Pico W HTTP 传感上报站",
+    titleEn: "Raspberry Pi Pico W HTTP Telemetry",
+    descZh: "采集片上温度传感器 ADC4 数据，通过 CYW43 WiFi POST 到后端 API。",
+    descEn: "Samples RP2040 die temperature on ADC4 and posts telemetry over CYW43 WiFi.",
+  },
+  "stm32f103_can_bus_sniffer.blood": {
+    titleZh: "STM32F103 (Blue Pill) 车载 CAN 总线嗅探器",
+    titleEn: "STM32F103 Blue Pill CAN Sniffer",
+    descZh: "在 20KB SRAM 下使用 bxCAN1 以 500kbps 抓取并解码发动机转速与水温帧。",
+    descEn: "Captures and decodes 500kbps OBD-II bxCAN1 frames within Blue Pill's 20KB SRAM.",
+  },
+  "stm32f411_imu_flight_filter.blood": {
+    titleZh: "STM32F411 (Black Pill) 250Hz 飞控姿态滤波",
+    titleEn: "STM32F411 Black Pill IMU Flight Filter",
+    descZh: "10MHz SPI DMA 读取 MPU-6050 并在 250Hz 周期下输出滚转/俯仰角与 DShot 混控。",
+    descEn: "Reads MPU-6050 over 10MHz SPI DMA and computes 250Hz attitude + DShot ESC mix.",
+  },
+  "adafruit_feather_m4_audio_synth.blood": {
+    titleZh: "Adafruit Feather M4 硬件 DAC 音频合成器",
+    titleEn: "Adafruit Feather M4 Audio Synth",
+    descZh: "SAMD51 硬件 DAC 以 44.1kHz 输出和弦音频并同步驱动板载 NeoPixel 电平表。",
+    descEn: "Streams 44.1kHz chord PCM through SAMD51 DAC0 synced with onboard NeoPixel VU meter.",
+  },
+  "adafruit_feather_nrf52840_ble_hr.blood": {
+    titleZh: "Adafruit Feather nRF52840 BLE 5.0 心率监测",
+    titleEn: "Adafruit Feather nRF52840 BLE HR",
+    descZh: "广播标准 BLE GATT 心率服务 (0x180D) 并通过 SAADC 采样锂电池电量。",
+    descEn: "Notifies BLE 5.0 GATT Heart Rate (0x180D) with SAADC LiPo battery monitoring.",
+  },
+  "teensy41_dsp_audio_fft.blood": {
+    titleZh: "Teensy 4.1 实时 1024 点音频 FFT 频谱仪",
+    titleEn: "Teensy 4.1 1024-Point Audio FFT DSP",
+    descZh: "利用 600MHz i.MX RT1062 与 1MB SRAM 经 I2S DMA 实现 0.42ms 实时频谱分析。",
+    descEn: "Runs 0.42ms 1024-point FFT on 44.1kHz I2S DMA audio inside Teensy 4.1's 1MB SRAM.",
+  },
+  "attiny85_sleep_thermometer.blood": {
+    titleZh: "ATtiny85 超低功耗看门狗休眠温度计",
+    titleEn: "ATtiny85 Ultra-Low-Power Sleep Probe",
+    descZh: "极限压缩至 192B SRAM / 2.5KB Flash，每 8 秒看门狗唤醒采样 NTC 温度。",
+    descEn: "Fits in 192B SRAM / 2.5KB Flash, waking via 8s watchdog timer to sample NTC temperature.",
+  },
+};
+
 function detectBoardKey(source: string): SandboxBoardKey {
   const match = source.match(/MonitorSession\.new\([\s\S]*?\.([A-Za-z0-9_]+)/);
   if (match && VALID_BOARD_KEYS.has(match[1])) {
@@ -52,27 +183,16 @@ function detectStagedMemory(source: string): { sramBytes: number; flashBytes: nu
   return { sramBytes: 32768, flashBytes: 262144 };
 }
 
-function formatDemoMeta(fileName: string): {
-  titleZh: string;
-  titleEn: string;
-  descZh: string;
-  descEn: string;
-} {
-  if (fileName === "esp8266_wifi_scanner.blood") {
-    return {
-      titleZh: "ESP8266 2.4GHz WiFi 扫描器",
-      titleEn: "ESP8266 2.4GHz WiFi Scanner",
-      descZh: "烧录到 ESP8266 后立即扫描周围 2.4GHz 热点，通过串口实时输出信号强度、信道、加密方式与内存遥测。",
-      descEn: "Flash onto an ESP8266 to scan nearby 2.4GHz networks and stream RSSI, channel, auth mode, and memory telemetry over serial.",
-    };
-  }
+function formatDemoMeta(fileName: string): DemoMetaCopy {
+  const mapped = DEMO_META_MAP[fileName];
+  if (mapped) return mapped;
   const stem = fileName.replace(/\.blood$/, "").replace(/_/g, " ");
   const titled = stem.replace(/\b\w/g, (ch) => ch.toUpperCase());
   return {
     titleZh: `${titled} 固件示例`,
     titleEn: `${titled} Firmware`,
-    descZh: `来自 /demo/${fileName} 的官方示例固件，发布后可通过 GitHub Release 二进制一键烧录。`,
-    descEn: `Official firmware demo from /demo/${fileName}, installable directly from GitHub Releases.`,
+    descZh: `来自 /demo/${fileName} 的官方示例固件。`,
+    descEn: `Official firmware demo from /demo/${fileName}.`,
   };
 }
 
@@ -97,6 +217,7 @@ export const DEMO_FIRMWARES: DemoFirmwareEntry[] = Object.entries(RAW_DEMO_MODUL
       descZh: meta.descZh,
       descEn: meta.descEn,
       boardKey,
+      family: board.badge,
       sramBytes,
       flashBytes,
       defaultBaud: board.defaultBaud,

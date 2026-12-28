@@ -23,7 +23,7 @@ import {
   CardHeader,
   CardTitle,
 } from "@/components/ui/card";
-import { BOARD_SPECS, type Locale, type SandboxBoardKey } from "@/data/content";
+import { BOARD_SPECS, type BoardFamily, type Locale, type SandboxBoardKey } from "@/data/content";
 import {
   DEMO_FIRMWARES,
   fetchReleaseFirmwareAssets,
@@ -54,10 +54,31 @@ const ESP_BOARD_KEYS = new Set<SandboxBoardKey>([
   "Esp32C6",
 ]);
 
+const DEMO_FAMILIES: Array<"All" | BoardFamily> = [
+  "All",
+  "ESP",
+  "Arduino",
+  "Raspberry Pi",
+  "STM32",
+  "Adafruit",
+  "Teensy",
+  "AVR",
+];
+
 export function WebSerialFlasher({ locale }: WebSerialFlasherProps) {
   const webSerialAvailable = useMemo(() => isWebSerialSupported(), []);
+  const [familyFilter, setFamilyFilter] = useState<"All" | BoardFamily>("All");
   const [selectedDemoId, setSelectedDemoId] = useState(
-    DEMO_FIRMWARES[0]?.id ?? ""
+    DEMO_FIRMWARES.find((item) => item.id === "esp8266_wifi_scanner")?.id ??
+      DEMO_FIRMWARES[0]?.id ??
+      ""
+  );
+  const visibleDemos = useMemo(
+    () =>
+      familyFilter === "All"
+        ? DEMO_FIRMWARES
+        : DEMO_FIRMWARES.filter((item) => item.family === familyFilter),
+    [familyFilter]
   );
   const selectedDemo = useMemo(
     () =>
@@ -538,8 +559,32 @@ export function WebSerialFlasher({ locale }: WebSerialFlasherProps) {
             </div>
           </div>
 
-          <div className="grid gap-3 md:grid-cols-2">
-            {DEMO_FIRMWARES.map((demo) => {
+          <div className="flex flex-wrap gap-1.5">
+            {DEMO_FAMILIES.map((family) => {
+              const count =
+                family === "All"
+                  ? DEMO_FIRMWARES.length
+                  : DEMO_FIRMWARES.filter((d) => d.family === family).length;
+              const active = familyFilter === family;
+              return (
+                <button
+                  key={family}
+                  type="button"
+                  onClick={() => setFamilyFilter(family)}
+                  className={`rounded-md border px-2.5 py-1 text-xs font-medium transition-colors cursor-pointer ${
+                    active
+                      ? "border-primary bg-primary/15 text-foreground"
+                      : "border-border bg-background/60 text-muted-foreground hover:text-foreground"
+                  }`}
+                >
+                  {family === "All" ? (locale === "zh" ? "全部" : "All") : family} ({count})
+                </button>
+              );
+            })}
+          </div>
+
+          <div className="grid max-h-[340px] gap-3 overflow-y-auto pr-1 md:grid-cols-2 lg:grid-cols-3">
+            {visibleDemos.map((demo) => {
               const active = demo.id === selectedDemo.id;
               const asset = releaseAssets[demo.binaryFileName];
               return (
