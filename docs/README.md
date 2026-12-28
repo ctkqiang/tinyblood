@@ -33,7 +33,131 @@ blood test
 blood lint
 ```
 
-## 2. Interactive Sandbox Playground & Built-in Demos
+## 2. Package Usage Code Reference
+
+Blood uses dotted namespace paths with no `import` statements. Below are ready-to-use snippets covering the core `tinyblood` APIs.
+
+### Session Setup & Per-Line Memory Logging
+
+```blood
+namespace app.sensor_monitor
+
+pub fn run_sensor() fails { std.sys.IoError } {
+    provide { std.sys.Host, tinyblood.monitor.SimUploader } {
+        let session = tinyblood.monitor.MonitorSession.new(
+            "env-node",
+            .Esp32C3,
+            "/dev/cu.usbmodem101",
+        )
+        session.logger.set_threshold(75)
+
+        let l1 = session.ingest_line(.Info, "sensor.blood", 18, 24576, 212992, "i2c bus ready")
+        let l2 = session.ingest_line(.Warn, "sensor.blood", 34, 327680, 212992, "frame ring buffer allocated")
+        let summary = session.logger.format_report()
+        std.sys.Stdio.write_out("${l1}\n${l2}\n${summary}\n")?
+    }
+}
+```
+
+### Hardware Pin Table & Over-Voltage Guard
+
+```blood
+namespace app.pin_telemetry
+
+pub fn inspect_pins() fails { std.sys.IoError } {
+    provide { std.sys.Host } {
+        let session = tinyblood.monitor.MonitorSession.new("motor-ctrl", .Esp32, "/dev/cu.usbserial-0")
+        let _ = session.record_pin_telemetry(
+            "GPIO2", "PIO0/SM0", 201, "PWM", 3280, 18, "DUTY 75%", 128,
+            "motor.blood", 27, "pwm.write(GPIO2, 75)",
+        )
+        let alert = session.record_pin_telemetry(
+            "GPIO5", "ADC1/CH5", 202, "ADC", 4950, 22, "SPIKE", 64,
+            "power.blood", 88, "adc.read_raw(GPIO5)",
+        )
+        std.sys.Stdio.write_out("${session.hardware_table()}\n")?
+        if alert is .Some(diag) {
+            std.sys.Stdio.write_out("${diag}\n")?
+        }
+    }
+}
+```
+
+### Pre-Flash Flash & SRAM Overflow Guard
+
+```blood
+namespace app.budget_guard
+
+pub fn guard_flash() fails { std.sys.IoError } {
+    provide { std.sys.Host, tinyblood.monitor.SimUploader } {
+        let session = tinyblood.monitor.MonitorSession.new("edge-vision", .Esp32, "/dev/cu.usbserial-0")
+        session.stage_image(
+            98304,
+            20971520,
+            "model_weights.blood",
+            42,
+            "const WEIGHTS: [u8; 20971520] = include_bin(\"net.bin\")",
+        )
+        let out = session.trigger_upload(.HotRestart)
+        std.sys.Stdio.write_out("${out}\n")?
+    }
+}
+```
+
+### Custom Hardware Uploader Layer (`service` / `layer`)
+
+```blood
+namespace app.custom_uploader
+
+pub layer BenchUploader: tinyblood.monitor.Uploader {
+    fn upload(
+        _firmware: str,
+        board: tinyblood.monitor.BoardTarget,
+        port: str,
+        mode: tinyblood.monitor.UploadMode,
+        revision: u64,
+    ) -> tinyblood.monitor.UploadReceipt fails { tinyblood.monitor.MonitorError } {
+        if port.is_empty() {
+            fail tinyblood.monitor.MonitorError.PortUnavailable { port: port.clone() }
+        }
+        let spec = board.spec()
+        let preserved = match mode {
+            .HotReload => true,
+            .HotRestart => false,
+        }
+        tinyblood.monitor.UploadReceipt {
+            mode,
+            revision,
+            duration_ms: 140,
+            sram_used_bytes: spec.sram_bytes / 6,
+            flash_used_bytes: spec.flash_bytes / 8,
+            preserved_state: preserved,
+        }
+    }
+}
+```
+
+### Standalone Logger, Board Specs & Bilingual i18n
+
+```blood
+namespace app.standalone
+
+pub fn inspect_board_and_log() fails { std.sys.IoError } {
+    provide { std.sys.Host } {
+        let board = tinyblood.monitor.BoardTarget.RaspberryPiPicoW
+        let spec = board.spec()
+        let logger = tinyblood.logger.FirmwareLogger.default()
+        let src = tinyblood.logger.SourceLoc.new("pico-http", "net.blood", 52)
+        let entry = logger.record(250, .Info, src, board.make_memory(48128, 393216), "socket connected")
+        let zh_line = logger.format_entry(entry)
+        logger.set_locale(tinyblood.i18n.toggle_locale(logger.locale))
+        let en_line = logger.format_entry(entry)
+        std.sys.Stdio.write_out("${spec.name} (${spec.arch})\n${zh_line}\n${en_line}\n")?
+    }
+}
+```
+
+## 3. Interactive Sandbox Playground & Built-in Demos
 
 Beneath the installation guide, the docs site embeds a **virtual hardware sandbox** where developers can edit and run Blood firmware code in the browser:
 
@@ -48,7 +172,7 @@ blood run tinyblood.demo.esp8266_wifi_scanner.main
 blood run
 ```
 
-## 3. Supported Boards (`monitor/board.blood`)
+## 4. Supported Boards (`monitor/board.blood`)
 
 | BoardTarget | Board | Arch | SRAM | Flash | Logic Voltage | Max Current | Baud |
 |---|---|---|---|---|---|---|---|
