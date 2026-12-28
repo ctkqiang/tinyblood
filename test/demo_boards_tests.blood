@@ -1,0 +1,136 @@
+namespace tinyblood.demo_tests
+
+test "arduino board demos fit budgets and emit telemetry" {
+    provide {
+        std.sys.Clock.Fixed,
+        tinyblood.monitor.SimUploader,
+        tinyblood.demo.arduino_uno_blink_relay.SimUnoRelay,
+        tinyblood.demo.arduino_mega_cnc_stepper.SimMegaStepper,
+        tinyblood.demo.arduino_nano_ultrasonic_radar.SimNanoSonar,
+        tinyblood.demo.arduino_leonardo_usb_macropad.SimLeonardoPad,
+        tinyblood.demo.arduino_due_dac_waveform.SimDueDac,
+        tinyblood.demo.arduino_uno_r4_led_matrix.SimUnoR4Matrix,
+        tinyblood.demo.arduino_mkr_wifi1010_mqtt_env.SimMkrEnv,
+    } {
+        let s_uno = tinyblood.monitor.MonitorSession.new("uno", .ArduinoUno, "/dev/uno")
+        let o_uno = tinyblood.demo.arduino_uno_blink_relay.run_cycle(mut s_uno)
+        assert o_uno.contains("GREEN")
+        assert s_uno.check_staged_budget().is_none()
+
+        let s_mega = tinyblood.monitor.MonitorSession.new("mega", .ArduinoMega, "/dev/mega")
+        let o_mega = tinyblood.demo.arduino_mega_cnc_stepper.run_cnc_demo(mut s_mega)
+        assert o_mega.contains("ENDSTOP")
+        assert s_mega.check_staged_budget().is_none()
+
+        let s_nano = tinyblood.monitor.MonitorSession.new("nano", .ArduinoNano, "/dev/nano")
+        let o_nano = tinyblood.demo.arduino_nano_ultrasonic_radar.run_radar_sweep(mut s_nano)
+        assert o_nano.contains("PROXIMITY ALERT")
+        assert s_nano.check_staged_budget().is_none()
+
+        let s_leo = tinyblood.monitor.MonitorSession.new("leo", .ArduinoLeonardo, "/dev/leo")
+        let o_leo = tinyblood.demo.arduino_leonardo_usb_macropad.run_macropad(mut s_leo)
+        assert o_leo.contains("FLASH")
+        assert s_leo.check_staged_budget().is_none()
+
+        let s_due = tinyblood.monitor.MonitorSession.new("due", .ArduinoDue, "/dev/due")
+        let o_due = tinyblood.demo.arduino_due_dac_waveform.run_waveform(mut s_due)
+        assert o_due.contains("DAC0")
+        assert s_due.check_staged_budget().is_none()
+
+        let s_r4 = tinyblood.monitor.MonitorSession.new("r4", .ArduinoUnoR4, "/dev/r4")
+        let o_r4 = tinyblood.demo.arduino_uno_r4_led_matrix.run_matrix_demo(mut s_r4)
+        assert o_r4.contains("HEART")
+        assert s_r4.check_staged_budget().is_none()
+
+        let s_mkr = tinyblood.monitor.MonitorSession.new("mkr", .ArduinoMkrWifi1010, "/dev/mkr")
+        let o_mkr = tinyblood.demo.arduino_mkr_wifi1010_mqtt_env.run_mqtt_node(mut s_mkr)
+        assert o_mkr.contains("24.3C")
+        assert s_mkr.check_staged_budget().is_none()
+    }
+}
+
+test "esp32 family demos fit budgets and emit telemetry" {
+    provide {
+        std.sys.Clock.Fixed,
+        tinyblood.monitor.SimUploader,
+        tinyblood.demo.esp32_ble_beacon_scanner.SimEsp32Ble,
+        tinyblood.demo.esp32_c3_pwm_motor_pid.SimEsp32C3Motor,
+        tinyblood.demo.esp32_s3_camera_edge_infer.SimEsp32S3Vision,
+        tinyblood.demo.esp32_c6_zigbee_smart_plug.SimEsp32C6Zigbee,
+    } {
+        let s32 = tinyblood.monitor.MonitorSession.new("esp32", .Esp32, "/dev/esp32")
+        let o32 = tinyblood.demo.esp32_ble_beacon_scanner.run_ble_scan(mut s32)
+        assert o32.contains("Warehouse-Tag-01")
+        assert s32.check_staged_budget().is_none()
+
+        let sc3 = tinyblood.monitor.MonitorSession.new("c3", .Esp32C3, "/dev/c3")
+        let oc3 = tinyblood.demo.esp32_c3_pwm_motor_pid.run_motor_pid(mut sc3)
+        assert oc3.contains("1202rpm")
+        assert sc3.check_staged_budget().is_none()
+
+        let ss3 = tinyblood.monitor.MonitorSession.new("s3", .Esp32S3, "/dev/s3")
+        let os3 = tinyblood.demo.esp32_s3_camera_edge_infer.run_edge_vision(mut ss3)
+        assert os3.contains("SOLDER_BRIDGE")
+        assert ss3.check_staged_budget().is_none()
+
+        let sc6 = tinyblood.monitor.MonitorSession.new("c6", .Esp32C6, "/dev/c6")
+        let oc6 = tinyblood.demo.esp32_c6_zigbee_smart_plug.run_zigbee_plug(mut sc6)
+        assert oc6.contains("118W")
+        assert sc6.check_staged_budget().is_none()
+    }
+}
+
+test "pico stm32 adafruit teensy and attiny demos fit budgets" {
+    provide {
+        std.sys.Clock.Fixed,
+        tinyblood.monitor.SimUploader,
+        tinyblood.demo.raspberry_pi_pico_pio_neopixel.SimPicoNeoPixel,
+        tinyblood.demo.raspberry_pi_pico_w_http_telemetry.SimPicoWHttp,
+        tinyblood.demo.stm32f103_can_bus_sniffer.SimBluePillCan,
+        tinyblood.demo.stm32f411_imu_flight_filter.SimBlackPillImu,
+        tinyblood.demo.adafruit_feather_m4_audio_synth.SimFeatherM4Synth,
+        tinyblood.demo.adafruit_feather_nrf52840_ble_hr.SimNrf52840Hr,
+        tinyblood.demo.teensy41_dsp_audio_fft.SimTeensyFft,
+        tinyblood.demo.attiny85_sleep_thermometer.SimAttinyProbe,
+    } {
+        let sp = tinyblood.monitor.MonitorSession.new("pico", .RaspberryPiPico, "/dev/pico")
+        let op = tinyblood.demo.raspberry_pi_pico_pio_neopixel.run_neopixel(mut sp)
+        assert op.contains("PIO0")
+        assert sp.check_staged_budget().is_none()
+
+        let spw = tinyblood.monitor.MonitorSession.new("picow", .RaspberryPiPicoW, "/dev/picow")
+        let opw = tinyblood.demo.raspberry_pi_pico_w_http_telemetry.run_http_station(mut spw)
+        assert opw.contains("HTTP 200")
+        assert spw.check_staged_budget().is_none()
+
+        let sf1 = tinyblood.monitor.MonitorSession.new("f103", .Stm32F103, "/dev/f103")
+        let of1 = tinyblood.demo.stm32f103_can_bus_sniffer.run_can_sniffer(mut sf1)
+        assert of1.contains("ENGINE_RPM")
+        assert sf1.check_staged_budget().is_none()
+
+        let sf4 = tinyblood.monitor.MonitorSession.new("f411", .Stm32F411, "/dev/f411")
+        let of4 = tinyblood.demo.stm32f411_imu_flight_filter.run_imu_filter(mut sf4)
+        assert of4.contains("250Hz")
+        assert sf4.check_staged_budget().is_none()
+
+        let sm4 = tinyblood.monitor.MonitorSession.new("m4", .AdafruitFeather, "/dev/m4")
+        let om4 = tinyblood.demo.adafruit_feather_m4_audio_synth.run_audio_synth(mut sm4)
+        assert om4.contains("note=G4")
+        assert sm4.check_staged_budget().is_none()
+
+        let snrf = tinyblood.monitor.MonitorSession.new("nrf", .AdafruitFeatherNrf52840, "/dev/nrf")
+        let onrf = tinyblood.demo.adafruit_feather_nrf52840_ble_hr.run_ble_wearable(mut snrf)
+        assert onrf.contains("bpm=75")
+        assert snrf.check_staged_budget().is_none()
+
+        let st4 = tinyblood.monitor.MonitorSession.new("teensy", .Teensy41, "/dev/teensy")
+        let ot4 = tinyblood.demo.teensy41_dsp_audio_fft.run_dsp_fft(mut st4)
+        assert ot4.contains("440Hz")
+        assert st4.check_staged_budget().is_none()
+
+        let sat = tinyblood.monitor.MonitorSession.new("tiny85", .Attiny85, "/dev/tiny85")
+        let oat = tinyblood.demo.attiny85_sleep_thermometer.run_sleep_probe(mut sat)
+        assert oat.contains("sleep=8s")
+        assert sat.check_staged_budget().is_none()
+    }
+}
