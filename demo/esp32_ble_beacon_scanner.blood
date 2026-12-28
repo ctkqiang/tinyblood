@@ -1,0 +1,117 @@
+namespace tinyblood.demo.esp32_ble_beacon_scanner
+
+@derive(Eq, Show)
+pub struct BleBeacon {
+    pub name: str,
+    pub mac: str,
+    pub rssi_dbm: i32,
+    pub major: u16,
+    pub minor: u16,
+}
+
+pub service BleScanner {
+    fn scan_beacons() -> Vec<BleBeacon>;
+}
+
+pub layer SimEsp32Ble: BleScanner {
+    fn scan_beacons() -> Vec<BleBeacon> {
+        let items: Vec<BleBeacon> = []
+        items.push(BleBeacon { name: "Warehouse-Tag-01", mac: "E4:65:B8:12:44:01", rssi_dbm: -48, major: 10, minor: 1 })
+        items.push(BleBeacon { name: "ColdChain-Probe", mac: "E4:65:B8:12:44:09", rssi_dbm: -63, major: 10, minor: 9 })
+        items.push(BleBeacon { name: "Dock-Beacon-04", mac: "E4:65:B8:12:44:14", rssi_dbm: -79, major: 12, minor: 4 })
+        items
+    }
+}
+
+pub fn run_ble_scan(
+    mut session: tinyblood.monitor.MonitorSession,
+) -> str needs { BleScanner, std.sys.Clock } {
+    session.stage_image(
+        98304,
+        655360,
+        "demo/esp32_ble_beacon_scanner.blood",
+        27,
+        "BleScanner.scan_beacons()",
+    )
+    let _ = session.record_pin_telemetry(
+        "BT_RF",
+        "BLE_42_GAP",
+        211,
+        "RF_RX",
+        3290,
+        36,
+        "ADV CH37-39",
+        32768,
+        "demo/esp32_ble_beacon_scanner.blood",
+        35,
+        "ble.gap_scan(5000)",
+    )
+    let _ = session.record_pin_telemetry(
+        "GPIO2",
+        "GPIO_MATRIX",
+        212,
+        "OUTPUT",
+        3300,
+        10,
+        "SCAN LED",
+        64,
+        "demo/esp32_ble_beacon_scanner.blood",
+        48,
+        "gpio.toggle(GPIO2)",
+    )
+    let out = ""
+    let ram: u64 = 73728
+    for beacon in BleScanner.scan_beacons() {
+        ram = ram + 512
+        let line = session.ingest_line(
+            .Info,
+            "demo/esp32_ble_beacon_scanner.blood",
+            64,
+            ram,
+            655360,
+            "BLE ${beacon.name} (${beacon.mac}) rssi=${beacon.rssi_dbm}dBm id=${beacon.major}:${beacon.minor}",
+        )
+        out.push("${line}\n")
+    }
+    out.push("\n${session.hardware_table()}")
+    out
+}
+
+priv fn write_line(text: str) -> () needs { std.sys.Stdio } fails { std.sys.IoError } {
+    std.sys.Stdio.write_out("${text}\n")?
+}
+
+priv fn read_command_line() -> Option<str> needs { std.sys.Stdio } fails { std.sys.IoError, std.Malformed } {
+    let buf = std.bytes.Bytes.new()
+    let n = std.sys.Stdio.read_in(mut buf)?
+    if n == 0 { .None } else { .Some(buf.to_str()?) }
+}
+
+pub fn main() fails { std.sys.IoError, std.Malformed } {
+    provide { std.sys.Host, tinyblood.monitor.SimUploader, SimEsp32Ble } {
+        let session = tinyblood.monitor.MonitorSession.new(
+            "esp32-ble-beacon-scanner",
+            .Esp32,
+            "/dev/cu.usbserial-esp32",
+        )
+        write_line(session.banner())?
+        write_line(run_ble_scan(mut session))?
+        while session.running {
+            let prompt = tinyblood.i18n.text(session.locale(), .PromptLabel)
+            std.sys.Stdio.write_out(prompt)?
+            match read_command_line()? {
+                .None => { session.running = false },
+                .Some(chunk) => {
+                    for line in chunk.lines() {
+                        let trimmed = line.trim()
+                        if !trimmed.is_empty() && session.running {
+                            let step = session.handle_input(trimmed)
+                            write_line(step.output)?
+                            if step.should_exit { session.running = false }
+                        }
+                    }
+                },
+            }
+        }
+    }
+}

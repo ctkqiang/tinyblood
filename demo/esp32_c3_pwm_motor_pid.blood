@@ -1,0 +1,115 @@
+namespace tinyblood.demo.esp32_c3_pwm_motor_pid
+
+@derive(Copy, Eq, Show)
+pub struct PidSample {
+    pub target_rpm: u32,
+    pub actual_rpm: u32,
+    pub duty_pct: u8,
+}
+
+pub service MotorPidLoop {
+    fn step_sequence() -> Vec<PidSample>;
+}
+
+pub layer SimEsp32C3Motor: MotorPidLoop {
+    fn step_sequence() -> Vec<PidSample> {
+        let seq: Vec<PidSample> = []
+        seq.push(PidSample { target_rpm: 1200, actual_rpm: 860, duty_pct: 82 })
+        seq.push(PidSample { target_rpm: 1200, actual_rpm: 1140, duty_pct: 68 })
+        seq.push(PidSample { target_rpm: 1200, actual_rpm: 1202, duty_pct: 61 })
+        seq
+    }
+}
+
+pub fn run_motor_pid(
+    mut session: tinyblood.monitor.MonitorSession,
+) -> str needs { MotorPidLoop, std.sys.Clock } {
+    session.stage_image(
+        49152,
+        360448,
+        "demo/esp32_c3_pwm_motor_pid.blood",
+        25,
+        "MotorPidLoop.step_sequence()",
+    )
+    let _ = session.record_pin_telemetry(
+        "GPIO2",
+        "LEDC_CH0",
+        221,
+        "PWM",
+        3280,
+        24,
+        "20kHz 61%",
+        256,
+        "demo/esp32_c3_pwm_motor_pid.blood",
+        33,
+        "ledc.set_duty(GPIO2, 61)",
+    )
+    let _ = session.record_pin_telemetry(
+        "GPIO4",
+        "PCNT_HALL",
+        222,
+        "INPUT_PU",
+        3260,
+        3,
+        "1202 RPM",
+        128,
+        "demo/esp32_c3_pwm_motor_pid.blood",
+        46,
+        "encoder.read_rpm(GPIO4)",
+    )
+    let out = ""
+    let ram: u64 = 40960
+    for s in MotorPidLoop.step_sequence() {
+        ram = ram + 128
+        let line = session.ingest_line(
+            .Info,
+            "demo/esp32_c3_pwm_motor_pid.blood",
+            62,
+            ram,
+            360448,
+            "target=${s.target_rpm}rpm actual=${s.actual_rpm}rpm pwm=${s.duty_pct}%",
+        )
+        out.push("${line}\n")
+    }
+    out.push("\n${session.hardware_table()}")
+    out
+}
+
+priv fn write_line(text: str) -> () needs { std.sys.Stdio } fails { std.sys.IoError } {
+    std.sys.Stdio.write_out("${text}\n")?
+}
+
+priv fn read_command_line() -> Option<str> needs { std.sys.Stdio } fails { std.sys.IoError, std.Malformed } {
+    let buf = std.bytes.Bytes.new()
+    let n = std.sys.Stdio.read_in(mut buf)?
+    if n == 0 { .None } else { .Some(buf.to_str()?) }
+}
+
+pub fn main() fails { std.sys.IoError, std.Malformed } {
+    provide { std.sys.Host, tinyblood.monitor.SimUploader, SimEsp32C3Motor } {
+        let session = tinyblood.monitor.MonitorSession.new(
+            "esp32c3-pwm-motor-pid",
+            .Esp32C3,
+            "/dev/cu.usbmodem-c3",
+        )
+        write_line(session.banner())?
+        write_line(run_motor_pid(mut session))?
+        while session.running {
+            let prompt = tinyblood.i18n.text(session.locale(), .PromptLabel)
+            std.sys.Stdio.write_out(prompt)?
+            match read_command_line()? {
+                .None => { session.running = false },
+                .Some(chunk) => {
+                    for line in chunk.lines() {
+                        let trimmed = line.trim()
+                        if !trimmed.is_empty() && session.running {
+                            let step = session.handle_input(trimmed)
+                            write_line(step.output)?
+                            if step.should_exit { session.running = false }
+                        }
+                    }
+                },
+            }
+        }
+    }
+}

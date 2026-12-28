@@ -1,0 +1,120 @@
+namespace tinyblood.demo.esp32_s3_camera_edge_infer
+
+@derive(Eq, Show)
+pub struct InferenceResult {
+    pub frame_seq: u32,
+    pub label: str,
+    pub confidence_pct: u8,
+    pub latency_ms: u32,
+}
+
+pub service EdgeVision {
+    fn infer_frames() -> Vec<InferenceResult>;
+}
+
+pub layer SimEsp32S3Vision: EdgeVision {
+    fn infer_frames() -> Vec<InferenceResult> {
+        let list: Vec<InferenceResult> = []
+        list.push(InferenceResult { frame_seq: 1, label: "PCB_OK", confidence_pct: 96, latency_ms: 42 })
+        list.push(InferenceResult { frame_seq: 2, label: "SOLDER_BRIDGE", confidence_pct: 91, latency_ms: 45 })
+        list
+    }
+}
+
+pub fn run_edge_vision(
+    mut session: tinyblood.monitor.MonitorSession,
+) -> str needs { EdgeVision, std.sys.Clock } {
+    session.stage_image(
+        262144,
+        1572864,
+        "demo/esp32_s3_camera_edge_infer.blood",
+        26,
+        "EdgeVision.infer_frames()",
+    )
+    let _ = session.record_pin_telemetry(
+        "CAM_D0..7",
+        "LCD_CAM_DVP",
+        231,
+        "DMA_IN",
+        3270,
+        35,
+        "QVGA 15fps",
+        153600,
+        "demo/esp32_s3_camera_edge_infer.blood",
+        34,
+        "dvp.capture_frame(QVGA)",
+    )
+    let _ = session.record_pin_telemetry(
+        "SIMD_PIE",
+        "ESP_NN_INT8",
+        232,
+        "COMPUTE",
+        3260,
+        38,
+        "42ms/frame",
+        65536,
+        "demo/esp32_s3_camera_edge_infer.blood",
+        47,
+        "nn.run_int8(tensor)",
+    )
+    let out = ""
+    let ram: u64 = 229376
+    for res in EdgeVision.infer_frames() {
+        ram = ram + 4096
+        let lvl = if res.label == "PCB_OK" {
+            tinyblood.logger.LogLevel.Info
+        } else {
+            tinyblood.logger.LogLevel.Warn
+        }
+        let line = session.ingest_line(
+            lvl,
+            "demo/esp32_s3_camera_edge_infer.blood",
+            67,
+            ram,
+            1572864,
+            "frame=#${res.frame_seq} class=${res.label} conf=${res.confidence_pct}% latency=${res.latency_ms}ms",
+        )
+        out.push("${line}\n")
+    }
+    out.push("\n${session.hardware_table()}")
+    out
+}
+
+priv fn write_line(text: str) -> () needs { std.sys.Stdio } fails { std.sys.IoError } {
+    std.sys.Stdio.write_out("${text}\n")?
+}
+
+priv fn read_command_line() -> Option<str> needs { std.sys.Stdio } fails { std.sys.IoError, std.Malformed } {
+    let buf = std.bytes.Bytes.new()
+    let n = std.sys.Stdio.read_in(mut buf)?
+    if n == 0 { .None } else { .Some(buf.to_str()?) }
+}
+
+pub fn main() fails { std.sys.IoError, std.Malformed } {
+    provide { std.sys.Host, tinyblood.monitor.SimUploader, SimEsp32S3Vision } {
+        let session = tinyblood.monitor.MonitorSession.new(
+            "esp32s3-camera-edge-infer",
+            .Esp32S3,
+            "/dev/cu.usbmodem-s3",
+        )
+        write_line(session.banner())?
+        write_line(run_edge_vision(mut session))?
+        while session.running {
+            let prompt = tinyblood.i18n.text(session.locale(), .PromptLabel)
+            std.sys.Stdio.write_out(prompt)?
+            match read_command_line()? {
+                .None => { session.running = false },
+                .Some(chunk) => {
+                    for line in chunk.lines() {
+                        let trimmed = line.trim()
+                        if !trimmed.is_empty() && session.running {
+                            let step = session.handle_input(trimmed)
+                            write_line(step.output)?
+                            if step.should_exit { session.running = false }
+                        }
+                    }
+                },
+            }
+        }
+    }
+}
