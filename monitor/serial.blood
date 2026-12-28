@@ -1,0 +1,83 @@
+namespace tinyblood.monitor
+
+@derive(Eq, Show)
+pub enum MonitorError {
+    UploadRejected { reason: str },
+    PortUnavailable { port: str },
+    ProtocolError { detail: str },
+}
+
+@derive(Copy, Eq, Show)
+pub enum UploadMode {
+    HotReload,
+    HotRestart,
+}
+
+@derive(Copy, Eq, Show)
+pub struct UploadReceipt {
+    pub mode: UploadMode,
+    pub revision: u64,
+    pub duration_ms: u64,
+    pub sram_used_bytes: u64,
+    pub flash_used_bytes: u64,
+    pub preserved_state: bool,
+}
+
+pub service Uploader {
+    fn upload(
+        firmware: str,
+        board: BoardTarget,
+        port: str,
+        mode: UploadMode,
+        revision: u64,
+    ) -> UploadReceipt fails { MonitorError };
+}
+
+pub service SerialPort {
+    fn read_line() -> Option<str> fails { MonitorError };
+    fn write_line(data: str) -> () fails { MonitorError };
+}
+
+pub layer SimUploader: Uploader {
+    fn upload(
+        _firmware: str,
+        board: BoardTarget,
+        _port: str,
+        mode: UploadMode,
+        revision: u64,
+    ) -> UploadReceipt fails { MonitorError } {
+        let s = board.spec()
+        let base_sram = s.sram_bytes / 8
+        let base_flash = s.flash_bytes / 10
+        match mode {
+            .HotReload => UploadReceipt {
+                mode,
+                revision,
+                duration_ms: 85,
+                sram_used_bytes: base_sram + (revision * 16),
+                flash_used_bytes: base_flash + (revision * 64),
+                preserved_state: true,
+            },
+            .HotRestart => UploadReceipt {
+                mode,
+                revision,
+                duration_ms: 420,
+                sram_used_bytes: base_sram,
+                flash_used_bytes: base_flash + (revision * 128),
+                preserved_state: false,
+            },
+        }
+    }
+}
+
+pub layer FailingUploader: Uploader {
+    fn upload(
+        _firmware: str,
+        _board: BoardTarget,
+        port: str,
+        _mode: UploadMode,
+        _revision: u64,
+    ) -> UploadReceipt fails { MonitorError } {
+        fail MonitorError.PortUnavailable { port: port.clone() }
+    }
+}
