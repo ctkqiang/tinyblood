@@ -70,6 +70,12 @@ export interface BoardSpecRow {
   badge: BoardFamily;
 }
 
+export interface PurchaseSource {
+  id: string;
+  label: string;
+  searchUrl: (query: string) => string;
+}
+
 export interface ShortcutItem {
   key: string;
   titleZh: string;
@@ -420,6 +426,47 @@ export const BOARD_SPECS: BoardSpecRow[] = [
   },
 ];
 
+export const PURCHASE_SOURCES: Record<Locale, PurchaseSource[]> = {
+  zh: [
+    {
+      id: "taobao",
+      label: "淘宝",
+      searchUrl: (query) => `https://s.taobao.com/search?q=${encodeURIComponent(query)}`,
+    },
+    {
+      id: "pdd",
+      label: "拼多多",
+      searchUrl: (query) =>
+        `https://mobile.yangkeduo.com/search_result.html?search_key=${encodeURIComponent(query)}`,
+    },
+    {
+      id: "alibaba",
+      label: "阿里巴巴",
+      searchUrl: (query) =>
+        `https://s.1688.com/selloffer/offer_search.htm?keywords=${encodeURIComponent(query)}`,
+    },
+  ],
+  en: [
+    {
+      id: "amazon",
+      label: "Amazon",
+      searchUrl: (query) => `https://www.amazon.com/s?k=${encodeURIComponent(query)}`,
+    },
+    {
+      id: "adafruit",
+      label: "Adafruit",
+      searchUrl: (query) =>
+        `https://www.adafruit.com/search?q=${encodeURIComponent(query)}`,
+    },
+    {
+      id: "sparkfun",
+      label: "SparkFun",
+      searchUrl: (query) =>
+        `https://www.sparkfun.com/search/results?term=${encodeURIComponent(query)}`,
+    },
+  ],
+};
+
 export const SHORTCUTS: ShortcutItem[] = [
   {
     key: "r",
@@ -489,6 +536,7 @@ export const COPY = {
     brandSub: "嵌入式 Blood 固件包文档",
     navInstall: "安装指南",
     navPlayground: "沙盒演练场",
+    navFlasher: "WebSerial 烧录",
     navShortcuts: "快捷键",
     navBoards: "开发板",
     navDeploy: "静态部署",
@@ -514,9 +562,12 @@ export const COPY = {
       "直接在虚拟环境中编辑 Blood 代码、切换 monitor/board.blood 中的全部 20 款开发板，实时体验逐行内存增量、ESP8266 WiFi 扫描、过压告警与 20MB 溢出拦截。",
     localDemoTitle: "在本地终端运行内置演示",
     localDemoDesc: "安装完成后，也可以直接在仓库根目录启动真实 CLI 交互监视器：",
+    flasherTitle: "从 /demo 选择固件并通过 WebSerial 烧录",
+    flasherSubtitle:
+      "插上你的 Arduino、ESP8266 或 ESP32 USB 数据线，直接从仓库 /demo 目录挑选示例固件，经硬件容量校验后通过浏览器 Web Serial 写入设备。",
     shortcutsTitle: "实时监视器快捷键",
     shortcutsSubtitle: "告别每次修改都手动点上传按钮，直接在串口日志中热重载或热重启设备。",
-    boardsTitle: "内置开发板硬件规格与防护基线（共 20 款）",
+    boardsTitle: "内置开发板硬件规格与防护基线",
     boardsSubtitle: "完整同步自 monitor/board.blood，每个目标板自带精确的 SRAM、Flash 与逻辑耐压上限，烧录前自动校验。",
     deployTitle: "部署到 GitHub Pages 或 AWS S3",
     deploySubtitle: "本文档基于 React + TypeScript + Vite + shadcn/ui 构建，已配置相对路径 base: './'，可直接托管在任意静态存储。",
@@ -529,6 +580,7 @@ export const COPY = {
     colVolt: "逻辑电压",
     colCurr: "单脚上限",
     colBaud: "默认波特率",
+    colPurchase: "购买渠道",
     allFamilies: "全部",
     copied: "已复制",
     copy: "复制",
@@ -538,6 +590,7 @@ export const COPY = {
     brandSub: "Embedded Blood Package Docs",
     navInstall: "Install",
     navPlayground: "Playground",
+    navFlasher: "WebSerial Flash",
     navShortcuts: "Shortcuts",
     navBoards: "Boards",
     navDeploy: "Deploy",
@@ -563,9 +616,12 @@ export const COPY = {
       "Edit Blood code directly in a virtual hardware sandbox, switch across all 20 boards from monitor/board.blood, run ESP8266 WiFi scan presets, and test over-voltage or 20MB flash overflow guards live.",
     localDemoTitle: "Run Built-in Demos Locally",
     localDemoDesc: "After installation, run the real interactive terminal monitor from the repo root:",
+    flasherTitle: "Select a /demo Firmware & Flash via WebSerial",
+    flasherSubtitle:
+      "Plug in your Arduino, ESP8266, or ESP32 over USB, choose any firmware from /demo, pass the hardware memory guard, and stream it directly from your browser.",
     shortcutsTitle: "Live Monitor Shortcuts",
     shortcutsSubtitle: "Stop clicking upload manually on every edit—trigger incremental reload or full restart straight from the monitor.",
-    boardsTitle: "Built-in Board Profiles & Guard Baselines (20 Boards)",
+    boardsTitle: "Built-in Board Profiles & Guard Baselines",
     boardsSubtitle: "Synced directly from monitor/board.blood. Every target enforces exact SRAM, Flash, and logic voltage limits before flashing.",
     deployTitle: "Deploy to GitHub Pages or AWS S3",
     deploySubtitle: "Built with React + TypeScript + Vite + shadcn/ui using relative base './' for zero-config static hosting.",
@@ -578,6 +634,7 @@ export const COPY = {
     colVolt: "Logic Voltage",
     colCurr: "Pin Current",
     colBaud: "Baud",
+    colPurchase: "Purchase",
     allFamilies: "All",
     copied: "Copied",
     copy: "Copy",

@@ -10,10 +10,12 @@ import {
   Moon,
   Sun,
   Terminal,
+  Usb,
 } from "lucide-react";
 import { CodeBlock } from "@/components/CodeBlock";
 import { TerminalDemo } from "@/components/TerminalDemo";
 import { TinyBloodLogo } from "@/components/TinyBloodLogo";
+import { WebSerialFlasher } from "@/components/WebSerialFlasher";
 import { Badge } from "@/components/ui/badge";
 import { Button } from "@/components/ui/button";
 import {
@@ -34,6 +36,7 @@ import {
 import {
   BOARD_SPECS,
   COPY,
+  PURCHASE_SOURCES,
   SHORTCUTS,
   STARTER_BLOOD_CODE,
   type BoardFamily,
@@ -59,6 +62,7 @@ export default function App() {
   const release = useLatestRelease();
   const pkgSpec = `github:${REPO_OWNER}/${REPO_NAME}@${release.tag}`;
   const t = COPY[locale];
+  const purchaseSources = PURCHASE_SOURCES[locale];
   const visibleBoards =
     selectedFamily === "All"
       ? BOARD_SPECS
@@ -75,7 +79,7 @@ export default function App() {
   return (
     <div className="min-h-screen bg-background text-foreground">
       <header className="sticky top-0 z-40 border-b border-border/80 bg-background/85 backdrop-blur-md">
-        <div className="mx-auto flex h-16 max-w-6xl items-center justify-between px-4 sm:px-6">
+        <div className="mx-auto flex h-16 max-w-7xl items-center justify-between px-4 sm:px-6">
           <a href="#top" className="flex items-center gap-2.5">
             <TinyBloodLogo className="size-9" />
             <div className="flex flex-col">
@@ -90,6 +94,9 @@ export default function App() {
             </a>
             <a href="#playground" className="transition-colors hover:text-foreground">
               {t.navPlayground}
+            </a>
+            <a href="#flasher" className="transition-colors hover:text-foreground">
+              {t.navFlasher}
             </a>
             <a href="#shortcuts" className="transition-colors hover:text-foreground">
               {t.navShortcuts}
@@ -125,8 +132,8 @@ export default function App() {
 
       <main id="top">
         <section className="relative overflow-hidden border-b border-border/70 bg-grid-pattern">
-          <div className="mx-auto max-w-6xl px-4 py-16 sm:px-6 sm:py-24">
-            <div className="max-w-3xl space-y-6">
+          <div className="mx-auto max-w-7xl px-4 py-16 sm:px-6 sm:py-24">
+            <div className="max-w-4xl space-y-6">
               <div className="flex flex-wrap items-center gap-2">
                 <Badge variant="outline" className="bg-background/90 px-3 py-1 text-xs">
                   <span className="size-2 rounded-full bg-emerald-500" />
@@ -161,7 +168,7 @@ export default function App() {
                   <a href="#playground">{t.heroSecondaryCta}</a>
                 </Button>
               </div>
-              <div className="pt-4 max-w-2xl">
+              <div className="pt-4 max-w-3xl">
                 <p className="mb-2 text-xs font-medium text-muted-foreground">
                   {t.quickInstallLabel}
                 </p>
@@ -176,8 +183,8 @@ export default function App() {
           </div>
         </section>
 
-        <section id="install" className="mx-auto max-w-6xl px-4 py-16 sm:px-6">
-          <div className="mb-8 max-w-2xl space-y-2">
+        <section id="install" className="mx-auto max-w-7xl px-4 py-16 sm:px-6">
+          <div className="mb-8 max-w-3xl space-y-2">
             <div className="flex items-center gap-2 text-xs font-semibold uppercase tracking-wider text-primary">
               <Download className="size-4" />
               <span>{t.navInstall}</span>
@@ -253,8 +260,8 @@ export default function App() {
           id="playground"
           className="border-y border-border/70 bg-muted/25 py-16"
         >
-          <div className="mx-auto max-w-6xl px-4 sm:px-6 space-y-8">
-            <div className="max-w-2xl space-y-2">
+          <div className="mx-auto max-w-7xl px-4 sm:px-6 space-y-8">
+            <div className="max-w-3xl space-y-2">
               <div className="flex items-center gap-2 text-xs font-semibold uppercase tracking-wider text-primary">
                 <Terminal className="size-4" />
                 <span>{t.navPlayground}</span>
@@ -292,8 +299,26 @@ export default function App() {
           </div>
         </section>
 
-        <section id="shortcuts" className="mx-auto max-w-6xl px-4 py-16 sm:px-6">
-          <div className="mb-8 max-w-2xl space-y-2">
+        <section id="flasher" className="mx-auto max-w-7xl px-4 py-16 sm:px-6">
+          <div className="mb-8 max-w-3xl space-y-2">
+            <div className="flex items-center gap-2 text-xs font-semibold uppercase tracking-wider text-primary">
+              <Usb className="size-4" />
+              <span>{t.navFlasher}</span>
+            </div>
+            <h2 className="text-2xl font-bold tracking-tight sm:text-3xl">
+              {t.flasherTitle}
+            </h2>
+            <p className="text-sm text-muted-foreground sm:text-base">
+              {t.flasherSubtitle}
+            </p>
+          </div>
+
+          <WebSerialFlasher locale={locale} />
+        </section>
+
+        <section id="shortcuts" className="border-t border-border/70 bg-muted/20 py-16">
+          <div className="mx-auto max-w-7xl px-4 sm:px-6">
+          <div className="mb-8 max-w-3xl space-y-2">
             <div className="flex items-center gap-2 text-xs font-semibold uppercase tracking-wider text-primary">
               <Keyboard className="size-4" />
               <span>{t.navShortcuts}</span>
@@ -327,11 +352,12 @@ export default function App() {
               </Card>
             ))}
           </div>
+          </div>
         </section>
 
-        <section id="boards" className="border-t border-border/70 bg-muted/20 py-16">
-          <div className="mx-auto max-w-6xl px-4 sm:px-6">
-            <div className="mb-8 max-w-2xl space-y-2">
+        <section id="boards" className="border-t border-border/70 py-16">
+          <div className="mx-auto max-w-7xl px-4 sm:px-6">
+            <div className="mb-8 max-w-3xl space-y-2">
               <div className="flex items-center gap-2 text-xs font-semibold uppercase tracking-wider text-primary">
                 <Cpu className="size-4" />
                 <span>{t.navBoards}</span>
@@ -381,6 +407,7 @@ export default function App() {
                     <TableHead>{t.colVolt}</TableHead>
                     <TableHead>{t.colCurr}</TableHead>
                     <TableHead>{t.colBaud}</TableHead>
+                    <TableHead>{t.colPurchase}</TableHead>
                   </TableRow>
                 </TableHeader>
                 <TableBody>
@@ -413,6 +440,24 @@ export default function App() {
                       <TableCell className="font-mono text-xs text-muted-foreground">
                         {board.defaultBaud}
                       </TableCell>
+                      <TableCell>
+                        <div className="flex items-center gap-2.5">
+                          {purchaseSources.map((source) => (
+                            <a
+                              key={source.id}
+                              href={source.searchUrl(
+                                locale === "zh" ? `${board.name} 开发板` : board.name,
+                              )}
+                              target="_blank"
+                              rel="noreferrer"
+                              className="inline-flex items-center gap-1 text-xs font-medium text-primary transition-colors hover:text-foreground"
+                            >
+                              {source.label}
+                              <ExternalLink className="size-3" />
+                            </a>
+                          ))}
+                        </div>
+                      </TableCell>
                     </TableRow>
                   ))}
                 </TableBody>
@@ -421,8 +466,8 @@ export default function App() {
           </div>
         </section>
 
-        <section id="deploy" className="mx-auto max-w-6xl px-4 py-16 sm:px-6">
-          <div className="mb-8 max-w-2xl space-y-2">
+        <section id="deploy" className="mx-auto max-w-7xl px-4 py-16 sm:px-6">
+          <div className="mb-8 max-w-3xl space-y-2">
             <div className="flex items-center gap-2 text-xs font-semibold uppercase tracking-wider text-primary">
               <CloudUpload className="size-4" />
               <span>{t.navDeploy}</span>
@@ -478,7 +523,7 @@ export default function App() {
       </main>
 
       <footer className="border-t border-border/70 py-8">
-        <div className="mx-auto flex max-w-6xl items-center justify-center gap-2.5 px-4 text-center text-xs text-muted-foreground sm:px-6">
+        <div className="mx-auto flex max-w-7xl items-center justify-center gap-2.5 px-4 text-center text-xs text-muted-foreground sm:px-6">
           <TinyBloodLogo className="size-5" />
           <span>{t.footerNote}</span>
         </div>
