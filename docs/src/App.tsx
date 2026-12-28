@@ -1,7 +1,7 @@
 import { useEffect, useState } from "react";
 import {
   ArrowRight,
-  Code2,
+  BookOpenText,
   Cpu,
   Download,
   ExternalLink,
@@ -12,10 +12,10 @@ import {
   Terminal,
   Usb,
 } from "lucide-react";
+import { ApiReference } from "@/components/ApiReference";
 import { CodeBlock } from "@/components/CodeBlock";
 import { TerminalDemo } from "@/components/TerminalDemo";
 import { TinyBloodLogo } from "@/components/TinyBloodLogo";
-import { UsageReference } from "@/components/UsageReference";
 import { WebSerialFlasher } from "@/components/WebSerialFlasher";
 import { Badge } from "@/components/ui/badge";
 import { Button } from "@/components/ui/button";
@@ -93,8 +93,8 @@ export default function App() {
             <a href="#install" className="transition-colors hover:text-foreground">
               {t.navInstall}
             </a>
-            <a href="#usage" className="transition-colors hover:text-foreground">
-              {t.navUsage}
+            <a href="#api" className="transition-colors hover:text-foreground">
+              {t.navApi}
             </a>
             <a href="#playground" className="transition-colors hover:text-foreground">
               {t.navPlayground}
@@ -258,24 +258,24 @@ export default function App() {
         </section>
 
         <section
-          id="usage"
+          id="api"
           className="border-t border-border/70 bg-muted/15 py-16"
         >
           <div className="mx-auto max-w-7xl px-4 sm:px-6">
             <div className="mb-8 max-w-3xl space-y-2">
               <div className="flex items-center gap-2 text-xs font-semibold uppercase tracking-wider text-primary">
-                <Code2 className="size-4" />
-                <span>{t.navUsage}</span>
+                <BookOpenText className="size-4" />
+                <span>{t.navApi}</span>
               </div>
               <h2 className="text-2xl font-bold tracking-tight sm:text-3xl">
-                {t.usageTitle}
+                {t.apiTitle}
               </h2>
               <p className="text-sm text-muted-foreground sm:text-base">
-                {t.usageSubtitle}
+                {t.apiSubtitle}
               </p>
             </div>
 
-            <UsageReference locale={locale} />
+            <ApiReference locale={locale} />
           </div>
         </section>
 
