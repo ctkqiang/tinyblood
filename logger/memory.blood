@@ -1,0 +1,81 @@
+namespace tinyblood.logger
+
+@derive(Copy, Eq, Show)
+pub struct MemorySnapshot {
+    pub sram_used_bytes: u64,
+    pub sram_total_bytes: u64,
+    pub flash_used_bytes: u64,
+    pub flash_total_bytes: u64,
+}
+
+@derive(Copy, Eq, Show)
+pub struct MemoryDelta {
+    pub sram_delta_bytes: i64,
+    pub flash_delta_bytes: i64,
+}
+
+pub fn MemorySnapshot.new(
+    sram_used_bytes: u64,
+    sram_total_bytes: u64,
+    flash_used_bytes: u64,
+    flash_total_bytes: u64,
+) -> MemorySnapshot {
+    MemorySnapshot {
+        sram_used_bytes,
+        sram_total_bytes,
+        flash_used_bytes,
+        flash_total_bytes,
+    }
+}
+
+pub fn MemorySnapshot.sram_percent(m: MemorySnapshot) -> u64 {
+    if m.sram_total_bytes == 0 {
+        0
+    } else {
+        (m.sram_used_bytes * 100) / m.sram_total_bytes
+    }
+}
+
+pub fn MemorySnapshot.flash_percent(m: MemorySnapshot) -> u64 {
+    if m.flash_total_bytes == 0 {
+        0
+    } else {
+        (m.flash_used_bytes * 100) / m.flash_total_bytes
+    }
+}
+
+pub fn MemorySnapshot.sram_free_bytes(m: MemorySnapshot) -> u64 {
+    if m.sram_used_bytes >= m.sram_total_bytes {
+        0
+    } else {
+        m.sram_total_bytes - m.sram_used_bytes
+    }
+}
+
+pub fn MemorySnapshot.is_sram_high(m: MemorySnapshot, threshold_percent: u64) -> bool {
+    m.sram_percent() >= threshold_percent
+}
+
+pub fn MemorySnapshot.diff_from(current: MemorySnapshot, previous: MemorySnapshot) -> MemoryDelta {
+    let sram_delta = current.sram_used_bytes.to_i64() - previous.sram_used_bytes.to_i64()
+    let flash_delta = current.flash_used_bytes.to_i64() - previous.flash_used_bytes.to_i64()
+    MemoryDelta {
+        sram_delta_bytes: sram_delta,
+        flash_delta_bytes: flash_delta,
+    }
+}
+
+pub fn MemoryDelta.zero() -> MemoryDelta {
+    MemoryDelta {
+        sram_delta_bytes: 0,
+        flash_delta_bytes: 0,
+    }
+}
+
+pub fn format_signed_bytes(delta: i64) -> str {
+    if delta >= 0 {
+        "+${delta}B"
+    } else {
+        "${delta}B"
+    }
+}
