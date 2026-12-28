@@ -535,6 +535,7 @@ export const COPY = {
   zh: {
     brandSub: "嵌入式 Blood 固件包文档",
     navInstall: "安装指南",
+    navUsage: "用法示例",
     navPlayground: "沙盒演练场",
     navFlasher: "WebSerial 烧录",
     navShortcuts: "快捷键",
@@ -556,6 +557,9 @@ export const COPY = {
     installStep3Desc: "执行类型、所有权、规范检查与全部内置模拟测试。",
     installStep4Title: "4. 编写你的第一个固件入口 (main.blood)",
     installStep4Desc: "Blood 无 import 语句，直接通过点路径调用 tinyblood.* 并用 provide 注入硬件或模拟层。",
+    usageTitle: "包用法代码参考与 API 速查",
+    usageSubtitle:
+      "面向开发者的完整 Blood 调用示例：涵盖逐行内存日志、硬件引脚表格与过压诊断、烧录前容量拦截、交互监视器、自定义 Uploader 层、独立日志/i18n 以及零硬件测试。",
     playgroundTitle: "在线沙盒演练场（模拟硬件环境）",
     playgroundSubtitle:
       "直接在虚拟环境中编辑 Blood 代码、切换 monitor/board.blood 中的全部 20 款开发板，实时体验逐行内存增量、ESP8266 WiFi 扫描、过压告警与 20MB 溢出拦截。",
@@ -586,6 +590,7 @@ export const COPY = {
   en: {
     brandSub: "Embedded Blood Package Docs",
     navInstall: "Install",
+    navUsage: "Usage",
     navPlayground: "Playground",
     navFlasher: "WebSerial Flash",
     navShortcuts: "Shortcuts",
@@ -607,6 +612,9 @@ export const COPY = {
     installStep3Desc: "Run compile-time checks, lint rules, and the deterministic hardware test suite.",
     installStep4Title: "4. Write Your First Firmware (main.blood)",
     installStep4Desc: "Blood uses dotted paths with no imports; wire real or simulated hardware via provide.",
+    usageTitle: "Package Usage Code & API Reference",
+    usageSubtitle:
+      "Copy-ready Blood recipes for developers: per-line memory logging, hardware pin tables and over-voltage guards, pre-flash overflow protection, interactive monitor loops, custom Uploader layers, standalone i18n, and hardware-free tests.",
     playgroundTitle: "Interactive Sandbox Playground (Virtual Hardware)",
     playgroundSubtitle:
       "Edit Blood code directly in a virtual hardware sandbox, switch across all 20 boards from monitor/board.blood, run ESP8266 WiFi scan presets, and test over-voltage or 20MB flash overflow guards live.",

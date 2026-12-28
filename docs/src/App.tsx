@@ -1,6 +1,7 @@
 import { useEffect, useState } from "react";
 import {
   ArrowRight,
+  Code2,
   Cpu,
   Download,
   ExternalLink,
@@ -14,6 +15,7 @@ import {
 import { CodeBlock } from "@/components/CodeBlock";
 import { TerminalDemo } from "@/components/TerminalDemo";
 import { TinyBloodLogo } from "@/components/TinyBloodLogo";
+import { UsageReference } from "@/components/UsageReference";
 import { WebSerialFlasher } from "@/components/WebSerialFlasher";
 import { Badge } from "@/components/ui/badge";
 import { Button } from "@/components/ui/button";
@@ -90,6 +92,9 @@ export default function App() {
           <nav className="hidden items-center gap-6 text-sm text-muted-foreground md:flex">
             <a href="#install" className="transition-colors hover:text-foreground">
               {t.navInstall}
+            </a>
+            <a href="#usage" className="transition-colors hover:text-foreground">
+              {t.navUsage}
             </a>
             <a href="#playground" className="transition-colors hover:text-foreground">
               {t.navPlayground}
@@ -249,6 +254,28 @@ export default function App() {
                 />
               </CardContent>
             </Card>
+          </div>
+        </section>
+
+        <section
+          id="usage"
+          className="border-t border-border/70 bg-muted/15 py-16"
+        >
+          <div className="mx-auto max-w-7xl px-4 sm:px-6">
+            <div className="mb-8 max-w-3xl space-y-2">
+              <div className="flex items-center gap-2 text-xs font-semibold uppercase tracking-wider text-primary">
+                <Code2 className="size-4" />
+                <span>{t.navUsage}</span>
+              </div>
+              <h2 className="text-2xl font-bold tracking-tight sm:text-3xl">
+                {t.usageTitle}
+              </h2>
+              <p className="text-sm text-muted-foreground sm:text-base">
+                {t.usageSubtitle}
+              </p>
+            </div>
+
+            <UsageReference locale={locale} />
           </div>
         </section>
 
