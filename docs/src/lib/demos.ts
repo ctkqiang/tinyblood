@@ -25,7 +25,7 @@ export interface ReleaseAssetMatch {
   tag: string;
 }
 
-const RAW_DEMO_MODULES = import.meta.glob("../../demo/*.blood", {
+const RAW_DEMO_MODULES = import.meta.glob("../../../demo/*.blood", {
   query: "?raw",
   import: "default",
   eager: true,

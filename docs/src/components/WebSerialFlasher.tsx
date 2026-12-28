@@ -422,7 +422,15 @@ export function WebSerialFlasher({ locale }: WebSerialFlasherProps) {
   };
 
   if (!selectedDemo) {
-    return null;
+    return (
+      <Card className="border-border/80">
+        <CardContent className="p-6 text-sm text-muted-foreground">
+          {locale === "zh"
+            ? "未在 /demo 目录发现固件示例，请添加 .blood 文件后刷新。"
+            : "No firmware demos found under /demo. Add a .blood demo file and reload."}
+        </CardContent>
+      </Card>
+    );
   }
 
   return (
