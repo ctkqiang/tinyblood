@@ -534,6 +534,7 @@ pub fn main() fails { std.sys.IoError } {
 export const COPY = {
   zh: {
     brandSub: "嵌入式 Blood 固件包文档",
+    navFeatures: "亮点",
     navInstall: "安装指南",
     navApi: "API 文档",
     navPlayground: "沙盒演练场",
@@ -541,6 +542,7 @@ export const COPY = {
     navShortcuts: "快捷键",
     navBoards: "开发板",
     navSkills: "AI 技能",
+    navFaq: "常见问题",
     heroBadge: "TinyBlood · 面向 Arduino / ESP / Pico / STM32 / Adafruit / Teensy 的嵌入式包",
     heroTitle: "只需安装一个 Blood 包，实时开发、监控与热更新嵌入式固件",
     heroDesc:
@@ -593,6 +595,7 @@ export const COPY = {
   },
   en: {
     brandSub: "Embedded Blood Package Docs",
+    navFeatures: "Features",
     navInstall: "Install",
     navApi: "API Reference",
     navPlayground: "Playground",
@@ -600,6 +603,7 @@ export const COPY = {
     navShortcuts: "Shortcuts",
     navBoards: "Boards",
     navSkills: "AI Skills",
+    navFaq: "FAQ",
     heroBadge: "TinyBlood · Embedded Blood Package for Arduino / ESP / Pico / STM32 / Adafruit / Teensy",
     heroTitle: "Install One Blood Package. Build, Inspect & Hot-Reload Embedded Firmware.",
     heroDesc:

@@ -16,6 +16,10 @@ import {
 import { AgentSkillsSection } from "@/components/AgentSkillsSection";
 import { ApiReference } from "@/components/ApiReference";
 import { CodeBlock } from "@/components/CodeBlock";
+import {
+  FaqSection,
+  FeatureShowcaseSection,
+} from "@/components/MarketingSections";
 import { TerminalDemo } from "@/components/TerminalDemo";
 import { TinyBloodLogo } from "@/components/TinyBloodLogo";
 import { WebSerialFlasher } from "@/components/WebSerialFlasher";
@@ -45,8 +49,8 @@ import {
   type BoardFamily,
   type Locale,
 } from "@/data/content";
+import { HERO_METRICS, MARKETING_COPY } from "@/data/marketing";
 import {
-  applyDocumentLocale,
   applyResolvedTheme,
   detectSystemLocale,
   detectSystemTheme,
@@ -58,7 +62,8 @@ import {
   type ResolvedTheme,
   type ThemePreference,
 } from "@/lib/preferences";
-import { REPO_NAME, REPO_OWNER, useLatestRelease } from "@/lib/release";
+import { RELEASES_URL, REPO_NAME, REPO_OWNER, useLatestRelease } from "@/lib/release";
+import { REPO_URL, syncDocumentSeo } from "@/lib/seo";
 
 const BOARD_FAMILIES: Array<"All" | BoardFamily> = [
   "All",
@@ -83,6 +88,7 @@ export default function App() {
   const release = useLatestRelease();
   const pkgSpec = `github:${REPO_OWNER}/${REPO_NAME}@${release.tag}`;
   const t = COPY[locale];
+  const m = MARKETING_COPY[locale];
   const purchaseSources = PURCHASE_SOURCES[locale];
   const resolvedTheme: ResolvedTheme =
     themePref === "system" ? systemTheme : themePref;
@@ -114,7 +120,7 @@ export default function App() {
   }, []);
 
   useEffect(() => {
-    applyDocumentLocale(locale);
+    syncDocumentSeo(locale);
   }, [locale]);
 
   useEffect(() => {
@@ -156,7 +162,10 @@ export default function App() {
             </div>
           </a>
 
-          <nav className="hidden items-center gap-6 text-sm text-muted-foreground md:flex">
+          <nav className="hidden items-center gap-5 text-sm text-muted-foreground lg:flex">
+            <a href="#features" className="transition-colors hover:text-foreground">
+              {t.navFeatures}
+            </a>
             <a href="#install" className="transition-colors hover:text-foreground">
               {t.navInstall}
             </a>
@@ -169,14 +178,14 @@ export default function App() {
             <a href="#flasher" className="transition-colors hover:text-foreground">
               {t.navFlasher}
             </a>
-            <a href="#shortcuts" className="transition-colors hover:text-foreground">
-              {t.navShortcuts}
-            </a>
             <a href="#boards" className="transition-colors hover:text-foreground">
               {t.navBoards}
             </a>
             <a href="#skills" className="transition-colors hover:text-foreground">
               {t.navSkills}
+            </a>
+            <a href="#faq" className="transition-colors hover:text-foreground">
+              {t.navFaq}
             </a>
           </nav>
 
@@ -226,60 +235,105 @@ export default function App() {
 
       <main id="top">
         <section className="relative overflow-hidden border-b border-border/70 bg-grid-pattern">
-          <div className="mx-auto max-w-7xl px-4 py-16 sm:px-6 sm:py-24">
-            <div className="max-w-4xl space-y-6">
-              <div className="flex flex-wrap items-center gap-2">
-                <Badge variant="outline" className="bg-background/90 px-3 py-1 text-xs">
-                  <span className="size-2 rounded-full bg-emerald-500" />
-                  {t.heroBadge}
-                </Badge>
-                <a
-                  href={release.url}
-                  target="_blank"
-                  rel="noreferrer"
-                  className="inline-flex items-center gap-1.5 rounded-full border border-primary/35 bg-primary/10 px-3 py-1 text-xs font-mono font-medium text-foreground transition-colors hover:bg-primary/20"
-                >
-                  <span>
-                    {locale === "zh" ? "最新版本" : "Latest Release"}: {release.tag}
-                  </span>
-                  <ExternalLink className="size-3" />
-                </a>
-              </div>
-              <h1 className="text-3xl font-bold tracking-tight sm:text-5xl leading-[1.15]">
-                {t.heroTitle}
-              </h1>
-              <p className="text-base text-muted-foreground sm:text-lg leading-relaxed">
-                {t.heroDesc}
-              </p>
-              <div className="flex flex-wrap gap-3 pt-1">
-                <Button asChild size="lg">
-                  <a href="#install">
-                    {t.heroPrimaryCta}
-                    <ArrowRight className="size-4" />
+          <div className="mx-auto max-w-7xl px-4 py-14 sm:px-6 sm:py-20">
+            <div className="grid items-center gap-10 lg:grid-cols-12">
+              <div className="space-y-6 lg:col-span-7">
+                <div className="flex flex-wrap items-center gap-2">
+                  <Badge variant="outline" className="bg-background/90 px-3 py-1 text-xs">
+                    <span className="size-2 rounded-full bg-emerald-500" />
+                    {t.heroBadge}
+                  </Badge>
+                  <a
+                    href={release.url}
+                    target="_blank"
+                    rel="noreferrer"
+                    className="inline-flex items-center gap-1.5 rounded-full border border-primary/35 bg-primary/10 px-3 py-1 text-xs font-mono font-medium text-foreground transition-colors hover:bg-primary/20"
+                  >
+                    <span>
+                      {locale === "zh" ? "最新版本" : "Latest Release"}: {release.tag}
+                    </span>
+                    <ExternalLink className="size-3" />
                   </a>
-                </Button>
-                <Button asChild size="lg" variant="outline" className="bg-background/90">
-                  <a href="#playground">{t.heroSecondaryCta}</a>
-                </Button>
-              </div>
-              <div className="pt-4 max-w-3xl">
-                <p className="mb-2 text-xs font-medium text-muted-foreground">
-                  {t.quickInstallLabel}
+                </div>
+                <h1 className="text-3xl font-bold tracking-tight sm:text-5xl leading-[1.15]">
+                  {t.heroTitle}
+                </h1>
+                <p className="text-base text-muted-foreground sm:text-lg leading-relaxed">
+                  {t.heroDesc}
                 </p>
-                <CodeBlock
-                  label={
-                    locale === "zh"
-                      ? `安装 (${release.tag})`
-                      : `install (${release.tag})`
-                  }
-                  code={`blood new my-firmware\ncd my-firmware\nblood pkg add ${pkgSpec}\nblood pkg lock`}
-                  copyText={t.copy}
-                  copiedText={t.copied}
-                />
+                <div className="flex flex-wrap gap-3 pt-1">
+                  <Button asChild size="lg">
+                    <a href="#install">
+                      {t.heroPrimaryCta}
+                      <ArrowRight className="size-4" />
+                    </a>
+                  </Button>
+                  <Button asChild size="lg" variant="outline" className="bg-background/90">
+                    <a href="#playground">{t.heroSecondaryCta}</a>
+                  </Button>
+                </div>
+                <div className="pt-2">
+                  <p className="mb-2 text-xs font-medium text-muted-foreground">
+                    {t.quickInstallLabel}
+                  </p>
+                  <CodeBlock
+                    label={
+                      locale === "zh"
+                        ? `安装 (${release.tag})`
+                        : `install (${release.tag})`
+                    }
+                    code={`blood new my-firmware\ncd my-firmware\nblood pkg add ${pkgSpec}\nblood pkg lock`}
+                    copyText={t.copy}
+                    copiedText={t.copied}
+                  />
+                </div>
+              </div>
+
+              <div className="space-y-4 lg:col-span-5">
+                <figure className="overflow-hidden rounded-2xl border border-border/80 bg-card shadow-xl">
+                  <div className="relative">
+                    <img
+                      src="./images/hero-workbench.jpg"
+                      alt={m.heroImageCaption}
+                      width={1344}
+                      height={756}
+                      fetchPriority="high"
+                      decoding="async"
+                      className="aspect-video w-full object-cover"
+                    />
+                    <div className="absolute bottom-3 left-3 rounded-full border border-white/15 bg-zinc-950/75 px-3 py-1 text-[11px] font-mono text-zinc-100 backdrop-blur-md">
+                      {m.heroImageBadge}
+                    </div>
+                  </div>
+                  <figcaption className="border-t border-border/70 px-4 py-2.5 text-xs text-muted-foreground">
+                    {m.heroImageCaption}
+                  </figcaption>
+                </figure>
+
+                <div className="grid grid-cols-2 gap-3">
+                  {HERO_METRICS.map((metric) => (
+                    <div
+                      key={metric.labelEn}
+                      className="rounded-xl border border-border/80 bg-card/90 p-3.5 shadow-sm backdrop-blur-sm"
+                    >
+                      <div className="font-mono text-2xl font-bold tracking-tight text-primary">
+                        {metric.value}
+                      </div>
+                      <div className="mt-0.5 text-xs font-semibold text-foreground">
+                        {locale === "zh" ? metric.labelZh : metric.labelEn}
+                      </div>
+                      <div className="mt-0.5 text-[11px] text-muted-foreground">
+                        {locale === "zh" ? metric.subZh : metric.subEn}
+                      </div>
+                    </div>
+                  ))}
+                </div>
               </div>
             </div>
           </div>
         </section>
+
+        <FeatureShowcaseSection locale={locale} />
 
         <section id="install" className="mx-auto max-w-7xl px-4 py-16 sm:px-6">
           <div className="mb-8 max-w-3xl space-y-2">
@@ -612,12 +666,46 @@ export default function App() {
             <AgentSkillsSection locale={locale} />
           </div>
         </section>
+
+        <FaqSection locale={locale} />
       </main>
 
-      <footer className="border-t border-border/70 py-8">
-        <div className="mx-auto flex max-w-7xl items-center justify-center gap-2.5 px-4 text-center text-xs text-muted-foreground sm:px-6">
-          <TinyBloodLogo className="size-5" />
-          <span>{t.footerNote}</span>
+      <footer className="border-t border-border/70 py-10">
+        <div className="mx-auto flex max-w-7xl flex-col items-center justify-between gap-4 px-4 text-xs text-muted-foreground sm:flex-row sm:px-6">
+          <div className="flex items-center gap-2.5">
+            <TinyBloodLogo className="size-5" />
+            <span>{t.footerNote}</span>
+          </div>
+          <div className="flex flex-wrap items-center justify-center gap-4">
+            <a
+              href={REPO_URL}
+              target="_blank"
+              rel="noreferrer"
+              className="transition-colors hover:text-foreground"
+            >
+              {m.footerRepo}
+            </a>
+            <a
+              href={RELEASES_URL}
+              target="_blank"
+              rel="noreferrer"
+              className="transition-colors hover:text-foreground"
+            >
+              {m.footerReleases}
+            </a>
+            <a
+              href="./llms.txt"
+              className="transition-colors hover:text-foreground"
+            >
+              {m.footerLlms}
+            </a>
+            <a
+              href="./sitemap.xml"
+              className="transition-colors hover:text-foreground"
+            >
+              {m.footerSitemap}
+            </a>
+          </div>
         </div>
       </footer>
     </div>
