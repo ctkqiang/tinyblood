@@ -63,6 +63,7 @@ pub enum MessageKey {
     DiagUsageLabel,
     DiagExcessLabel,
     DiagDeviceDangerNotice,
+    DiagOverVoltageDangerNotice,
 }
 
 pub fn default_locale() -> Locale {
@@ -147,6 +148,7 @@ priv fn text_zh(key: MessageKey) -> str {
         .DiagUsageLabel => "实际占用 / 设备上限",
         .DiagExcessLabel => "超出容量",
         .DiagDeviceDangerNotice => "警告：强行烧录将导致设备内存耗尽、无法正常运行甚至硬件异常，已阻止写入",
+        .DiagOverVoltageDangerNotice => "警告：引脚电压超过芯片逻辑耐压上限，可能永久损坏 MCU 引脚，请立即检查接线与电平转换",
     }
 }
 
@@ -207,5 +209,6 @@ priv fn text_en(key: MessageKey) -> str {
         .DiagUsageLabel => "Required / Device Limit",
         .DiagExcessLabel => "Overflow Excess",
         .DiagDeviceDangerNotice => "WARNING: Flashing this image will exhaust device memory and fail on hardware; upload aborted",
+        .DiagOverVoltageDangerNotice => "WARNING: Pin voltage exceeds the MCU logic limit and may permanently damage hardware; inspect wiring and level shifters",
     }
 }

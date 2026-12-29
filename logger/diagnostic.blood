@@ -165,7 +165,11 @@ pub fn format_line_diagnostic(locale: tinyblood.i18n.Locale, diag: LineDiagnosti
     let loc_label = tinyblood.i18n.text(locale, .DiagLocationLabel)
     let usage_label = tinyblood.i18n.text(locale, .DiagUsageLabel)
     let excess_label = tinyblood.i18n.text(locale, .DiagExcessLabel)
-    let danger_note = tinyblood.i18n.text(locale, .DiagDeviceDangerNotice)
+    let danger_key = match diag.kind {
+        .OverVoltage => tinyblood.i18n.MessageKey.DiagOverVoltageDangerNotice,
+        _ => tinyblood.i18n.MessageKey.DiagDeviceDangerNotice,
+    }
+    let danger_note = tinyblood.i18n.text(locale, danger_key)
     let metric_line = match diag.kind {
         .OverVoltage => "${usage_label}: ${format_voltage_v(diag.used_bytes.to_u32())} / ${format_voltage_v(diag.limit_bytes.to_u32())} | ${excess_label}: +${format_voltage_v(diag.excess_bytes.to_u32())}",
         _ => "${usage_label}: ${format_size_human(diag.used_bytes)} / ${format_size_human(diag.limit_bytes)} | ${excess_label}: +${format_size_human(diag.excess_bytes)}",

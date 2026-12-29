@@ -89,6 +89,7 @@ test "hardware table renders voltage pio pid and flags over-voltage" {
     assert alert_text.contains("adc.read(GPIO5)")
     assert alert_text.contains("4.95V")
     assert alert_text.contains("3.30V")
+    assert alert_text.contains("电平转换")
 
     let table_zh = session.hardware_table()
     assert table_zh.contains("GPIO2")
