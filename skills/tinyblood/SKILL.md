@@ -2,7 +2,7 @@
 name: tinyblood
 description: >-
   Build, monitor, test, and verify embedded firmware in the Blood programming
-  language using the TinyBlood package across 20 microcontrollers (Arduino, ESP32,
+  language using the TinyBlood package across 20 supported boards (Arduino, ESP32,
   ESP8266, Raspberry Pi Pico, STM32, Adafruit Feather, Teensy 4.1, ATtiny85).
   Use when writing Blood firmware, configuring BoardTarget specs, per-line SRAM/Flash
   memory logging, hardware engineer pin tables (voltage/PIO/PID/current), pre-flash
@@ -12,10 +12,10 @@ description: >-
   ESP8266、Raspberry Pi Pico、STM32、Adafruit、Teensy、ATtiny85 共 20 款开发板），涵盖逐行
   SRAM/Flash 内存日志、硬件工程师电压/PIO/PID 实时表视图、烧录前容量溢出拦截、过压诊断与
   自定义 Uploader/SerialPort 硬件层。
-license: MIT
 compatibility: >-
-  Works with Claude Code, OpenCode, Trae, Antigravity, Kiro, Hermes, Cursor,
-  Codex, Windsurf, Cline, GitHub Copilot, Goose, Amp, and any agentskills.io harness.
+  Requires the Blood CLI. Compatible with Claude Code, OpenCode, Trae,
+  Antigravity, Kiro CLI, Hermes Agent, Cursor, Codex, Windsurf, Cline, GitHub
+  Copilot, Goose, Amp, and other Agent Skills-compatible harnesses.
 metadata:
   author: ctkqiang
   repository: https://github.com/ctkqiang/tinyblood
@@ -35,13 +35,13 @@ metadata:
 **中文**：当用户要求以下任一任务时激活本技能：
 - 使用 **Blood 语言** 为 Arduino、ESP32、ESP32-C3/S3/C6、ESP8266、Raspberry Pi Pico/W、STM32、Adafruit Feather、Teensy 4.1 或 ATtiny85 编写或重构嵌入式固件。
 - 接入 `tinyblood` 包的串口监视器（`MonitorSession`）、逐行 SRAM/Flash 内存分析（`FirmwareLogger`）、硬件引脚遥测表（`record_pin_telemetry` / `hardware_table`）、烧录前容量溢出拦截（`stage_image` / `check_staged_budget`）或双语国际化（`tinyblood.i18n`）。
-- 为真实硬件工具链（`esptool`、`avrdude`、`probe-rs`、Arduino Core、ESP-IDF）编写自定义 `service Uploader` / `service SerialPort` 实现层。
+- 对接真实硬件工具链（如 `esptool`、`avrdude`、`probe-rs`、Arduino Core、ESP-IDF）时，编写自定义 `service Uploader` / `service SerialPort` 实现层。
 - 为固件逻辑编写零硬件确定性单元测试（`SimUploader` / `FailingUploader`）。
 
 **English**: Activate this skill whenever the user asks to:
 - Write or refactor embedded firmware in **Blood** targeting any of the 20 supported boards (Arduino, ESP, Raspberry Pi Pico, STM32, Adafruit, Teensy 4.1, ATtiny85).
 - Integrate `tinyblood` serial monitoring (`MonitorSession`), per-line SRAM/Flash profiling (`FirmwareLogger`), hardware engineer pin tables (`record_pin_telemetry` / `hardware_table`), pre-flash capacity guards (`stage_image`), over-voltage alerts, or bilingual localization (`tinyblood.i18n`).
-- Implement custom `service Uploader` or `service SerialPort` layers bridging real hardware flashers or C/C++ vendor SDKs.
+- Implement custom `service Uploader` or `service SerialPort` layers to integrate real hardware flashers or C/C++ vendor SDKs.
 - Add deterministic hardware-free unit tests in `test/` using `SimUploader` and `FailingUploader`.
 
 ---
@@ -113,9 +113,9 @@ session.stage_image(41264, 312400, "motor.blood", 27, "pwm.write(GPIO2, 75)")
 
 ### Step 3: Record Hardware Pin Telemetry ｜ 上报引脚遥测与过压防护
 
-**中文**：对每个物理引脚调用 `record_pin_telemetry(...)` 上报 PIO/外设、PID、模式、毫伏电压、毫安电流、信号状态与源码行号。超压时立即返回带 `^^^^` 定位的诊断字符串，并可通过 `session.hardware_table()` 渲染 10 列硬件工程师表格。
+**中文**：对每个物理引脚调用 `record_pin_telemetry(...)` 上报 PIO/外设、PID、模式、毫伏电压、毫安电流、信号状态与源码行号。电压超过板卡逻辑耐压上限（如 3.3V 板的 `3300 mV`）时返回带 `^^^^` 定位的诊断字符串，否则返回 `.None`；并可通过 `session.hardware_table()` 渲染 10 列硬件工程师表格。
 
-**English**: Call `record_pin_telemetry(...)` per physical pin with PIO channel, PID, mode, millivolts, milliamperes, signal state, and exact source line. Over-voltage immediately returns a caret diagnostic and updates `session.hardware_table()`.
+**English**: Call `record_pin_telemetry(...)` per physical pin with PIO channel, PID, mode, millivolts, milliamperes, signal state, and exact source line. A voltage above the board logic limit (for example `3300 mV` on a 3.3V board) returns a caret diagnostic; a safe reading returns `.None`, and the row is still shown by `session.hardware_table()`.
 
 ```blood
 let alert = session.record_pin_telemetry(
@@ -123,7 +123,7 @@ let alert = session.record_pin_telemetry(
     "ADC1/CH4",
     102,
     "ADC",
-    1650,
+    5000,
     2,
     "RAW 2048",
     64,
@@ -146,9 +146,9 @@ let report = session.logger.format_report()
 
 ### Step 5: Wire Interactive Keys or Custom Uploader ｜ 接入交互监视器或自定义烧录层
 
-**中文**：通过 `session.handle_input(cmd)` 统一处理 `r`（热重载）、`R`（热重启）、`t`（硬件表）、`m`（内存汇总）、`l`（中英切换）、`c`（清屏）、`h`（帮助）、`q`（退出）。对接真实烧录器时，实现 `tinyblood.monitor.Uploader` 层并在 `provide` 中替换 `SimUploader`。
+**中文**：通过 `session.handle_input(cmd)` 统一处理 `r`（热重载）、`R`（热重启）、`t`（硬件表）、`m`（内存汇总）、`l`（中英切换）、`c`（清屏）、`h` / `?`（帮助）、`q`（退出），除 `r` 与 `R` 外不区分大小写。对接真实烧录器时，实现 `tinyblood.monitor.Uploader` 层并在 `provide` 中替换 `SimUploader`。
 
-**English**: Route terminal input to `session.handle_input(cmd)` for `r` (hot reload), `R` (hot restart), `t` (hardware table), `m` (memory summary), `l` (locale toggle), `c` (clear), `h` (help), and `q` (quit). To connect real hardware flashers, implement a custom `layer` for `tinyblood.monitor.Uploader` and pass it in `provide`.
+**English**: Route terminal input to `session.handle_input(cmd)` for `r` (hot reload), `R` (hot restart), `t` (hardware table), `m` (memory summary), `l` (locale toggle), `c` (clear), `h` / `?` (help), and `q` (quit); all except `r` and `R` are case-insensitive. To connect real hardware flashers, implement a custom `layer` for `tinyblood.monitor.Uploader` and pass it in `provide`.
 
 ```blood
 pub layer CustomUploader: tinyblood.monitor.Uploader {

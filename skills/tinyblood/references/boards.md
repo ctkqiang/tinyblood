@@ -1,6 +1,8 @@
 # Supported Board Profiles ｜ 内置 20 款开发板硬件规格
 
-> **Bilingual Single-Page Reference / 中英双语同页参考** — Synced directly with `monitor/board.blood`. Every `BoardTarget` enforces these exact SRAM, Flash, and logic voltage guard limits before flashing.
+> **Bilingual Single-Page Reference / 中英双语同页参考** — Synced directly with `monitor/board.blood`. These are the package's built-in guard baselines. `check_memory_budget` 会校验 Flash 与 SRAM，`check_pin_voltage` 会校验逻辑电压；`max_current_ma` 目前仅作为 `BoardSpec` 元数据提供，尚未有运行时校验函数。
+>
+> `check_memory_budget` checks Flash and SRAM, and `check_pin_voltage` checks logic voltage. `max_current_ma` is exposed as `BoardSpec` metadata; no runtime guard function currently checks current.
 
 | `BoardTarget` | Board / 开发板 | Arch / 架构 | SRAM (Bytes) | Flash (Bytes) | Logic Voltage / 逻辑电压 | Max Current / 单脚上限 | Baud / 波特率 |
 |---|---|---|---|---|---|---|---|
