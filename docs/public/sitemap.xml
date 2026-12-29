@@ -1,0 +1,54 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<urlset
+  xmlns="http://www.sitemaps.org/schemas/sitemap/0.9"
+  xmlns:xhtml="http://www.w3.org/1999/xhtml"
+  xmlns:image="http://www.google.com/schemas/sitemap-image/1.1"
+>
+  <url>
+    <loc>https://tinyblood-docs.pages.dev/</loc>
+    <lastmod>2026-12-29</lastmod>
+    <changefreq>weekly</changefreq>
+    <priority>1.0</priority>
+    <xhtml:link rel="alternate" hreflang="x-default" href="https://tinyblood-docs.pages.dev/" />
+    <xhtml:link rel="alternate" hreflang="zh-CN" href="https://tinyblood-docs.pages.dev/?lang=zh" />
+    <xhtml:link rel="alternate" hreflang="en" href="https://tinyblood-docs.pages.dev/?lang=en" />
+    <image:image>
+      <image:loc>https://tinyblood-docs.pages.dev/images/og-card.png</image:loc>
+      <image:title>TinyBlood Embedded Blood Firmware Package</image:title>
+      <image:caption>TinyBlood embedded firmware development toolkit for Arduino, ESP8266, ESP32, Raspberry Pi Pico, STM32, Adafruit, and Teensy.</image:caption>
+    </image:image>
+    <image:image>
+      <image:loc>https://tinyblood-docs.pages.dev/images/hero-workbench.jpg</image:loc>
+      <image:title>TinyBlood Microcontroller Hardware Workbench</image:title>
+      <image:caption>ESP32, Arduino, and RP2040 microcontroller development boards wired for live serial monitoring and hot-reload.</image:caption>
+    </image:image>
+    <image:image>
+      <image:loc>https://tinyblood-docs.pages.dev/images/hardware-telemetry.png</image:loc>
+      <image:title>TinyBlood Real-Time Pin Voltage and Memory Guard Telemetry</image:title>
+      <image:caption>Per-line SRAM and Flash byte deltas with live GPIO voltage, current, PIO, and PID hardware diagnostics.</image:caption>
+    </image:image>
+    <image:image>
+      <image:loc>https://tinyblood-docs.pages.dev/images/webserial-ecosystem.jpg</image:loc>
+      <image:title>TinyBlood Browser WebSerial Flasher and 20-Board Ecosystem</image:title>
+      <image:caption>Zero-install WebSerial flashing via esptool-js across 20 built-in microcontroller profiles.</image:caption>
+    </image:image>
+  </url>
+  <url>
+    <loc>https://tinyblood-docs.pages.dev/?lang=zh</loc>
+    <lastmod>2026-12-29</lastmod>
+    <changefreq>weekly</changefreq>
+    <priority>0.9</priority>
+    <xhtml:link rel="alternate" hreflang="x-default" href="https://tinyblood-docs.pages.dev/" />
+    <xhtml:link rel="alternate" hreflang="zh-CN" href="https://tinyblood-docs.pages.dev/?lang=zh" />
+    <xhtml:link rel="alternate" hreflang="en" href="https://tinyblood-docs.pages.dev/?lang=en" />
+  </url>
+  <url>
+    <loc>https://tinyblood-docs.pages.dev/?lang=en</loc>
+    <lastmod>2026-12-29</lastmod>
+    <changefreq>weekly</changefreq>
+    <priority>0.9</priority>
+    <xhtml:link rel="alternate" hreflang="x-default" href="https://tinyblood-docs.pages.dev/" />
+    <xhtml:link rel="alternate" hreflang="zh-CN" href="https://tinyblood-docs.pages.dev/?lang=zh" />
+    <xhtml:link rel="alternate" hreflang="en" href="https://tinyblood-docs.pages.dev/?lang=en" />
+  </url>
+</urlset>

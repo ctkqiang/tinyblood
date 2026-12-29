@@ -1,0 +1,233 @@
+import type { Locale } from "@/data/content";
+import { FAQ_ITEMS } from "@/data/marketing";
+
+export const SITE_ORIGIN = "https://tinyblood-docs.pages.dev";
+export const REPO_URL = "https://github.com/ctkqiang/tinyblood";
+export const OG_IMAGE_URL = `${SITE_ORIGIN}/images/og-card.png`;
+
+interface SeoLocaleMeta {
+  title: string;
+  description: string;
+  keywords: string;
+  ogLocale: string;
+  ogLocaleAlternate: string;
+  imageAlt: string;
+  canonicalUrl: string;
+  howToName: string;
+  howToSteps: Array<{ name: string; text: string }>;
+  featureList: string[];
+}
+
+export const SEO_META: Record<Locale, SeoLocaleMeta> = {
+  zh: {
+    title: "TinyBlood — Blood 语言嵌入式固件开发包 | Arduino / ESP32 / ESP8266 / STM32 / Pico",
+    description:
+      "TinyBlood 是面向 Blood 编程语言的开源嵌入式固件开发包。无需手动配置 LLVM 或 Arduino IDE，单包即获 20 款开发板规格、逐行 SRAM/Flash 内存分析、引脚电压与 PIO/PID 硬件表、烧录前溢出与过压拦截、热重载串口监视器及浏览器 WebSerial 一键烧录。",
+    keywords:
+      "TinyBlood,Blood编程语言,嵌入式开发,单片机固件,ESP32,ESP8266,Arduino,STM32,Raspberry Pi Pico,Adafruit,Teensy,WebSerial烧录,串口监视器,热重载,内存分析,过压告警,硬件表视图,AI Agent Skills,开源嵌入式工具链",
+    ogLocale: "zh_CN",
+    ogLocaleAlternate: "en_US",
+    imageAlt: "TinyBlood 嵌入式 Blood 固件开发包硬件展示图",
+    canonicalUrl: `${SITE_ORIGIN}/?lang=zh`,
+    howToName: "如何安装 TinyBlood 并开始编写嵌入式 Blood 固件",
+    howToSteps: [
+      {
+        name: "检查 Blood CLI 环境",
+        text: "在终端运行 blood --help 确认 Blood 编译器工具链可用，无需手动安装 LLVM 或 Arduino IDE。",
+      },
+      {
+        name: "添加 TinyBlood 包依赖",
+        text: "运行 blood new my-firmware 并执行 blood pkg add github:ctkqiang/tinyblood@v0.1.0 与 blood pkg lock。",
+      },
+      {
+        name: "校验类型与内置硬件模拟测试",
+        text: "执行 blood check、blood test 与 blood lint，验证所有权、硬件基线与容量溢出守卫。",
+      },
+      {
+        name: "编写固件入口或通过 WebSerial 烧录演示",
+        text: "调用 tinyblood.monitor.MonitorSession 记录逐行内存与引脚电压，或直接在浏览器使用 WebSerial 烧录 20 款官方演示固件。",
+      },
+    ],
+    featureList: [
+      "内置 20 款开发板精确 SRAM、Flash、逻辑耐压与电流规格",
+      "逐行 SRAM/Flash 内存占用与正负字节增量分析",
+      "硬件工程师实时引脚/PIO/PID/电压/电流表视图",
+      "烧录前 20MB 闪存溢出与 3.3V 引脚过压源码级拦截",
+      "r 热重载与 Shift+R 热重启交互式串口监视器",
+      "浏览器 WebSerial (esptool-js) 一键烧录 20 个官方示例固件",
+      "支持 12 款主流 AI 编程智能体的双语 Agent Skills",
+    ],
+  },
+  en: {
+    title: "TinyBlood — Embedded Firmware Package for Blood | Arduino, ESP32, ESP8266, STM32 & Pico",
+    description:
+      "TinyBlood is an open-source embedded firmware package for the Blood programming language. Install one package for 20 microcontroller profiles, per-line SRAM/Flash memory profiling, hardware-engineer pin/voltage/PIO/PID tables, pre-flash overflow and over-voltage guards, live hot-reload monitoring, and browser WebSerial flashing.",
+    keywords:
+      "TinyBlood,Blood programming language,embedded firmware,microcontroller SDK,TinyGo alternative,ESP32,ESP8266,Arduino,STM32,Raspberry Pi Pico,Adafruit Feather,Teensy,WebSerial flasher,esptool-js,serial monitor,hot reload,SRAM profiler,over-voltage guard,AI Agent Skills",
+    ogLocale: "en_US",
+    ogLocaleAlternate: "zh_CN",
+    imageAlt: "TinyBlood embedded Blood firmware package hardware showcase",
+    canonicalUrl: `${SITE_ORIGIN}/?lang=en`,
+    howToName: "How to install TinyBlood and build embedded Blood firmware",
+    howToSteps: [
+      {
+        name: "Verify Blood CLI",
+        text: "Run blood --help in your shell to confirm the Blood toolchain is ready with zero manual LLVM or Arduino IDE setup.",
+      },
+      {
+        name: "Install the TinyBlood Package",
+        text: "Create a Blood project and run blood pkg add github:ctkqiang/tinyblood@v0.1.0 followed by blood pkg lock.",
+      },
+      {
+        name: "Validate Types and Hardware Guards",
+        text: "Execute blood check, blood test, and blood lint to verify ownership, memory budgets, and simulated hardware suites.",
+      },
+      {
+        name: "Run Firmware or Flash via WebSerial",
+        text: "Use tinyblood.monitor.MonitorSession for live telemetry and hot reload, or flash any of the 20 official /demo firmwares straight from your browser.",
+      },
+    ],
+    featureList: [
+      "20 built-in microcontroller profiles with exact SRAM, Flash, voltage, and current limits",
+      "Per-line SRAM and Flash byte-delta memory profiler with hotspot detection",
+      "Hardware-engineer real-time PIN, PIO/peripheral, PID, voltage, and current table view",
+      "Pre-flash overflow blocking and electrical over-voltage pin diagnostics with file:line pointers",
+      "Interactive serial monitor with r hot reload and Shift+R hot restart shortcuts",
+      "Browser WebSerial (esptool-js) firmware installer and live serial console for 20 /demo projects",
+      "Standards-compliant bilingual AI Agent Skills for 12 coding harnesses",
+    ],
+  },
+};
+
+function upsertMeta(attr: "name" | "property" | "itemprop", key: string, content: string): void {
+  if (typeof document === "undefined") return;
+  let el = document.head.querySelector(`meta[${attr}="${key}"]`);
+  if (!el) {
+    el = document.createElement("meta");
+    el.setAttribute(attr, key);
+    document.head.appendChild(el);
+  }
+  el.setAttribute("content", content);
+}
+
+function upsertLink(rel: string, href: string): void {
+  if (typeof document === "undefined") return;
+  let el = document.head.querySelector(`link[rel="${rel}"]`);
+  if (!el) {
+    el = document.createElement("link");
+    el.setAttribute("rel", rel);
+    document.head.appendChild(el);
+  }
+  el.setAttribute("href", href);
+}
+
+export function buildStructuredDataGraph(locale: Locale): Record<string, unknown> {
+  const meta = SEO_META[locale];
+  const langTag = locale === "zh" ? "zh-CN" : "en";
+  return {
+    "@context": "https://schema.org",
+    "@graph": [
+      {
+        "@type": "WebSite",
+        "@id": `${SITE_ORIGIN}/#website`,
+        url: `${SITE_ORIGIN}/`,
+        name: "TinyBlood",
+        inLanguage: ["zh-CN", "en"],
+        description: meta.description,
+      },
+      {
+        "@type": "SoftwareApplication",
+        "@id": `${SITE_ORIGIN}/#software`,
+        name: "TinyBlood",
+        url: meta.canonicalUrl,
+        image: OG_IMAGE_URL,
+        screenshot: `${SITE_ORIGIN}/images/hero-workbench.jpg`,
+        applicationCategory: "DeveloperApplication",
+        applicationSubCategory: "Embedded Firmware Engineering Toolkit",
+        operatingSystem: "macOS, Linux, Windows",
+        softwareVersion: "0.1.0",
+        inLanguage: langTag,
+        description: meta.description,
+        featureList: meta.featureList,
+        offers: {
+          "@type": "Offer",
+          price: "0",
+          priceCurrency: "USD",
+        },
+        downloadUrl: `${REPO_URL}/releases`,
+        codeRepository: REPO_URL,
+      },
+      {
+        "@type": "SoftwareSourceCode",
+        "@id": `${SITE_ORIGIN}/#source`,
+        name: "TinyBlood",
+        codeRepository: REPO_URL,
+        programmingLanguage: "Blood",
+        targetProduct: {
+          "@id": `${SITE_ORIGIN}/#software`,
+        },
+        description: meta.description,
+      },
+      {
+        "@type": "HowTo",
+        "@id": `${SITE_ORIGIN}/#howto`,
+        name: meta.howToName,
+        inLanguage: langTag,
+        step: meta.howToSteps.map((step, index) => ({
+          "@type": "HowToStep",
+          position: index + 1,
+          name: step.name,
+          text: step.text,
+        })),
+      },
+      {
+        "@type": "FAQPage",
+        "@id": `${SITE_ORIGIN}/#faq`,
+        inLanguage: langTag,
+        mainEntity: FAQ_ITEMS.map((item) => ({
+          "@type": "Question",
+          name: locale === "zh" ? item.qZh : item.qEn,
+          acceptedAnswer: {
+            "@type": "Answer",
+            text: locale === "zh" ? item.aZh : item.aEn,
+          },
+        })),
+      },
+    ],
+  };
+}
+
+export function syncDocumentSeo(locale: Locale): void {
+  if (typeof document === "undefined") return;
+  const meta = SEO_META[locale];
+  document.documentElement.lang = locale === "zh" ? "zh-CN" : "en";
+  document.title = meta.title;
+
+  upsertMeta("name", "description", meta.description);
+  upsertMeta("name", "keywords", meta.keywords);
+  upsertMeta("property", "og:title", meta.title);
+  upsertMeta("property", "og:description", meta.description);
+  upsertMeta("property", "og:url", meta.canonicalUrl);
+  upsertMeta("property", "og:locale", meta.ogLocale);
+  upsertMeta("property", "og:locale:alternate", meta.ogLocaleAlternate);
+  upsertMeta("property", "og:image", OG_IMAGE_URL);
+  upsertMeta("property", "og:image:alt", meta.imageAlt);
+  upsertMeta("name", "twitter:title", meta.title);
+  upsertMeta("name", "twitter:description", meta.description);
+  upsertMeta("name", "twitter:image", OG_IMAGE_URL);
+  upsertMeta("name", "twitter:image:alt", meta.imageAlt);
+  upsertMeta("itemprop", "name", meta.title);
+  upsertMeta("itemprop", "description", meta.description);
+  upsertMeta("itemprop", "image", OG_IMAGE_URL);
+
+  upsertLink("canonical", meta.canonicalUrl);
+
+  let script = document.getElementById("tinyblood-jsonld");
+  if (!script) {
+    script = document.createElement("script");
+    script.id = "tinyblood-jsonld";
+    script.setAttribute("type", "application/ld+json");
+    document.head.appendChild(script);
+  }
+  script.textContent = JSON.stringify(buildStructuredDataGraph(locale));
+}

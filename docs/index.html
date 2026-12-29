@@ -2,10 +2,121 @@
 <html lang="en">
   <head>
     <meta charset="UTF-8" />
+    <meta http-equiv="X-UA-Compatible" content="IE=edge,chrome=1" />
+    <meta name="renderer" content="webkit" />
+    <meta name="force-rendering" content="webkit" />
+    <meta http-equiv="Cache-Control" content="no-transform" />
+    <meta http-equiv="Cache-Control" content="no-siteapp" />
+    <meta name="applicable-device" content="pc,mobile" />
     <meta name="viewport" content="width=device-width, initial-scale=1.0" />
     <meta name="color-scheme" content="light dark" />
+    <meta name="theme-color" media="(prefers-color-scheme: light)" content="#fafafa" />
+    <meta name="theme-color" media="(prefers-color-scheme: dark)" content="#09090b" />
+
+    <title>TinyBlood — Embedded Firmware Package for Blood | Arduino, ESP32, ESP8266, STM32 &amp; Pico</title>
+    <meta
+      name="description"
+      content="TinyBlood is an open-source embedded firmware package for the Blood programming language supporting 20 microcontrollers (Arduino, ESP32, ESP8266, Raspberry Pi Pico, STM32, Adafruit, Teensy) with per-line SRAM/Flash profiling, hardware pin/voltage/PIO/PID tables, pre-flash overflow and over-voltage guards, live hot-reload monitoring, and browser WebSerial flashing. 面向 Blood 语言的开源嵌入式固件开发包。"
+    />
+    <meta
+      name="keywords"
+      content="TinyBlood,Blood programming language,Blood编程语言,embedded firmware,嵌入式开发,单片机固件,ESP32,ESP8266,Arduino,STM32,Raspberry Pi Pico,Adafruit,Teensy,WebSerial flasher,WebSerial烧录,esptool-js,serial monitor,串口监视器,hot reload,热重载,SRAM profiler,内存分析,过压告警,AI Agent Skills"
+    />
+    <meta name="robots" content="index, follow, max-image-preview:large, max-snippet:-1, max-video-preview:-1" />
+    <meta name="application-name" content="TinyBlood" />
+    <meta name="apple-mobile-web-app-title" content="TinyBlood" />
+
+    <link rel="canonical" href="https://tinyblood-docs.pages.dev/" />
+    <link rel="alternate" hreflang="x-default" href="https://tinyblood-docs.pages.dev/" />
+    <link rel="alternate" hreflang="zh-CN" href="https://tinyblood-docs.pages.dev/?lang=zh" />
+    <link rel="alternate" hreflang="en" href="https://tinyblood-docs.pages.dev/?lang=en" />
     <link rel="icon" type="image/svg+xml" href="./logo.svg" />
-    <title>TinyBlood Docs</title>
+    <link rel="manifest" href="./site.webmanifest" />
+
+    <meta itemprop="name" content="TinyBlood — Embedded Firmware Package for Blood" />
+    <meta
+      itemprop="description"
+      content="Install one Blood package for 20 microcontrollers, per-line SRAM/Flash profiling, live pin voltage/PIO/PID tables, pre-flash safety guards, and browser WebSerial flashing."
+    />
+    <meta itemprop="image" content="https://tinyblood-docs.pages.dev/images/og-card.png" />
+
+    <meta property="og:type" content="website" />
+    <meta property="og:site_name" content="TinyBlood" />
+    <meta property="og:url" content="https://tinyblood-docs.pages.dev/" />
+    <meta property="og:locale" content="en_US" />
+    <meta property="og:locale:alternate" content="zh_CN" />
+    <meta
+      property="og:title"
+      content="TinyBlood — Embedded Firmware Package for Blood | Arduino, ESP32, ESP8266, STM32 &amp; Pico"
+    />
+    <meta
+      property="og:description"
+      content="One Blood package for 20 boards: per-line SRAM/Flash byte deltas, hardware pin/voltage/PIO/PID tables, pre-flash overflow and over-voltage guards, hot reload, and browser WebSerial flashing."
+    />
+    <meta property="og:image" content="https://tinyblood-docs.pages.dev/images/og-card.png" />
+    <meta property="og:image:secure_url" content="https://tinyblood-docs.pages.dev/images/og-card.png" />
+    <meta property="og:image:type" content="image/png" />
+    <meta property="og:image:width" content="1200" />
+    <meta property="og:image:height" content="630" />
+    <meta property="og:image:alt" content="TinyBlood embedded Blood firmware package hardware showcase" />
+
+    <meta name="twitter:card" content="summary_large_image" />
+    <meta
+      name="twitter:title"
+      content="TinyBlood — Embedded Firmware Package for Blood"
+    />
+    <meta
+      name="twitter:description"
+      content="20 microcontroller profiles, per-line SRAM/Flash memory deltas, live pin/voltage/PIO/PID tables, pre-flash overflow &amp; over-voltage guards, and browser WebSerial flashing."
+    />
+    <meta name="twitter:image" content="https://tinyblood-docs.pages.dev/images/og-card.png" />
+    <meta name="twitter:image:alt" content="TinyBlood embedded Blood firmware package hardware showcase" />
+
+    <script id="tinyblood-jsonld" type="application/ld+json">
+      {
+        "@context": "https://schema.org",
+        "@graph": [
+          {
+            "@type": "WebSite",
+            "@id": "https://tinyblood-docs.pages.dev/#website",
+            "url": "https://tinyblood-docs.pages.dev/",
+            "name": "TinyBlood",
+            "inLanguage": ["zh-CN", "en"],
+            "description": "Open-source embedded firmware package for the Blood programming language supporting 20 microcontrollers with per-line memory profiling, hardware voltage tables, safety guards, and WebSerial flashing."
+          },
+          {
+            "@type": "SoftwareApplication",
+            "@id": "https://tinyblood-docs.pages.dev/#software",
+            "name": "TinyBlood",
+            "url": "https://tinyblood-docs.pages.dev/",
+            "image": "https://tinyblood-docs.pages.dev/images/og-card.png",
+            "screenshot": "https://tinyblood-docs.pages.dev/images/hero-workbench.jpg",
+            "applicationCategory": "DeveloperApplication",
+            "applicationSubCategory": "Embedded Firmware Engineering Toolkit",
+            "operatingSystem": "macOS, Linux, Windows",
+            "softwareVersion": "0.1.0",
+            "offers": {
+              "@type": "Offer",
+              "price": "0",
+              "priceCurrency": "USD"
+            },
+            "downloadUrl": "https://github.com/ctkqiang/tinyblood/releases",
+            "codeRepository": "https://github.com/ctkqiang/tinyblood"
+          },
+          {
+            "@type": "SoftwareSourceCode",
+            "@id": "https://tinyblood-docs.pages.dev/#source",
+            "name": "TinyBlood",
+            "codeRepository": "https://github.com/ctkqiang/tinyblood",
+            "programmingLanguage": "Blood",
+            "targetProduct": {
+              "@id": "https://tinyblood-docs.pages.dev/#software"
+            }
+          }
+        ]
+      }
+    </script>
+
     <script>
       (function () {
         var root = document.documentElement;
@@ -40,8 +151,8 @@
         }
         root.lang = locale === "zh" ? "zh-CN" : "en";
         document.title = locale === "zh"
-          ? "TinyBlood \u6587\u6863 \u2014 \u5d4c\u5165\u5f0f Blood \u56fa\u4ef6\u5305\u4e0e API \u53c2\u8003"
-          : "TinyBlood Docs \u2014 Embedded Blood Firmware Package & API Reference";
+          ? "TinyBlood \u2014 Blood \u8bed\u8a00\u5d4c\u5165\u5f0f\u56fa\u4ef6\u5f00\u53d1\u5305 | Arduino / ESP32 / ESP8266 / STM32 / Pico"
+          : "TinyBlood \u2014 Embedded Firmware Package for Blood | Arduino, ESP32, ESP8266, STM32 & Pico";
         var qTheme = (params.get("theme") || "").trim().toLowerCase();
         var theme = (qTheme === "dark" || qTheme === "light") ? qTheme : storedTheme;
         if (!theme) {

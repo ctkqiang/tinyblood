@@ -1,0 +1,39 @@
+# TinyBlood
+
+> Embedded firmware engineering package for the Blood programming language. One package install brings per-line SRAM/Flash memory profiling, hardware-engineer pin/voltage/PIO/PID live tables, pre-flash overflow and over-voltage safety guards, hot reload/restart serial monitoring, browser WebSerial flashing, 20 built-in microcontroller profiles, and cross-harness AI Agent Skills.
+>
+> TinyBlood 是面向 Blood 编程语言的嵌入式固件开发包：单包安装即可获得逐行 SRAM/Flash 内存分析、硬件工程师引脚/电压/PIO/PID 实时表视图、烧录前容量溢出与过压拦截、热重载/热重启串口监视器、浏览器 WebSerial 一键烧录、20 款内置微控制器硬件规格与跨平台 AI Agent 技能包。
+
+## Canonical Links
+
+- Documentation (Global / EN): https://tinyblood-docs.pages.dev/?lang=en
+- Documentation (China / ZH): https://tinyblood-docs.pages.dev/?lang=zh
+- Source Repository: https://github.com/ctkqiang/tinyblood
+- GitHub Releases: https://github.com/ctkqiang/tinyblood/releases
+
+## Quick Install
+
+```bash
+blood new my-firmware
+cd my-firmware
+blood pkg add github:ctkqiang/tinyblood@v0.1.0
+blood pkg lock
+blood check && blood test && blood lint
+```
+
+## Core Capabilities
+
+- **20 Built-in Board Profiles (`monitor/board.blood`)**: Arduino Uno, Mega 2560, Nano, Leonardo, Due, Uno R4, MKR WiFi 1010; ESP32, ESP32-C3, ESP32-S3, ESP32-C6, ESP8266; Raspberry Pi Pico, Pico W; STM32F103 (Blue Pill), STM32F411 (Black Pill); Adafruit Feather M4, Feather nRF52840; Teensy 4.1; ATtiny85.
+- **Per-Line Memory Profiling (`tinyblood.logger`)**: Tracks exact SRAM and Flash byte usage, signed per-line byte deltas, high-memory thresholds, peak utilization, and heaviest allocating source line.
+- **Hardware-Engineer Telemetry Table**: Renders live tabular rows for `PIN`, `PIO/PERIPH`, `PID`, `MODE`, `VOLTAGE`, `CURRENT`, `SIGNAL`, `RAM`, `SOURCE`, and `STATUS` (`OK` / `OVER-V!`).
+- **Pre-Flash Safety Guards (`check_memory_budget`)**: Blocks oversized firmware (e.g., 20 MB binary targeting a 4 MB ESP32) and flags electrical over-voltage (e.g., 4.95 V on a 3.30 V logic pin) with exact `file:line` source pointers before flashing.
+- **Event-Sourced Serial Monitor (`tinyblood.monitor.MonitorSession`)**: Instant keyboard shortcuts (`r` hot reload, `R` hot restart, `t` hardware table, `m` memory summary, `l` Chinese/English locale toggle, `c` clear, `h` help, `q` quit).
+- **Browser WebSerial Flasher**: Built-in `esptool-js` flasher and live serial monitor supporting all 20 `/demo` firmwares and local `.bin` images directly in Chrome/Edge.
+- **AI Agent Skills (`skills/tinyblood`)**: Standards-compliant bilingual `SKILL.md` installable into OpenCode, Claude Code, Trae, Antigravity, Kiro CLI, Hermes Agent, Cursor, Codex, Windsurf, Cline, and GitHub Copilot.
+- **Strict Benchmark Suite (`benchmark/`)**: Reproducible runtime-seeded comparison of Blood (`--release`), C11 (`-O2`), and Python 3 across 5 embedded workloads with bit-for-bit cross-language checksum verification.
+
+## Public Namespaces
+
+- `tinyblood.monitor`: `BoardTarget`, `BoardSpec`, `MonitorSession`, `MonitorEvent`, `MonitorCommand`, `StepOutcome`, `Uploader`, `SimUploader`, `SerialPort`, `SimSerialPort`, `UploadMode`, `UploadOutcome`, `UploadError`, `FirmwareImage`, `board_spec`.
+- `tinyblood.logger`: `FirmwareLogger`, `MemorySnapshot`, `MemoryDelta`, `LogEntry`, `LogLevel`, `SourceLoc`, `MemoryReport`, `PinTelemetry`, `LineDiagnostic`, `FaultKind`, `BudgetCheck`, `check_memory_budget`, `format_line_diagnostic`, `format_hardware_table`, `format_bytes_human`, `format_voltage_v`.
+- `tinyblood.i18n`: `Locale`, `MessageKey`, `default_locale`, `toggle_locale`, `locale_code`, `text`.
