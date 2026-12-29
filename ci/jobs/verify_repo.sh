@@ -23,6 +23,7 @@ for path in (
     "ci/jobs/summarize_sarif.py",
     "ci/jobs/biweekly_dev_to_main.py",
     "ci/jobs/triage_issue.py",
+    "ci/jobs/verify_cross_platform.py",
 ):
     ast.parse(pathlib.Path(path).read_text(encoding="utf-8"), filename=path)
 PY

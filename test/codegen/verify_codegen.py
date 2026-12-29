@@ -276,8 +276,9 @@ def run_differential_oracle(cc: str) -> str:
         tmp_path = Path(tmp)
         harness = tmp_path / "oracle_main.c"
         harness.write_text(ORACLE_HARNESS_C, encoding="utf-8")
+        exe_suffix = ".exe" if os.name == "nt" else ""
         for opt in ("-O0", "-O2", "-Os"):
-            bin_path = tmp_path / f"oracle_{opt.lstrip('-')}"
+            bin_path = tmp_path / f"oracle_{opt.lstrip('-')}{exe_suffix}"
             compile_cmd = [
                 cc,
                 "-std=c11",

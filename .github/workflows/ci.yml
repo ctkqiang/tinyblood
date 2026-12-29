@@ -74,3 +74,10 @@ jobs:
     with:
       seed: "1337"
       quick: true
+
+  cross-platform:
+    needs:
+      - verify-repo
+      - security-gates
+      - unit-fast
+    uses: ./.github/workflows/_reusable-cross-platform.yml

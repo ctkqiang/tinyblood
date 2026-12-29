@@ -1,0 +1,36 @@
+.cross_platform_rules:
+  stage: heavy
+  interruptible: false
+  timeout: 15m
+  needs:
+    - verify-repo
+    - security-gates
+    - unit-fast
+  rules:
+    - if: '$CI_MERGE_REQUEST_EVENT_TYPE == "merge_train" && $CI_MERGE_REQUEST_TARGET_BRANCH_NAME == "main"'
+    - if: '$CI_PIPELINE_SOURCE == "merge_request_event" && $CI_MERGE_REQUEST_TARGET_BRANCH_NAME == "main"'
+    - if: '$CI_COMMIT_BRANCH == "main"'
+
+cross-platform-debian:
+  extends: .cross_platform_rules
+  image: debian:bookworm-slim
+  before_script:
+    - apt-get update -qq && apt-get install -y -qq --no-install-recommends python3 clang libc6-dev git
+  script:
+    - python3 ci/jobs/verify_cross_platform.py --cc clang
+
+cross-platform-ubuntu:
+  extends: .cross_platform_rules
+  image: ubuntu:24.04
+  before_script:
+    - apt-get update -qq && apt-get install -y -qq --no-install-recommends python3 clang libc6-dev git
+  script:
+    - python3 ci/jobs/verify_cross_platform.py --cc clang
+
+cross-platform-alpine-musl:
+  extends: .cross_platform_rules
+  image: alpine:3.20
+  before_script:
+    - apk add --no-cache clang musl-dev python3 git
+  script:
+    - python3 ci/jobs/verify_cross_platform.py --cc clang

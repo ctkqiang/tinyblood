@@ -1,0 +1,52 @@
+name: Reusable Cross-Platform & Docker Verification
+
+on:
+  workflow_call:
+
+permissions:
+  contents: read
+
+jobs:
+  linux-docker:
+    name: Docker (Debian Bookworm glibc + Alpine musl)
+    runs-on: ubuntu-latest
+    timeout-minutes: 15
+    steps:
+      - name: Checkout repository
+        uses: actions/checkout@v4
+
+      - name: Build and run Debian Bookworm CI Docker image
+        run: |
+          docker build --file ci/docker/Dockerfile.ci --tag tinyblood-ci:verify .
+          docker run --rm --volume "${PWD}:/workspace" --workdir /workspace tinyblood-ci:verify
+
+      - name: Verify native binary on Alpine Linux (musl libc) in Docker
+        run: |
+          docker run --rm --volume "${PWD}:/workspace" --workdir /workspace alpine:3.20 sh -eu -c '
+            apk add --no-cache clang musl-dev python3 git >/dev/null
+            python3 ci/jobs/verify_cross_platform.py --cc clang
+          '
+
+  native-matrix:
+    name: Native (${{ matrix.os }})
+    runs-on: ${{ matrix.os }}
+    timeout-minutes: 15
+    strategy:
+      fail-fast: false
+      matrix:
+        os:
+          - ubuntu-latest
+          - windows-latest
+          - macos-latest
+    steps:
+      - name: Checkout repository
+        uses: actions/checkout@v4
+
+      - name: Setup Python 3.12
+        uses: actions/setup-python@v5
+        with:
+          python-version: "3.12"
+
+      - name: Verify native binary build and execution
+        shell: bash
+        run: python ci/jobs/verify_cross_platform.py

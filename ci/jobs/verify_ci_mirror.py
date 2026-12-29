@@ -18,6 +18,7 @@ REQUIRED_SHARED_JOBS = (
     "ci/jobs/package_release.sh",
     "ci/jobs/summarize_sarif.py",
     "ci/jobs/biweekly_dev_to_main.py",
+    "ci/jobs/verify_cross_platform.py",
 )
 
 REQUIRED_TARGETS = (
@@ -30,6 +31,7 @@ REQUIRED_GITLAB_INCLUDES = (
     "ci/gitlab/fast.yml",
     "ci/gitlab/sast.yml",
     "ci/gitlab/heavy.yml",
+    "ci/gitlab/cross-platform.yml",
     "ci/gitlab/release-train.yml",
     "ci/gitlab/deploy.yml",
     "ci/gitlab/release.yml",
