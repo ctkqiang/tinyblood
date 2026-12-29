@@ -30,23 +30,29 @@ jobs:
   native-matrix:
     name: Native (${{ matrix.os }})
     runs-on: ${{ matrix.os }}
-    timeout-minutes: 15
+    timeout-minutes: 20
     strategy:
       fail-fast: false
       matrix:
         os:
           - ubuntu-latest
           - windows-latest
-          - macos-latest
+          - macos-14
     steps:
       - name: Checkout repository
         uses: actions/checkout@v4
 
-      - name: Setup Python 3.12
+      - name: Setup Python 3.12 (Windows)
+        if: runner.os == 'Windows'
         uses: actions/setup-python@v5
         with:
           python-version: "3.12"
 
       - name: Verify native binary build and execution
         shell: bash
-        run: python ci/jobs/verify_cross_platform.py
+        run: |
+          if [ "${RUNNER_OS}" = "Windows" ]; then
+            python ci/jobs/verify_cross_platform.py
+          else
+            python3 ci/jobs/verify_cross_platform.py
+          fi

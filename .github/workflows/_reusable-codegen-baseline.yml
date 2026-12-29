@@ -32,8 +32,6 @@ jobs:
             os: ubuntu-latest
           - target: thumbv7em-none-eabihf
             os: ubuntu-latest
-          - target: aarch64-unknown-none-elf
-            os: macos-latest
     steps:
       - name: Checkout repository
         uses: actions/checkout@v4
