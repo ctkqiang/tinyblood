@@ -1,0 +1,38 @@
+#!/usr/bin/env bash
+set -euo pipefail
+
+sh -n skills/install.sh
+if [ -f .githooks/commit-msg ]; then
+  sh -n .githooks/commit-msg
+fi
+for script in ci/jobs/*.sh; do
+  sh -n "${script}"
+done
+
+python3 -m py_compile \
+  benchmark/run.py \
+  benchmark/bench_python.py \
+  test/codegen/verify_codegen.py \
+  test/fuzz/run_fuzz.py \
+  ci/jobs/verify_lockfiles.py \
+  ci/jobs/audit_ffi_capabilities.py
+
+cc -O2 -std=c11 -Wall -Wextra -Werror benchmark/bench_native.c -o /tmp/tinyblood_bench_check
+rm -f /tmp/tinyblood_bench_check
+
+python3 - <<'PY'
+import os, sys
+violations = []
+skip_dirs = {".git", "node_modules", "dist", "test"}
+for root, dirs, files in os.walk("."):
+    dirs[:] = [d for d in dirs if d not in skip_dirs]
+    for name in files:
+        if "test" in name.lower():
+            violations.append(os.path.join(root, name))
+if violations:
+    print("Files containing 'test' must live inside test/:", file=sys.stderr)
+    for item in violations:
+        print(f"  - {item}", file=sys.stderr)
+    sys.exit(1)
+print("VERIFY_REPO_OK")
+PY

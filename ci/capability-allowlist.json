@@ -1,0 +1,833 @@
+{
+  "policy": "Any new FFI boundary or Blood capability grant requires maintainer security review (security-reviewed label or CODEOWNERS allowlist update).",
+  "approved_grants": [
+    {
+      "fingerprint": "d023378f354ad240",
+      "file": "main.blood",
+      "rule": "blood_capability_needs",
+      "snippet": "priv fn write_line(text: str) -> () needs { std.sys.Stdio } fails { std.sys.IoError } {"
+    },
+    {
+      "fingerprint": "85607f43603e5556",
+      "file": "main.blood",
+      "rule": "blood_capability_needs",
+      "snippet": "priv fn read_command_line() -> Option<str> needs { std.sys.Stdio } fails { std.sys.IoError, std.Malformed } {"
+    },
+    {
+      "fingerprint": "b70297eb541c60a3",
+      "file": "main.blood",
+      "rule": "blood_capability_provide",
+      "snippet": "provide { std.sys.Host, tinyblood.monitor.SimUploader } {"
+    },
+    {
+      "fingerprint": "9371172ff1af8a0f",
+      "file": "benchmark/bench_tinyblood.blood",
+      "rule": "blood_capability_needs",
+      "snippet": ") -> () needs { std.sys.Stdio } fails { std.sys.IoError } {"
+    },
+    {
+      "fingerprint": "d3d47681bf241a7e",
+      "file": "benchmark/bench_tinyblood.blood",
+      "rule": "blood_capability_needs",
+      "snippet": "priv fn run_session_event_pipeline(iters: u64, seed: u64) -> u64 needs { std.sys.Clock, tinyblood.monitor.Uploader } {"
+    },
+    {
+      "fingerprint": "c01b41eafcc4a0b0",
+      "file": "benchmark/bench_tinyblood.blood",
+      "rule": "blood_capability_needs",
+      "snippet": ") -> () needs { std.sys.Clock, std.sys.Stdio, tinyblood.monitor.Uploader } fails { std.sys.IoError } {"
+    },
+    {
+      "fingerprint": "b611797fcc74fe13",
+      "file": "benchmark/bench_tinyblood.blood",
+      "rule": "blood_capability_needs",
+      "snippet": "priv fn dispatch_case(kind: u64, iters: u64, seed: u64) -> u64 needs { std.sys.Clock, tinyblood.monitor.Uploader } {"
+    },
+    {
+      "fingerprint": "0055fce00730cda2",
+      "file": "benchmark/bench_tinyblood.blood",
+      "rule": "blood_capability_provide",
+      "snippet": "provide { std.sys.Host, tinyblood.monitor.SimUploader } {"
+    },
+    {
+      "fingerprint": "be14edae39ee3517",
+      "file": "demo/adafruit_feather_m4_audio_synth.blood",
+      "rule": "blood_service_decl",
+      "snippet": "pub service AudioSynth {"
+    },
+    {
+      "fingerprint": "1ba4a51d2c0d8457",
+      "file": "demo/adafruit_feather_m4_audio_synth.blood",
+      "rule": "blood_layer_decl",
+      "snippet": "pub layer SimFeatherM4Synth: AudioSynth {"
+    },
+    {
+      "fingerprint": "2b3bd5d9d60cfc5c",
+      "file": "demo/adafruit_feather_m4_audio_synth.blood",
+      "rule": "blood_capability_needs",
+      "snippet": ") -> str needs { AudioSynth, std.sys.Clock } {"
+    },
+    {
+      "fingerprint": "a5723839af64b058",
+      "file": "demo/adafruit_feather_m4_audio_synth.blood",
+      "rule": "blood_capability_needs",
+      "snippet": "priv fn write_line(text: str) -> () needs { std.sys.Stdio } fails { std.sys.IoError } {"
+    },
+    {
+      "fingerprint": "df79776bfd78b62b",
+      "file": "demo/adafruit_feather_m4_audio_synth.blood",
+      "rule": "blood_capability_needs",
+      "snippet": "priv fn read_command_line() -> Option<str> needs { std.sys.Stdio } fails { std.sys.IoError, std.Malformed } {"
+    },
+    {
+      "fingerprint": "a08f46badff6c8fd",
+      "file": "demo/adafruit_feather_m4_audio_synth.blood",
+      "rule": "blood_capability_provide",
+      "snippet": "provide { std.sys.Host, tinyblood.monitor.SimUploader, SimFeatherM4Synth } {"
+    },
+    {
+      "fingerprint": "8f43f9fb33519da6",
+      "file": "demo/adafruit_feather_nrf52840_ble_hr.blood",
+      "rule": "blood_service_decl",
+      "snippet": "pub service BleHeartRate {"
+    },
+    {
+      "fingerprint": "e2cac5c9b363a6bd",
+      "file": "demo/adafruit_feather_nrf52840_ble_hr.blood",
+      "rule": "blood_layer_decl",
+      "snippet": "pub layer SimNrf52840Hr: BleHeartRate {"
+    },
+    {
+      "fingerprint": "51388cb1dae809ac",
+      "file": "demo/adafruit_feather_nrf52840_ble_hr.blood",
+      "rule": "blood_capability_needs",
+      "snippet": ") -> str needs { BleHeartRate, std.sys.Clock } {"
+    },
+    {
+      "fingerprint": "201b5ec4d9fda4af",
+      "file": "demo/adafruit_feather_nrf52840_ble_hr.blood",
+      "rule": "blood_capability_needs",
+      "snippet": "priv fn write_line(text: str) -> () needs { std.sys.Stdio } fails { std.sys.IoError } {"
+    },
+    {
+      "fingerprint": "99dc2d2ac8dd1ae3",
+      "file": "demo/adafruit_feather_nrf52840_ble_hr.blood",
+      "rule": "blood_capability_needs",
+      "snippet": "priv fn read_command_line() -> Option<str> needs { std.sys.Stdio } fails { std.sys.IoError, std.Malformed } {"
+    },
+    {
+      "fingerprint": "dfeb121400e4edbb",
+      "file": "demo/adafruit_feather_nrf52840_ble_hr.blood",
+      "rule": "blood_capability_provide",
+      "snippet": "provide { std.sys.Host, tinyblood.monitor.SimUploader, SimNrf52840Hr } {"
+    },
+    {
+      "fingerprint": "7376a19d214c9d31",
+      "file": "demo/arduino_due_dac_waveform.blood",
+      "rule": "blood_service_decl",
+      "snippet": "pub service DacSynthesizer {"
+    },
+    {
+      "fingerprint": "4e2b109065679862",
+      "file": "demo/arduino_due_dac_waveform.blood",
+      "rule": "blood_layer_decl",
+      "snippet": "pub layer SimDueDac: DacSynthesizer {"
+    },
+    {
+      "fingerprint": "be519087d0f26e08",
+      "file": "demo/arduino_due_dac_waveform.blood",
+      "rule": "blood_capability_needs",
+      "snippet": ") -> str needs { DacSynthesizer, std.sys.Clock } {"
+    },
+    {
+      "fingerprint": "51cc49e100bec8bb",
+      "file": "demo/arduino_due_dac_waveform.blood",
+      "rule": "blood_capability_needs",
+      "snippet": "priv fn write_line(text: str) -> () needs { std.sys.Stdio } fails { std.sys.IoError } {"
+    },
+    {
+      "fingerprint": "9d0d914bf4304746",
+      "file": "demo/arduino_due_dac_waveform.blood",
+      "rule": "blood_capability_needs",
+      "snippet": "priv fn read_command_line() -> Option<str> needs { std.sys.Stdio } fails { std.sys.IoError, std.Malformed } {"
+    },
+    {
+      "fingerprint": "9bd1f2b08c3b2439",
+      "file": "demo/arduino_due_dac_waveform.blood",
+      "rule": "blood_capability_provide",
+      "snippet": "provide { std.sys.Host, tinyblood.monitor.SimUploader, SimDueDac } {"
+    },
+    {
+      "fingerprint": "4d611cb5f9a5e6cc",
+      "file": "demo/arduino_leonardo_usb_macropad.blood",
+      "rule": "blood_service_decl",
+      "snippet": "pub service HidMatrix {"
+    },
+    {
+      "fingerprint": "7c26f31e2fea9c6a",
+      "file": "demo/arduino_leonardo_usb_macropad.blood",
+      "rule": "blood_layer_decl",
+      "snippet": "pub layer SimLeonardoPad: HidMatrix {"
+    },
+    {
+      "fingerprint": "5f6aac4018751258",
+      "file": "demo/arduino_leonardo_usb_macropad.blood",
+      "rule": "blood_capability_needs",
+      "snippet": ") -> str needs { HidMatrix, std.sys.Clock } {"
+    },
+    {
+      "fingerprint": "c6f73931bfb55cf9",
+      "file": "demo/arduino_leonardo_usb_macropad.blood",
+      "rule": "blood_capability_needs",
+      "snippet": "priv fn write_line(text: str) -> () needs { std.sys.Stdio } fails { std.sys.IoError } {"
+    },
+    {
+      "fingerprint": "69348123b1ed7b76",
+      "file": "demo/arduino_leonardo_usb_macropad.blood",
+      "rule": "blood_capability_needs",
+      "snippet": "priv fn read_command_line() -> Option<str> needs { std.sys.Stdio } fails { std.sys.IoError, std.Malformed } {"
+    },
+    {
+      "fingerprint": "8de10f90f5bf358c",
+      "file": "demo/arduino_leonardo_usb_macropad.blood",
+      "rule": "blood_capability_provide",
+      "snippet": "provide { std.sys.Host, tinyblood.monitor.SimUploader, SimLeonardoPad } {"
+    },
+    {
+      "fingerprint": "1e6d52c6698a7f8a",
+      "file": "demo/arduino_mega_cnc_stepper.blood",
+      "rule": "blood_service_decl",
+      "snippet": "pub service StepperPlanner {"
+    },
+    {
+      "fingerprint": "ca562e9c16b590d1",
+      "file": "demo/arduino_mega_cnc_stepper.blood",
+      "rule": "blood_layer_decl",
+      "snippet": "pub layer SimMegaStepper: StepperPlanner {"
+    },
+    {
+      "fingerprint": "3b53a53e79dd6ae9",
+      "file": "demo/arduino_mega_cnc_stepper.blood",
+      "rule": "blood_capability_needs",
+      "snippet": ") -> str needs { StepperPlanner, std.sys.Clock } {"
+    },
+    {
+      "fingerprint": "27858f1601f6ce30",
+      "file": "demo/arduino_mega_cnc_stepper.blood",
+      "rule": "blood_capability_needs",
+      "snippet": "priv fn write_line(text: str) -> () needs { std.sys.Stdio } fails { std.sys.IoError } {"
+    },
+    {
+      "fingerprint": "5b3a678505c1eb72",
+      "file": "demo/arduino_mega_cnc_stepper.blood",
+      "rule": "blood_capability_needs",
+      "snippet": "priv fn read_command_line() -> Option<str> needs { std.sys.Stdio } fails { std.sys.IoError, std.Malformed } {"
+    },
+    {
+      "fingerprint": "99ebc8925c72c9c4",
+      "file": "demo/arduino_mega_cnc_stepper.blood",
+      "rule": "blood_capability_provide",
+      "snippet": "provide { std.sys.Host, tinyblood.monitor.SimUploader, SimMegaStepper } {"
+    },
+    {
+      "fingerprint": "d95909d09ced820c",
+      "file": "demo/arduino_mkr_wifi1010_mqtt_env.blood",
+      "rule": "blood_service_decl",
+      "snippet": "pub service EnvTelemetryNode {"
+    },
+    {
+      "fingerprint": "9e30df9faf44f5b8",
+      "file": "demo/arduino_mkr_wifi1010_mqtt_env.blood",
+      "rule": "blood_layer_decl",
+      "snippet": "pub layer SimMkrEnv: EnvTelemetryNode {"
+    },
+    {
+      "fingerprint": "e138d3b52d97a43f",
+      "file": "demo/arduino_mkr_wifi1010_mqtt_env.blood",
+      "rule": "blood_capability_needs",
+      "snippet": ") -> str needs { EnvTelemetryNode, std.sys.Clock } {"
+    },
+    {
+      "fingerprint": "1465df9306cc22d4",
+      "file": "demo/arduino_mkr_wifi1010_mqtt_env.blood",
+      "rule": "blood_capability_needs",
+      "snippet": "priv fn write_line(text: str) -> () needs { std.sys.Stdio } fails { std.sys.IoError } {"
+    },
+    {
+      "fingerprint": "5ab8819ee9c2651b",
+      "file": "demo/arduino_mkr_wifi1010_mqtt_env.blood",
+      "rule": "blood_capability_needs",
+      "snippet": "priv fn read_command_line() -> Option<str> needs { std.sys.Stdio } fails { std.sys.IoError, std.Malformed } {"
+    },
+    {
+      "fingerprint": "f527eee57811b3cd",
+      "file": "demo/arduino_mkr_wifi1010_mqtt_env.blood",
+      "rule": "blood_capability_provide",
+      "snippet": "provide { std.sys.Host, tinyblood.monitor.SimUploader, SimMkrEnv } {"
+    },
+    {
+      "fingerprint": "c74622a163921441",
+      "file": "demo/arduino_nano_ultrasonic_radar.blood",
+      "rule": "blood_service_decl",
+      "snippet": "pub service UltrasonicSensor {"
+    },
+    {
+      "fingerprint": "7978d7f5be8ab87e",
+      "file": "demo/arduino_nano_ultrasonic_radar.blood",
+      "rule": "blood_layer_decl",
+      "snippet": "pub layer SimNanoSonar: UltrasonicSensor {"
+    },
+    {
+      "fingerprint": "0d824653d8da7e4e",
+      "file": "demo/arduino_nano_ultrasonic_radar.blood",
+      "rule": "blood_capability_needs",
+      "snippet": ") -> str needs { UltrasonicSensor, std.sys.Clock } {"
+    },
+    {
+      "fingerprint": "a6521931334a6e2d",
+      "file": "demo/arduino_nano_ultrasonic_radar.blood",
+      "rule": "blood_capability_needs",
+      "snippet": "priv fn write_line(text: str) -> () needs { std.sys.Stdio } fails { std.sys.IoError } {"
+    },
+    {
+      "fingerprint": "b45d133b1520f1e6",
+      "file": "demo/arduino_nano_ultrasonic_radar.blood",
+      "rule": "blood_capability_needs",
+      "snippet": "priv fn read_command_line() -> Option<str> needs { std.sys.Stdio } fails { std.sys.IoError, std.Malformed } {"
+    },
+    {
+      "fingerprint": "21a317852125b98b",
+      "file": "demo/arduino_nano_ultrasonic_radar.blood",
+      "rule": "blood_capability_provide",
+      "snippet": "provide { std.sys.Host, tinyblood.monitor.SimUploader, SimNanoSonar } {"
+    },
+    {
+      "fingerprint": "a554a6f51a62818f",
+      "file": "demo/arduino_uno_blink_relay.blood",
+      "rule": "blood_service_decl",
+      "snippet": "pub service RelayController {"
+    },
+    {
+      "fingerprint": "f03f5b4cc0c98110",
+      "file": "demo/arduino_uno_blink_relay.blood",
+      "rule": "blood_layer_decl",
+      "snippet": "pub layer SimUnoRelay: RelayController {"
+    },
+    {
+      "fingerprint": "3e6d17518cf77e92",
+      "file": "demo/arduino_uno_blink_relay.blood",
+      "rule": "blood_capability_needs",
+      "snippet": ") -> str needs { RelayController, std.sys.Clock } {"
+    },
+    {
+      "fingerprint": "8e402bee1c061a8c",
+      "file": "demo/arduino_uno_blink_relay.blood",
+      "rule": "blood_capability_needs",
+      "snippet": "priv fn write_line(text: str) -> () needs { std.sys.Stdio } fails { std.sys.IoError } {"
+    },
+    {
+      "fingerprint": "a166369fdada9412",
+      "file": "demo/arduino_uno_blink_relay.blood",
+      "rule": "blood_capability_needs",
+      "snippet": "priv fn read_command_line() -> Option<str> needs { std.sys.Stdio } fails { std.sys.IoError, std.Malformed } {"
+    },
+    {
+      "fingerprint": "1fe3ee336dddadf3",
+      "file": "demo/arduino_uno_blink_relay.blood",
+      "rule": "blood_capability_provide",
+      "snippet": "provide { std.sys.Host, tinyblood.monitor.SimUploader, SimUnoRelay } {"
+    },
+    {
+      "fingerprint": "5e7f00f6eddd8fa3",
+      "file": "demo/arduino_uno_r4_led_matrix.blood",
+      "rule": "blood_service_decl",
+      "snippet": "pub service LedMatrix12x8 {"
+    },
+    {
+      "fingerprint": "5c3f64d1772b859d",
+      "file": "demo/arduino_uno_r4_led_matrix.blood",
+      "rule": "blood_layer_decl",
+      "snippet": "pub layer SimUnoR4Matrix: LedMatrix12x8 {"
+    },
+    {
+      "fingerprint": "8c95ce5d4d07fa0d",
+      "file": "demo/arduino_uno_r4_led_matrix.blood",
+      "rule": "blood_capability_needs",
+      "snippet": ") -> str needs { LedMatrix12x8, std.sys.Clock } {"
+    },
+    {
+      "fingerprint": "67d9463b39b4b17c",
+      "file": "demo/arduino_uno_r4_led_matrix.blood",
+      "rule": "blood_capability_needs",
+      "snippet": "priv fn write_line(text: str) -> () needs { std.sys.Stdio } fails { std.sys.IoError } {"
+    },
+    {
+      "fingerprint": "642108841c548be4",
+      "file": "demo/arduino_uno_r4_led_matrix.blood",
+      "rule": "blood_capability_needs",
+      "snippet": "priv fn read_command_line() -> Option<str> needs { std.sys.Stdio } fails { std.sys.IoError, std.Malformed } {"
+    },
+    {
+      "fingerprint": "0f360747ffb22a27",
+      "file": "demo/arduino_uno_r4_led_matrix.blood",
+      "rule": "blood_capability_provide",
+      "snippet": "provide { std.sys.Host, tinyblood.monitor.SimUploader, SimUnoR4Matrix } {"
+    },
+    {
+      "fingerprint": "899ab41a52a46afc",
+      "file": "demo/attiny85_sleep_thermometer.blood",
+      "rule": "blood_service_decl",
+      "snippet": "pub service SleepProbe {"
+    },
+    {
+      "fingerprint": "13b749e46a0b488d",
+      "file": "demo/attiny85_sleep_thermometer.blood",
+      "rule": "blood_layer_decl",
+      "snippet": "pub layer SimAttinyProbe: SleepProbe {"
+    },
+    {
+      "fingerprint": "5f7db627a0f8de0c",
+      "file": "demo/attiny85_sleep_thermometer.blood",
+      "rule": "blood_capability_needs",
+      "snippet": ") -> str needs { SleepProbe, std.sys.Clock } {"
+    },
+    {
+      "fingerprint": "39875b8686a42ac2",
+      "file": "demo/attiny85_sleep_thermometer.blood",
+      "rule": "blood_capability_needs",
+      "snippet": "priv fn write_line(text: str) -> () needs { std.sys.Stdio } fails { std.sys.IoError } {"
+    },
+    {
+      "fingerprint": "8a073c5af0082e59",
+      "file": "demo/attiny85_sleep_thermometer.blood",
+      "rule": "blood_capability_needs",
+      "snippet": "priv fn read_command_line() -> Option<str> needs { std.sys.Stdio } fails { std.sys.IoError, std.Malformed } {"
+    },
+    {
+      "fingerprint": "7adbfdc417e77f73",
+      "file": "demo/attiny85_sleep_thermometer.blood",
+      "rule": "blood_capability_provide",
+      "snippet": "provide { std.sys.Host, tinyblood.monitor.SimUploader, SimAttinyProbe } {"
+    },
+    {
+      "fingerprint": "f0bda2b840613644",
+      "file": "demo/esp32_ble_beacon_scanner.blood",
+      "rule": "blood_service_decl",
+      "snippet": "pub service BleScanner {"
+    },
+    {
+      "fingerprint": "70508afb840613a2",
+      "file": "demo/esp32_ble_beacon_scanner.blood",
+      "rule": "blood_layer_decl",
+      "snippet": "pub layer SimEsp32Ble: BleScanner {"
+    },
+    {
+      "fingerprint": "104f55573ab5dfb5",
+      "file": "demo/esp32_ble_beacon_scanner.blood",
+      "rule": "blood_capability_needs",
+      "snippet": ") -> str needs { BleScanner, std.sys.Clock } {"
+    },
+    {
+      "fingerprint": "c5a6f71175aa0024",
+      "file": "demo/esp32_ble_beacon_scanner.blood",
+      "rule": "blood_capability_needs",
+      "snippet": "priv fn write_line(text: str) -> () needs { std.sys.Stdio } fails { std.sys.IoError } {"
+    },
+    {
+      "fingerprint": "952849c68fdc75b9",
+      "file": "demo/esp32_ble_beacon_scanner.blood",
+      "rule": "blood_capability_needs",
+      "snippet": "priv fn read_command_line() -> Option<str> needs { std.sys.Stdio } fails { std.sys.IoError, std.Malformed } {"
+    },
+    {
+      "fingerprint": "edf307504692819d",
+      "file": "demo/esp32_ble_beacon_scanner.blood",
+      "rule": "blood_capability_provide",
+      "snippet": "provide { std.sys.Host, tinyblood.monitor.SimUploader, SimEsp32Ble } {"
+    },
+    {
+      "fingerprint": "0fd1a3af8dda5f8e",
+      "file": "demo/esp32_c3_pwm_motor_pid.blood",
+      "rule": "blood_service_decl",
+      "snippet": "pub service MotorPidLoop {"
+    },
+    {
+      "fingerprint": "0e25b9c2b3101864",
+      "file": "demo/esp32_c3_pwm_motor_pid.blood",
+      "rule": "blood_layer_decl",
+      "snippet": "pub layer SimEsp32C3Motor: MotorPidLoop {"
+    },
+    {
+      "fingerprint": "aac5ddfde5112a30",
+      "file": "demo/esp32_c3_pwm_motor_pid.blood",
+      "rule": "blood_capability_needs",
+      "snippet": ") -> str needs { MotorPidLoop, std.sys.Clock } {"
+    },
+    {
+      "fingerprint": "0537def65c657af8",
+      "file": "demo/esp32_c3_pwm_motor_pid.blood",
+      "rule": "blood_capability_needs",
+      "snippet": "priv fn write_line(text: str) -> () needs { std.sys.Stdio } fails { std.sys.IoError } {"
+    },
+    {
+      "fingerprint": "c3abbc89c32f2e66",
+      "file": "demo/esp32_c3_pwm_motor_pid.blood",
+      "rule": "blood_capability_needs",
+      "snippet": "priv fn read_command_line() -> Option<str> needs { std.sys.Stdio } fails { std.sys.IoError, std.Malformed } {"
+    },
+    {
+      "fingerprint": "075c9b4d69f584ab",
+      "file": "demo/esp32_c3_pwm_motor_pid.blood",
+      "rule": "blood_capability_provide",
+      "snippet": "provide { std.sys.Host, tinyblood.monitor.SimUploader, SimEsp32C3Motor } {"
+    },
+    {
+      "fingerprint": "0bcc6317a5e7e622",
+      "file": "demo/esp32_c6_zigbee_smart_plug.blood",
+      "rule": "blood_service_decl",
+      "snippet": "pub service ZigbeeMeter {"
+    },
+    {
+      "fingerprint": "b176fc7821922f3e",
+      "file": "demo/esp32_c6_zigbee_smart_plug.blood",
+      "rule": "blood_layer_decl",
+      "snippet": "pub layer SimEsp32C6Zigbee: ZigbeeMeter {"
+    },
+    {
+      "fingerprint": "ebb0c4dd7b0ba0cc",
+      "file": "demo/esp32_c6_zigbee_smart_plug.blood",
+      "rule": "blood_capability_needs",
+      "snippet": ") -> str needs { ZigbeeMeter, std.sys.Clock } {"
+    },
+    {
+      "fingerprint": "53b37ff046ec797d",
+      "file": "demo/esp32_c6_zigbee_smart_plug.blood",
+      "rule": "blood_capability_needs",
+      "snippet": "priv fn write_line(text: str) -> () needs { std.sys.Stdio } fails { std.sys.IoError } {"
+    },
+    {
+      "fingerprint": "75cc53d0c0609f26",
+      "file": "demo/esp32_c6_zigbee_smart_plug.blood",
+      "rule": "blood_capability_needs",
+      "snippet": "priv fn read_command_line() -> Option<str> needs { std.sys.Stdio } fails { std.sys.IoError, std.Malformed } {"
+    },
+    {
+      "fingerprint": "4b6b17e17eced995",
+      "file": "demo/esp32_c6_zigbee_smart_plug.blood",
+      "rule": "blood_capability_provide",
+      "snippet": "provide { std.sys.Host, tinyblood.monitor.SimUploader, SimEsp32C6Zigbee } {"
+    },
+    {
+      "fingerprint": "0a5c616df4ccb2cc",
+      "file": "demo/esp32_s3_camera_edge_infer.blood",
+      "rule": "blood_service_decl",
+      "snippet": "pub service EdgeVision {"
+    },
+    {
+      "fingerprint": "1ea968a1199c66c5",
+      "file": "demo/esp32_s3_camera_edge_infer.blood",
+      "rule": "blood_layer_decl",
+      "snippet": "pub layer SimEsp32S3Vision: EdgeVision {"
+    },
+    {
+      "fingerprint": "efd85660c651109a",
+      "file": "demo/esp32_s3_camera_edge_infer.blood",
+      "rule": "blood_capability_needs",
+      "snippet": ") -> str needs { EdgeVision, std.sys.Clock } {"
+    },
+    {
+      "fingerprint": "84a093a8832e4091",
+      "file": "demo/esp32_s3_camera_edge_infer.blood",
+      "rule": "blood_capability_needs",
+      "snippet": "priv fn write_line(text: str) -> () needs { std.sys.Stdio } fails { std.sys.IoError } {"
+    },
+    {
+      "fingerprint": "caaad26900213c17",
+      "file": "demo/esp32_s3_camera_edge_infer.blood",
+      "rule": "blood_capability_needs",
+      "snippet": "priv fn read_command_line() -> Option<str> needs { std.sys.Stdio } fails { std.sys.IoError, std.Malformed } {"
+    },
+    {
+      "fingerprint": "ac69b0232ac940f1",
+      "file": "demo/esp32_s3_camera_edge_infer.blood",
+      "rule": "blood_capability_provide",
+      "snippet": "provide { std.sys.Host, tinyblood.monitor.SimUploader, SimEsp32S3Vision } {"
+    },
+    {
+      "fingerprint": "73ca7a69b83cdcfa",
+      "file": "demo/esp8266_wifi_scanner.blood",
+      "rule": "blood_service_decl",
+      "snippet": "pub service WifiRadio {"
+    },
+    {
+      "fingerprint": "772bf9bf3267cec4",
+      "file": "demo/esp8266_wifi_scanner.blood",
+      "rule": "blood_layer_decl",
+      "snippet": "pub layer SimEsp8266Radio: WifiRadio {"
+    },
+    {
+      "fingerprint": "f4a7e6a749bfec7e",
+      "file": "demo/esp8266_wifi_scanner.blood",
+      "rule": "blood_capability_needs",
+      "snippet": ") -> str needs { WifiRadio, std.sys.Clock } {"
+    },
+    {
+      "fingerprint": "37453b08edfd149b",
+      "file": "demo/esp8266_wifi_scanner.blood",
+      "rule": "blood_capability_needs",
+      "snippet": "priv fn write_line(text: str) -> () needs { std.sys.Stdio } fails { std.sys.IoError } {"
+    },
+    {
+      "fingerprint": "588bfb9856742926",
+      "file": "demo/esp8266_wifi_scanner.blood",
+      "rule": "blood_capability_needs",
+      "snippet": "priv fn read_command_line() -> Option<str> needs { std.sys.Stdio } fails { std.sys.IoError, std.Malformed } {"
+    },
+    {
+      "fingerprint": "7871e885a2aac2a1",
+      "file": "demo/esp8266_wifi_scanner.blood",
+      "rule": "blood_capability_provide",
+      "snippet": "provide { std.sys.Host, tinyblood.monitor.SimUploader, SimEsp8266Radio } {"
+    },
+    {
+      "fingerprint": "21b4bae50660242a",
+      "file": "demo/raspberry_pi_pico_pio_neopixel.blood",
+      "rule": "blood_service_decl",
+      "snippet": "pub service PioStrip {"
+    },
+    {
+      "fingerprint": "834723f6e9e4fd22",
+      "file": "demo/raspberry_pi_pico_pio_neopixel.blood",
+      "rule": "blood_layer_decl",
+      "snippet": "pub layer SimPicoNeoPixel: PioStrip {"
+    },
+    {
+      "fingerprint": "0fd201852b44b91d",
+      "file": "demo/raspberry_pi_pico_pio_neopixel.blood",
+      "rule": "blood_capability_needs",
+      "snippet": ") -> str needs { PioStrip, std.sys.Clock } {"
+    },
+    {
+      "fingerprint": "ea1f3e05765fca58",
+      "file": "demo/raspberry_pi_pico_pio_neopixel.blood",
+      "rule": "blood_capability_needs",
+      "snippet": "priv fn write_line(text: str) -> () needs { std.sys.Stdio } fails { std.sys.IoError } {"
+    },
+    {
+      "fingerprint": "88ae31d2492f67a3",
+      "file": "demo/raspberry_pi_pico_pio_neopixel.blood",
+      "rule": "blood_capability_needs",
+      "snippet": "priv fn read_command_line() -> Option<str> needs { std.sys.Stdio } fails { std.sys.IoError, std.Malformed } {"
+    },
+    {
+      "fingerprint": "7c476d3106a2b8db",
+      "file": "demo/raspberry_pi_pico_pio_neopixel.blood",
+      "rule": "blood_capability_provide",
+      "snippet": "provide { std.sys.Host, tinyblood.monitor.SimUploader, SimPicoNeoPixel } {"
+    },
+    {
+      "fingerprint": "c370e1d694515c57",
+      "file": "demo/raspberry_pi_pico_w_http_telemetry.blood",
+      "rule": "blood_service_decl",
+      "snippet": "pub service PicoHttpClient {"
+    },
+    {
+      "fingerprint": "c441164ffcf94361",
+      "file": "demo/raspberry_pi_pico_w_http_telemetry.blood",
+      "rule": "blood_layer_decl",
+      "snippet": "pub layer SimPicoWHttp: PicoHttpClient {"
+    },
+    {
+      "fingerprint": "39bd0db51f0522c2",
+      "file": "demo/raspberry_pi_pico_w_http_telemetry.blood",
+      "rule": "blood_capability_needs",
+      "snippet": ") -> str needs { PicoHttpClient, std.sys.Clock } {"
+    },
+    {
+      "fingerprint": "5aac27729f11e1dd",
+      "file": "demo/raspberry_pi_pico_w_http_telemetry.blood",
+      "rule": "blood_capability_needs",
+      "snippet": "priv fn write_line(text: str) -> () needs { std.sys.Stdio } fails { std.sys.IoError } {"
+    },
+    {
+      "fingerprint": "8eeff97567a33aed",
+      "file": "demo/raspberry_pi_pico_w_http_telemetry.blood",
+      "rule": "blood_capability_needs",
+      "snippet": "priv fn read_command_line() -> Option<str> needs { std.sys.Stdio } fails { std.sys.IoError, std.Malformed } {"
+    },
+    {
+      "fingerprint": "d1f01c5655713ca2",
+      "file": "demo/raspberry_pi_pico_w_http_telemetry.blood",
+      "rule": "blood_capability_provide",
+      "snippet": "provide { std.sys.Host, tinyblood.monitor.SimUploader, SimPicoWHttp } {"
+    },
+    {
+      "fingerprint": "62186f6c58784102",
+      "file": "demo/stm32f103_can_bus_sniffer.blood",
+      "rule": "blood_service_decl",
+      "snippet": "pub service CanBusPort {"
+    },
+    {
+      "fingerprint": "fbba63d4de02463e",
+      "file": "demo/stm32f103_can_bus_sniffer.blood",
+      "rule": "blood_layer_decl",
+      "snippet": "pub layer SimBluePillCan: CanBusPort {"
+    },
+    {
+      "fingerprint": "c797c547ecc32fcd",
+      "file": "demo/stm32f103_can_bus_sniffer.blood",
+      "rule": "blood_capability_needs",
+      "snippet": ") -> str needs { CanBusPort, std.sys.Clock } {"
+    },
+    {
+      "fingerprint": "e2857bf455ace4ec",
+      "file": "demo/stm32f103_can_bus_sniffer.blood",
+      "rule": "blood_capability_needs",
+      "snippet": "priv fn write_line(text: str) -> () needs { std.sys.Stdio } fails { std.sys.IoError } {"
+    },
+    {
+      "fingerprint": "82e1a5f1323fa6fd",
+      "file": "demo/stm32f103_can_bus_sniffer.blood",
+      "rule": "blood_capability_needs",
+      "snippet": "priv fn read_command_line() -> Option<str> needs { std.sys.Stdio } fails { std.sys.IoError, std.Malformed } {"
+    },
+    {
+      "fingerprint": "32a879f1d2f83130",
+      "file": "demo/stm32f103_can_bus_sniffer.blood",
+      "rule": "blood_capability_provide",
+      "snippet": "provide { std.sys.Host, tinyblood.monitor.SimUploader, SimBluePillCan } {"
+    },
+    {
+      "fingerprint": "d9b2ed0a7ff3c32a",
+      "file": "demo/stm32f411_imu_flight_filter.blood",
+      "rule": "blood_service_decl",
+      "snippet": "pub service ImuFilter {"
+    },
+    {
+      "fingerprint": "3ea761bc55109fe2",
+      "file": "demo/stm32f411_imu_flight_filter.blood",
+      "rule": "blood_layer_decl",
+      "snippet": "pub layer SimBlackPillImu: ImuFilter {"
+    },
+    {
+      "fingerprint": "0c2157c400ef4e43",
+      "file": "demo/stm32f411_imu_flight_filter.blood",
+      "rule": "blood_capability_needs",
+      "snippet": ") -> str needs { ImuFilter, std.sys.Clock } {"
+    },
+    {
+      "fingerprint": "fb35707f84553c65",
+      "file": "demo/stm32f411_imu_flight_filter.blood",
+      "rule": "blood_capability_needs",
+      "snippet": "priv fn write_line(text: str) -> () needs { std.sys.Stdio } fails { std.sys.IoError } {"
+    },
+    {
+      "fingerprint": "060d35e9a76ad0ab",
+      "file": "demo/stm32f411_imu_flight_filter.blood",
+      "rule": "blood_capability_needs",
+      "snippet": "priv fn read_command_line() -> Option<str> needs { std.sys.Stdio } fails { std.sys.IoError, std.Malformed } {"
+    },
+    {
+      "fingerprint": "894c998dd6470c11",
+      "file": "demo/stm32f411_imu_flight_filter.blood",
+      "rule": "blood_capability_provide",
+      "snippet": "provide { std.sys.Host, tinyblood.monitor.SimUploader, SimBlackPillImu } {"
+    },
+    {
+      "fingerprint": "b9f154e389527617",
+      "file": "demo/teensy41_dsp_audio_fft.blood",
+      "rule": "blood_service_decl",
+      "snippet": "pub service DspAnalyzer {"
+    },
+    {
+      "fingerprint": "543363508e43ff2b",
+      "file": "demo/teensy41_dsp_audio_fft.blood",
+      "rule": "blood_layer_decl",
+      "snippet": "pub layer SimTeensyFft: DspAnalyzer {"
+    },
+    {
+      "fingerprint": "04059d07db48214a",
+      "file": "demo/teensy41_dsp_audio_fft.blood",
+      "rule": "blood_capability_needs",
+      "snippet": ") -> str needs { DspAnalyzer, std.sys.Clock } {"
+    },
+    {
+      "fingerprint": "fb6091af73852e08",
+      "file": "demo/teensy41_dsp_audio_fft.blood",
+      "rule": "blood_capability_needs",
+      "snippet": "priv fn write_line(text: str) -> () needs { std.sys.Stdio } fails { std.sys.IoError } {"
+    },
+    {
+      "fingerprint": "7c99083a36b3790c",
+      "file": "demo/teensy41_dsp_audio_fft.blood",
+      "rule": "blood_capability_needs",
+      "snippet": "priv fn read_command_line() -> Option<str> needs { std.sys.Stdio } fails { std.sys.IoError, std.Malformed } {"
+    },
+    {
+      "fingerprint": "be78868813cb6489",
+      "file": "demo/teensy41_dsp_audio_fft.blood",
+      "rule": "blood_capability_provide",
+      "snippet": "provide { std.sys.Host, tinyblood.monitor.SimUploader, SimTeensyFft } {"
+    },
+    {
+      "fingerprint": "5840266d9c7ef003",
+      "file": "monitor/serial.blood",
+      "rule": "blood_service_decl",
+      "snippet": "pub service Uploader {"
+    },
+    {
+      "fingerprint": "6a0ec0a4e0b34d6d",
+      "file": "monitor/serial.blood",
+      "rule": "blood_service_decl",
+      "snippet": "pub service SerialPort {"
+    },
+    {
+      "fingerprint": "cce7107c5493e638",
+      "file": "monitor/serial.blood",
+      "rule": "blood_layer_decl",
+      "snippet": "pub layer SimUploader: Uploader {"
+    },
+    {
+      "fingerprint": "3934e71a7cbd09cb",
+      "file": "monitor/serial.blood",
+      "rule": "blood_layer_decl",
+      "snippet": "pub layer FailingUploader: Uploader {"
+    },
+    {
+      "fingerprint": "c5a174afc08eedaa",
+      "file": "monitor/session.blood",
+      "rule": "blood_capability_needs",
+      "snippet": ") -> str needs { std.sys.Clock } {"
+    },
+    {
+      "fingerprint": "4d8dcfc6058aef6c",
+      "file": "monitor/session.blood",
+      "rule": "blood_capability_needs",
+      "snippet": ") -> str needs { Uploader, std.sys.Clock } {"
+    },
+    {
+      "fingerprint": "241a26457e3f28e6",
+      "file": "monitor/session.blood",
+      "rule": "blood_capability_needs",
+      "snippet": ") -> MonitorStep needs { Uploader, std.sys.Clock } {"
+    },
+    {
+      "fingerprint": "b7fe8d13dd0a843d",
+      "file": "test/esp8266_wifi_scanner_tests.blood",
+      "rule": "blood_capability_provide",
+      "snippet": "provide { std.sys.Clock.Fixed, tinyblood.monitor.SimUploader, SimEsp8266Radio } {"
+    },
+    {
+      "fingerprint": "dd70bb8c4f0a101b",
+      "file": "test/tinyblood_tests.blood",
+      "rule": "blood_capability_provide",
+      "snippet": "provide { std.sys.Clock.Fixed, tinyblood.monitor.SimUploader } {"
+    },
+    {
+      "fingerprint": "1766534e336e0f53",
+      "file": "test/tinyblood_tests.blood",
+      "rule": "blood_capability_provide",
+      "snippet": "provide { std.sys.Clock.Fixed, tinyblood.monitor.FailingUploader } {"
+    }
+  ]
+}
