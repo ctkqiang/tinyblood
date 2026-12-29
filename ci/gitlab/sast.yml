@@ -1,25 +1,20 @@
 include:
   - template: Jobs/SAST.gitlab-ci.yml
 
-sast:
-  stage: security
-  rules:
-    - if: '$CI_PIPELINE_SOURCE == "merge_request_event" && ($CI_MERGE_REQUEST_TARGET_BRANCH_NAME == "dev" || $CI_MERGE_REQUEST_TARGET_BRANCH_NAME == "develop" || $CI_MERGE_REQUEST_TARGET_BRANCH_NAME == "main")'
-    - if: '$CI_COMMIT_BRANCH == "dev" || $CI_COMMIT_BRANCH == "develop" || $CI_COMMIT_BRANCH == "main"'
+variables:
+  SAST_EXCLUDED_PATHS: "docs/node_modules, docs/dist, test/codegen/baselines"
 
 sast-sarif-summary:
   stage: security
   image: python:3.12-slim
-  needs:
-    - job: sast
-      optional: true
   rules:
     - if: '$CI_PIPELINE_SOURCE == "merge_request_event" && ($CI_MERGE_REQUEST_TARGET_BRANCH_NAME == "dev" || $CI_MERGE_REQUEST_TARGET_BRANCH_NAME == "develop" || $CI_MERGE_REQUEST_TARGET_BRANCH_NAME == "main")'
+    - if: '$CI_COMMIT_BRANCH == "dev" || $CI_COMMIT_BRANCH == "develop" || $CI_COMMIT_BRANCH == "main"'
   script:
     - |
       python3 ci/jobs/summarize_sarif.py \
         --sarif-glob "**/*.sarif" \
-        --target-branch "${CI_MERGE_REQUEST_TARGET_BRANCH_NAME:-dev}" \
+        --target-branch "${CI_MERGE_REQUEST_TARGET_BRANCH_NAME:-${CI_COMMIT_BRANCH:-dev}}" \
         --languages "javascript-typescript, python, c-cpp, gitlab-sast" \
         --json-out sarif-summary.json \
         --markdown-out sarif-summary.md

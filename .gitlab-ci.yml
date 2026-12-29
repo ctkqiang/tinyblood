@@ -1,5 +1,6 @@
 stages:
   - fast
+  - test
   - security
   - heavy
   - release-train
