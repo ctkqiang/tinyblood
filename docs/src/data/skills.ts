@@ -22,8 +22,10 @@ export const SKILL_HARNESSES: HarnessInstallRow[] = [
     projectPath: ".opencode/skills/tinyblood/",
     globalPath: "~/.config/opencode/skills/tinyblood/",
     command: `npx skills add ${REPO_SLUG} --skill tinyblood -a opencode`,
-    noteZh: "也支持在 opencode.json 中添加 \"skills\": [\"./skills\"] 直接加载本地技能目录。",
-    noteEn: "Also supports registering \"skills\": [\"./skills\"] inside opencode.json.",
+    noteZh:
+      "OpenCode 也读取 .agents/skills/ 与 ~/.agents/skills/；V2 支持在 opencode.json 中注册 \"skills\": [\"./skills\"]。",
+    noteEn:
+      "Also reads .agents/skills/ and ~/.agents/skills/; OpenCode V2 supports \"skills\": [\"./skills\"] in opencode.json.",
   },
   {
     id: "claude-code",
@@ -32,8 +34,8 @@ export const SKILL_HARNESSES: HarnessInstallRow[] = [
     projectPath: ".claude/skills/tinyblood/",
     globalPath: "~/.claude/skills/tinyblood/",
     command: `npx skills add ${REPO_SLUG} --skill tinyblood -a claude-code`,
-    noteZh: "自动热加载 SKILL.md 及其 references/ 下的 API 与 20 款开发板参数表。",
-    noteEn: "Hot-loads SKILL.md and bundled references/ for API specs and all 20 boards.",
+    noteZh: "激活时加载 SKILL.md，并按需读取 references/ 中的 API 参考与 20 款开发板参数表。",
+    noteEn: "Loads SKILL.md on activation and bundled references/ for API specs and all 20 boards on demand.",
   },
   {
     id: "trae",
@@ -42,8 +44,8 @@ export const SKILL_HARNESSES: HarnessInstallRow[] = [
     projectPath: ".trae/skills/tinyblood/",
     globalPath: "~/.trae/skills/tinyblood/",
     command: `npx skills add ${REPO_SLUG} --skill tinyblood -a trae`,
-    noteZh: "安装后 Trae 智能体编写 Blood 固件时自动触发中英双语工作流。",
-    noteEn: "Automatically activates the bilingual workflow when building Blood firmware in Trae.",
+    noteZh: "Trae 从 .trae/skills/ 与 ~/.trae/skills/ 发现 Agent Skills。",
+    noteEn: "Trae discovers Agent Skills from .trae/skills/ and ~/.trae/skills/.",
   },
   {
     id: "antigravity",
@@ -57,23 +59,27 @@ export const SKILL_HARNESSES: HarnessInstallRow[] = [
   },
   {
     id: "kiro",
-    name: "Kiro",
+    name: "Kiro CLI",
     category: "ide",
     projectPath: ".kiro/skills/tinyblood/",
     globalPath: "~/.kiro/skills/tinyblood/",
-    command: `npx skills add ${REPO_SLUG} --skill tinyblood -a kiro-cli`,
-    noteZh: "兼容 Kiro 项目级 .kiro/skills 与全局目录安装。",
-    noteEn: "Compatible with both project-level .kiro/skills and global Kiro skill directories.",
+    command: "./skills/install.sh --harness kiro",
+    noteZh:
+      "Kiro CLI 默认代理自动读取 .kiro/skills/ 与 ~/.kiro/skills/；自定义代理需在 resources 中声明 skill://；npx 目标 ID 为 kiro-cli。",
+    noteEn:
+      "Kiro CLI default agent loads .kiro/skills/ and ~/.kiro/skills/; custom agents need resources skill:// entries; npx target id is kiro-cli.",
   },
   {
     id: "hermes",
-    name: "Hermes",
+    name: "Hermes Agent",
     category: "cli",
     projectPath: ".hermes/skills/tinyblood/",
     globalPath: "~/.hermes/skills/tinyblood/",
-    command: `hermes skills install github:${REPO_SLUG}/skills/tinyblood`,
-    noteZh: "可直接通过 hermes skills install 或 ./skills/install.sh --harness hermes 安装。",
-    noteEn: "Install via hermes skills install or ./skills/install.sh --harness hermes.",
+    command: `hermes skills install ${REPO_SLUG}/skills/tinyblood`,
+    noteZh:
+      "hermes skills install 会安装到全局 ~/.hermes/skills/；项目级 .hermes/skills/ 需运行 hermes skills trust；npx 目标 ID 为 hermes-agent。",
+    noteEn:
+      "hermes skills install writes to global ~/.hermes/skills/; project-local .hermes/skills/ requires hermes skills trust; npx target id is hermes-agent.",
   },
   {
     id: "cursor",
@@ -82,18 +88,18 @@ export const SKILL_HARNESSES: HarnessInstallRow[] = [
     projectPath: ".cursor/skills/tinyblood/",
     globalPath: "~/.cursor/skills/tinyblood/",
     command: `npx skills add ${REPO_SLUG} --skill tinyblood -a cursor`,
-    noteZh: "为 Cursor Agent 注入 Blood 语法铁律与 TinyBlood 嵌入式调试流程。",
-    noteEn: "Equips Cursor Agent with Blood language laws and the TinyBlood embedded workflow.",
+    noteZh: "Cursor 同时读取 .cursor/skills/ 与 .agents/skills/（项目级与用户级）；npx CLI 写入共享 .agents/skills/。",
+    noteEn: "Cursor reads both .cursor/skills/ and .agents/skills/ (project and user); npx installs into shared .agents/skills/.",
   },
   {
     id: "codex",
     name: "Codex",
     category: "cli",
-    projectPath: ".codex/skills/tinyblood/",
-    globalPath: "~/.codex/skills/tinyblood/",
+    projectPath: ".agents/skills/tinyblood/",
+    globalPath: "~/.agents/skills/tinyblood/",
     command: `npx skills add ${REPO_SLUG} --skill tinyblood -a codex`,
-    noteZh: "兼容 Codex CLI 与项目级 .agents/skills 通用目录。",
-    noteEn: "Works with Codex CLI and standard .agents/skills workspace layouts.",
+    noteZh: "Codex 从当前目录向上扫描仓库内的 .agents/skills/，用户级技能位于 ~/.agents/skills/。",
+    noteEn: "Codex scans repository .agents/skills/ from cwd upward and user skills in ~/.agents/skills/.",
   },
   {
     id: "windsurf",
@@ -102,8 +108,9 @@ export const SKILL_HARNESSES: HarnessInstallRow[] = [
     projectPath: ".windsurf/skills/tinyblood/",
     globalPath: "~/.codeium/windsurf/skills/tinyblood/",
     command: "./skills/install.sh --harness windsurf",
-    noteZh: "使用仓库内置 install.sh 一键复制或软链接至 Windsurf。",
-    noteEn: "Use the bundled install.sh script to copy or symlink into Windsurf.",
+    noteZh: "Windsurf 读取 .windsurf/skills/ 与 ~/.codeium/windsurf/skills/，同时兼容 .agents/skills/ 与 ~/.agents/skills/。",
+    noteEn:
+      "Windsurf reads .windsurf/skills/ and ~/.codeium/windsurf/skills/, plus .agents/skills/ and ~/.agents/skills/.",
   },
   {
     id: "cline",
@@ -112,8 +119,9 @@ export const SKILL_HARNESSES: HarnessInstallRow[] = [
     projectPath: ".cline/skills/tinyblood/",
     globalPath: "~/.cline/skills/tinyblood/",
     command: "./skills/install.sh --harness cline",
-    noteZh: "使用 --scope project 可安装到当前固件仓库的 .cline/skills。",
-    noteEn: "Pass --scope project to install into your repository's .cline/skills directory.",
+    noteZh: "Cline 读取工作区 .cline/skills/ 与全局 ~/.cline/skills/；传入 --scope project 可安装到当前固件仓库。",
+    noteEn:
+      "Cline reads workspace .cline/skills/ and global ~/.cline/skills/; pass --scope project to install into a repository.",
   },
   {
     id: "copilot",
@@ -122,8 +130,9 @@ export const SKILL_HARNESSES: HarnessInstallRow[] = [
     projectPath: ".github/skills/tinyblood/",
     globalPath: "~/.copilot/skills/tinyblood/",
     command: "./skills/install.sh --harness copilot",
-    noteZh: "支持 .github/skills/tinyblood/ 仓库级共享给整个团队。",
-    noteEn: "Supports .github/skills/tinyblood/ for shared team-wide repository guidance.",
+    noteZh: "Copilot 支持 .github/skills/（也读取 .claude/skills/ 与 .agents/skills/）以及个人目录 ~/.copilot/skills/、~/.agents/skills/。",
+    noteEn:
+      "Copilot supports .github/skills/ (also reads .claude/skills/ and .agents/skills/) and personal ~/.copilot/skills/ or ~/.agents/skills/.",
   },
   {
     id: "universal",
@@ -132,8 +141,10 @@ export const SKILL_HARNESSES: HarnessInstallRow[] = [
     projectPath: ".agents/skills/tinyblood/",
     globalPath: "~/.agents/skills/tinyblood/",
     command: "./skills/install.sh --harness universal",
-    noteZh: "遵循开放 agentskills.io 规范，适配 Goose、Amp 及任何支持 .agents/skills 的引擎。",
-    noteEn: "Follows the open agentskills.io standard for Goose, Amp, and any .agents/skills harness.",
+    noteZh:
+      "共享 .agents/skills/ 约定适配 Goose、Amp 及其他兼容工具；npx -a universal 的全局路径为 ~/.config/agents/skills/。",
+    noteEn:
+      "The shared .agents/skills/ convention works with Goose, Amp, and other compatible tools; npx -a universal uses ~/.config/agents/skills/ globally.",
   },
 ];
 
@@ -146,8 +157,63 @@ export const OPENCODE_JSON_SNIPPET = `{
 
 export const UNIVERSAL_CLI_SNIPPET = `npx skills add ${REPO_SLUG} --skill tinyblood`;
 
-export const SCRIPT_INSTALL_SNIPPET = `./skills/install.sh --harness all
-./skills/install.sh --harness claude-code,opencode,trae,antigravity,kiro,hermes --scope project`;
+export const SCRIPT_INSTALL_SNIPPET = `./skills/install.sh --harness all --scope project
+./skills/install.sh --harness opencode --scope project --project /path/to/my-firmware`;
+
+export const SKILLS_VALIDATION_SOURCES = [
+  {
+    label: "Agent Skills specification",
+    url: "https://agentskills.io/specification",
+  },
+  {
+    label: "vercel-labs/skills supported agents",
+    url: "https://github.com/vercel-labs/skills/blob/main/docs/agents.md",
+  },
+  {
+    label: "vercel-labs/skills CLI commands",
+    url: "https://github.com/vercel-labs/skills/blob/main/docs/commands.md",
+  },
+  {
+    label: "OpenCode skills",
+    url: "https://opencode.ai/docs/skills",
+  },
+  {
+    label: "Claude Code skills",
+    url: "https://code.claude.com/docs/en/skills",
+  },
+  {
+    label: "Antigravity skills",
+    url: "https://antigravity.google/docs/skills",
+  },
+  {
+    label: "Kiro CLI skills",
+    url: "https://kiro.dev/docs/cli/custom-agents/configuration-reference/#skill-resources",
+  },
+  {
+    label: "Hermes Agent skills",
+    url: "https://hermes-agent.nousresearch.com/docs/user-guide/features/skills",
+  },
+  {
+    label: "Cursor skills",
+    url: "https://cursor.com/docs/context/skills",
+  },
+  {
+    label: "Codex skills",
+    url: "https://developers.openai.com/codex/skills",
+  },
+  {
+    label: "Windsurf skills",
+    url: "https://docs.windsurf.com/windsurf/cascade/skills",
+  },
+  {
+    label: "Cline skills",
+    url: "https://docs.cline.bot/features/skills",
+  },
+  {
+    label: "GitHub Copilot agent skills",
+    url: "https://docs.github.com/en/copilot/concepts/agents/about-agent-skills",
+  },
+] as const;
 
 export const SKILLS_COPY: Record<
   Locale,
@@ -170,18 +236,20 @@ export const SKILLS_COPY: Record<
     colProject: string;
     colGlobal: string;
     colCommand: string;
+    tableNote: string;
+    sourcesTitle: string;
   }
 > = {
   zh: {
-    universalTitle: "1. 通用 Agent Skills CLI（自动识别工具）",
+    universalTitle: "1. 通用 Agent Skills CLI（npx skills，来自 vercel-labs/skills）",
     universalDesc:
-      "一条命令直接从 GitHub 拉取 skills/tinyblood 并安装到本机已安装的 AI 编程工具。",
+      "通过通用 skills CLI 从 GitHub 拉取 skills/tinyblood 并安装到已检测或指定的 AI 编程工具；默认项目级，加 -g 安装到全局。",
     scriptTitle: "2. 内置跨平台安装脚本（支持复制 / 软链）",
     scriptDesc:
-      "零依赖 POSIX 脚本，可一次安装到全部 12 种引擎，或用 --scope project 安装到单个固件项目。",
+      "零依赖 POSIX 脚本，可一次安装到全部 12 个目标，默认作用域为 global；传入 --scope project 安装到单个固件项目。",
     opencodeConfigTitle: "3. OpenCode 配置文件接入 (opencode.json)",
     opencodeConfigDesc:
-      "在项目或全局 opencode.json 注册 skills 目录，OpenCode 会自动发现中英同页技能。",
+      "OpenCode V2 支持在项目或全局 opencode.json / opencode.jsonc 的 skills 数组中注册额外技能目录。",
     pickerTitle: "按 AI 编程工具查看专属安装命令",
     pickerDesc:
       "点击下方任意引擎（OpenCode、Claude Code、Trae、Antigravity、Kiro、Hermes 等）获取对应命令与路径：",
@@ -209,17 +277,20 @@ export const SKILLS_COPY: Record<
     colProject: "项目级路径",
     colGlobal: "全局路径",
     colCommand: "安装命令",
+    tableNote:
+      "路径与命令已对照各工具官方 Agent Skills 文档及 vercel-labs/skills CLI 文档校验；npx skills 默认安装到项目级，加 -g 安装到全局。",
+    sourcesTitle: "校验来源",
   },
   en: {
-    universalTitle: "1. Universal Agent Skills CLI (Auto-Detect)",
+    universalTitle: "1. Universal Agent Skills CLI (npx skills by vercel-labs/skills)",
     universalDesc:
-      "Install skills/tinyblood directly from GitHub into any detected AI coding harness in one command.",
+      "Install skills/tinyblood from GitHub into detected or explicitly targeted AI coding harnesses; project scope is the default and -g installs globally.",
     scriptTitle: "2. Built-in Cross-Harness Installer Script",
     scriptDesc:
-      "Zero-dependency POSIX script supporting all 12 harnesses, --scope project, and --symlink mode.",
+      "Zero-dependency POSIX script supporting all 12 targets with copy or symlink mode; default scope is global, and --scope project installs into a repository.",
     opencodeConfigTitle: "3. OpenCode Config Registration (opencode.json)",
     opencodeConfigDesc:
-      "Register the repository's skills directory inside project or global opencode.json for automatic discovery.",
+      "OpenCode V2 supports registering extra skill directories through the top-level skills array in project or global opencode.json / opencode.jsonc.",
     pickerTitle: "Per-Harness Install Command",
     pickerDesc:
       "Select any AI harness (OpenCode, Claude Code, Trae, Antigravity, Kiro, Hermes, and more) to copy its exact command and paths:",
@@ -247,5 +318,8 @@ export const SKILLS_COPY: Record<
     colProject: "Project Path",
     colGlobal: "Global Path",
     colCommand: "Install Command",
+    tableNote:
+      "Paths and commands are validated against each harness's official Agent Skills docs and the vercel-labs/skills CLI docs; npx skills installs to project scope by default and -g installs globally.",
+    sourcesTitle: "Validation Sources",
   },
 };

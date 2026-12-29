@@ -575,7 +575,7 @@ export const COPY = {
     boardsSubtitle: "完整同步自 monitor/board.blood，每个目标板自带精确的 SRAM、Flash 与逻辑耐压上限，烧录前自动校验。",
     skillsTitle: "AI 编程智能体技能包 (skills/tinyblood)",
     skillsSubtitle:
-      "内置符合开放 Agent Skills 标准的单页中英双语技能包，一行命令即可装入 OpenCode、Claude Code、Trae、Antigravity、Kiro、Hermes、Cursor、Codex 等 AI 引擎，让模型直接精通 TinyBlood 开发。",
+      "内置符合开放 Agent Skills 标准的单页中英双语技能包，可通过通用 skills CLI（npx skills）或内置 install.sh 安装到 OpenCode、Claude Code、Trae、Antigravity、Kiro CLI、Hermes Agent、Cursor、Codex、Windsurf、Cline 与 GitHub Copilot 等工具。",
     colTarget: "Blood 枚举",
     colBoard: "开发板",
     colFamily: "生态",
@@ -634,7 +634,7 @@ export const COPY = {
     boardsSubtitle: "Synced directly from monitor/board.blood. Every target enforces exact SRAM, Flash, and logic voltage limits before flashing.",
     skillsTitle: "AI Agent Skills Package (skills/tinyblood)",
     skillsSubtitle:
-      "Ships a single-page bilingual (Chinese + English) Agent Skill following the open SKILL.md standard—install in one command for OpenCode, Claude Code, Trae, Antigravity, Kiro, Hermes, Cursor, Codex, and more.",
+      "Ships a single-page bilingual (Chinese + English) Agent Skill following the open SKILL.md standard—install with the universal skills CLI (npx skills) or the bundled install.sh for OpenCode, Claude Code, Trae, Antigravity, Kiro CLI, Hermes Agent, Cursor, Codex, Windsurf, Cline, and GitHub Copilot.",
     colTarget: "BoardTarget",
     colBoard: "Board",
     colFamily: "Family",

@@ -23,6 +23,7 @@ import {
   SCRIPT_INSTALL_SNIPPET,
   SKILL_HARNESSES,
   SKILLS_COPY,
+  SKILLS_VALIDATION_SOURCES,
   UNIVERSAL_CLI_SNIPPET,
 } from "@/data/skills";
 
@@ -47,7 +48,7 @@ export function AgentSkillsSection({ locale }: AgentSkillsSectionProps) {
           </CardHeader>
           <CardContent>
             <CodeBlock
-              label="agentskills cli"
+              label="npx skills CLI"
               code={UNIVERSAL_CLI_SNIPPET}
               copyText={t.copy}
               copiedText={t.copied}
@@ -219,7 +220,27 @@ export function AgentSkillsSection({ locale }: AgentSkillsSectionProps) {
               ))}
             </TableBody>
           </Table>
+          <div className="border-t border-border/70 px-4 py-3 text-xs leading-relaxed text-muted-foreground">
+            {s.tableNote}
+          </div>
         </Card>
+      </div>
+
+      <div className="flex flex-wrap items-center gap-x-3 gap-y-1.5 px-1 text-[11px] text-muted-foreground">
+        <span className="font-semibold uppercase tracking-wider">
+          {s.sourcesTitle}
+        </span>
+        {SKILLS_VALIDATION_SOURCES.map((source) => (
+          <a
+            key={source.url}
+            href={source.url}
+            target="_blank"
+            rel="noreferrer"
+            className="underline-offset-2 transition-colors hover:text-foreground hover:underline"
+          >
+            {source.label}
+          </a>
+        ))}
       </div>
     </div>
   );
