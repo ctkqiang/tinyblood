@@ -429,6 +429,11 @@ export const BOARD_SPECS: BoardSpecRow[] = [
 export const PURCHASE_SOURCES: Record<Locale, PurchaseSource[]> = {
   zh: [
     {
+      id: "lcsc",
+      label: "立创商城",
+      searchUrl: (query) => `https://so.szlcsc.com/global.html?k=${encodeURIComponent(query)}`,
+    },
+    {
       id: "taobao",
       label: "淘宝",
       searchUrl: (query) => `https://s.taobao.com/search?q=${encodeURIComponent(query)}`,

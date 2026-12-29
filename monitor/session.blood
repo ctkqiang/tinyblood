@@ -6,6 +6,10 @@ pub enum MonitorKey {
     HotRestart,
     ShowHardwareTable,
     ShowMemory,
+    TogglePause,
+    ExportReport { csv: bool },
+    FilterLevel { level: tinyblood.logger.LogLevel },
+    SearchLogs { query: str },
     ToggleLocale,
     ClearScreen,
     ShowHelp,
@@ -23,6 +27,12 @@ pub fn parse_key(raw: str) -> MonitorKey {
         MonitorKey.ShowHardwareTable
     } else if trimmed == "m" || trimmed == "M" {
         MonitorKey.ShowMemory
+    } else if trimmed == "p" || trimmed == "P" {
+        MonitorKey.TogglePause
+    } else if trimmed == "e" {
+        MonitorKey.ExportReport { csv: false }
+    } else if trimmed == "E" {
+        MonitorKey.ExportReport { csv: true }
     } else if trimmed == "l" || trimmed == "L" {
         MonitorKey.ToggleLocale
     } else if trimmed == "c" || trimmed == "C" {
@@ -31,6 +41,19 @@ pub fn parse_key(raw: str) -> MonitorKey {
         MonitorKey.ShowHelp
     } else if trimmed == "q" || trimmed == "Q" {
         MonitorKey.Quit
+    } else if trimmed.starts_with("f ") || trimmed.starts_with("F ") {
+        let parts = trimmed.split(" ")
+        if parts.len() >= 2 {
+            match tinyblood.logger.parse_log_level(parts[1]) {
+                .Some(level) => MonitorKey.FilterLevel { level },
+                .None => MonitorKey.Unknown { raw: trimmed },
+            }
+        } else {
+            MonitorKey.Unknown { raw: trimmed }
+        }
+    } else if trimmed.starts_with("/") && trimmed.len() > 1 {
+        let query = trimmed.replace("/", "")
+        MonitorKey.SearchLogs { query: query.trim() }
     } else {
         MonitorKey.Unknown { raw: trimmed }
     }
@@ -40,6 +63,8 @@ pub fn parse_key(raw: str) -> MonitorKey {
 pub enum MonitorEvent {
     SessionStarted { firmware: str, board: BoardTarget, port: str, baud: u32 },
     SerialLineLogged { seq: u64, line: u32, sram_used_bytes: u64, flash_used_bytes: u64 },
+    SerialLineReceived { raw: str },
+    SerialCommandSent { data: str },
     PinTelemetryUpdated { pin_label: str, voltage_mv: u32, pid: u32 },
     FaultDetected { kind: tinyblood.logger.FaultKind, file: str, line: u32 },
     UploadBlockedOverflow { mode: UploadMode, revision: u64, used_bytes: u64, limit_bytes: u64 },
@@ -49,6 +74,8 @@ pub enum MonitorEvent {
     HardwareTableViewed,
     LocaleSwitched { locale: tinyblood.i18n.Locale },
     MemorySummaryViewed,
+    StreamPaused { paused: bool },
+    ReportExported { format: str, rows: u64 },
     ScreenCleared,
     HelpViewed,
     SessionStopped,
@@ -81,6 +108,8 @@ pub struct MonitorSession {
     pub staged: Option<StagedImage>,
     pub events: Vec<MonitorEvent>,
     pub running: bool,
+    pub paused: bool,
+    pub min_log_level: tinyblood.logger.LogLevel,
 }
 
 pub fn MonitorSession.new(firmware: str, board: BoardTarget, port: str) -> MonitorSession {
@@ -105,11 +134,27 @@ pub fn MonitorSession.new(firmware: str, board: BoardTarget, port: str) -> Monit
         staged: .None,
         events,
         running: true,
+        paused: false,
+        min_log_level: .Trace,
     }
 }
 
 pub fn MonitorSession.locale(session: MonitorSession) -> tinyblood.i18n.Locale {
     session.logger.locale
+}
+
+pub fn MonitorSession.set_baud(mut session: MonitorSession, baud: u32) {
+    if baud > 0 {
+        session.baud = baud
+    }
+}
+
+pub fn MonitorSession.total_pin_current_ma(session: MonitorSession) -> u32 {
+    let total: u32 = 0
+    for row in session.pin_rows {
+        total = total + row.current_ma
+    }
+    total
 }
 
 pub fn MonitorSession.stage_image(
@@ -139,7 +184,7 @@ pub fn MonitorSession.banner(session: MonitorSession) -> str {
     let rev_label = tinyblood.i18n.text(loc, .RevisionLabel)
     let lang_tag = tinyblood.i18n.locale_code(loc)
     let help = session.help_text()
-    "============================================================\n${title} [${lang_tag}]\n${board_label}: ${spec.name} (${spec.arch}, ${tinyblood.logger.format_voltage_v(spec.logic_voltage_mv)}, ${tinyblood.logger.format_size_human(spec.flash_bytes)} Flash) | ${port_label}: ${session.port} | ${baud_label}: ${session.baud} | ${rev_label}: #${session.revision}\n------------------------------------------------------------\n${help}\n============================================================"
+    "============================================================\n${title} [${lang_tag}]\n${board_label}: ${spec.name} (${spec.arch}, ${tinyblood.logger.format_voltage_v(spec.logic_voltage_mv)}, ${spec.max_current_ma}mA/pin, ${tinyblood.logger.format_size_human(spec.flash_bytes)} Flash) | ${port_label}: ${session.port} | ${baud_label}: ${session.baud} | ${rev_label}: #${session.revision}\n------------------------------------------------------------\n${help}\n============================================================"
 }
 
 pub fn MonitorSession.help_text(session: MonitorSession) -> str {
@@ -148,21 +193,124 @@ pub fn MonitorSession.help_text(session: MonitorSession) -> str {
     let shift_r_hint = tinyblood.i18n.text(loc, .HotRestartHint)
     let t_hint = tinyblood.i18n.text(loc, .TableHint)
     let m_hint = tinyblood.i18n.text(loc, .MemorySummaryHint)
+    let p_hint = tinyblood.i18n.text(loc, .PauseHint)
+    let e_hint = tinyblood.i18n.text(loc, .ExportHint)
+    let f_hint = tinyblood.i18n.text(loc, .FilterHint)
+    let s_hint = tinyblood.i18n.text(loc, .SearchHint)
     let l_hint = tinyblood.i18n.text(loc, .LocaleHint)
     let c_hint = tinyblood.i18n.text(loc, .ClearHint)
     let h_hint = tinyblood.i18n.text(loc, .HelpHint)
     let q_hint = tinyblood.i18n.text(loc, .QuitHint)
-    "  r  ${r_hint}\n  R  ${shift_r_hint}\n  t  ${t_hint}\n  m  ${m_hint}\n  l  ${l_hint}\n  c  ${c_hint}\n  h  ${h_hint}\n  q  ${q_hint}"
+    "  r  ${r_hint}\n  R  ${shift_r_hint}\n  t  ${t_hint}\n  m  ${m_hint}\n  p  ${p_hint}\n  e  ${e_hint}\n  f  ${f_hint}\n  /  ${s_hint}\n  l  ${l_hint}\n  c  ${c_hint}\n  h  ${h_hint}\n  q  ${q_hint}"
 }
 
 pub fn MonitorSession.hardware_table(session: MonitorSession) -> str {
     let spec = session.board.spec()
-    tinyblood.logger.render_hardware_table(
+    tinyblood.logger.render_hardware_table_with_current(
         session.logger.locale,
         spec.name,
         spec.logic_voltage_mv,
+        spec.max_current_ma,
         session.pin_rows,
     )
+}
+
+pub fn MonitorSession.export_csv(session: MonitorSession) -> str {
+    let hw_csv = tinyblood.logger.export_hardware_table_csv(session.pin_rows)
+    let log_csv = session.logger.export_csv()
+    "# HARDWARE_TABLE\n${hw_csv}\n# FIRMWARE_LOGS\n${log_csv}"
+}
+
+pub fn MonitorSession.export_json(session: MonitorSession) -> str {
+    let spec = session.board.spec()
+    let hw_json = tinyblood.logger.export_hardware_table_json(
+        spec.name,
+        spec.logic_voltage_mv,
+        spec.max_current_ma,
+        session.pin_rows,
+    )
+    let log_json = session.logger.export_json()
+    let replay = session.replay_summary()
+    "{\"firmware\":\"${session.firmware}\",\"board\":\"${spec.name}\",\"port\":\"${session.port}\",\"baud\":${session.baud},\"revision\":${session.revision},\"event_count\":${session.events.len()},\"total_pin_current_ma\":${session.total_pin_current_ma()},\"replay\":\"${replay}\",\"hardware\":${hw_json},\"logger\":${log_json}}"
+}
+
+pub fn MonitorSession.replay_summary(session: MonitorSession) -> str {
+    let uploads_ok: u64 = 0
+    let uploads_failed: u64 = 0
+    let uploads_blocked: u64 = 0
+    let faults: u64 = 0
+    let pin_updates: u64 = 0
+    let log_lines: u64 = 0
+    for ev in session.events {
+        match ev {
+            .UploadSucceeded { .. } => { uploads_ok = uploads_ok + 1 },
+            .UploadFailed { .. } => { uploads_failed = uploads_failed + 1 },
+            .UploadBlockedOverflow { .. } => { uploads_blocked = uploads_blocked + 1 },
+            .FaultDetected { .. } => { faults = faults + 1 },
+            .PinTelemetryUpdated { .. } => { pin_updates = pin_updates + 1 },
+            .SerialLineLogged { .. } => { log_lines = log_lines + 1 },
+            _ => {},
+        }
+    }
+    "events=${session.events.len()} logs=${log_lines} pins=${pin_updates} uploads_ok=${uploads_ok} uploads_blocked=${uploads_blocked} uploads_failed=${uploads_failed} faults=${faults}"
+}
+
+pub fn MonitorSession.poll_serial(
+    mut session: MonitorSession,
+) -> Option<str> needs { SerialPort, std.sys.Clock } {
+    if session.paused {
+        return .None
+    }
+    let read_res = try SerialPort.read_line()
+    match read_res {
+        .Ok(opt_line) => {
+            match opt_line {
+                .None => .None,
+                .Some(raw) => {
+                    session.events.push(MonitorEvent.SerialLineReceived { raw: raw.clone() })
+                    let spec = session.board.spec()
+                    let sram_est = match session.staged {
+                        .Some(img) => img.sram_bytes,
+                        .None => spec.sram_bytes / 8,
+                    }
+                    let flash_est = match session.staged {
+                        .Some(img) => img.flash_bytes,
+                        .None => spec.flash_bytes / 10,
+                    }
+                    let formatted = session.ingest_line(.Info, "serial.uart", 1, sram_est, flash_est, raw)
+                    .Some(formatted)
+                },
+            }
+        },
+        .Err(err) => {
+            let reason = format_monitor_error(err)
+            session.events.push(MonitorEvent.FaultDetected {
+                kind: .BusFault,
+                file: "serial.uart",
+                line: 1,
+            })
+            let notice = tinyblood.i18n.text(session.logger.locale, .SerialDisconnectedNotice)
+            .Some("[${notice}] ${reason}")
+        },
+    }
+}
+
+pub fn MonitorSession.send_serial(
+    mut session: MonitorSession,
+    command: str,
+) -> str needs { SerialPort } {
+    let res = try SerialPort.write_line(command)
+    match res {
+        .Ok(_) => {
+            session.events.push(MonitorEvent.SerialCommandSent { data: command.clone() })
+            "TX> ${command}"
+        },
+        .Err(err) => {
+            let reason = format_monitor_error(err)
+            let notice = tinyblood.i18n.text(session.logger.locale, .SerialDisconnectedNotice)
+            "[${notice}] ${reason}"
+        },
+    }
 }
 
 pub fn MonitorSession.record_pin_telemetry(
@@ -194,8 +342,16 @@ pub fn MonitorSession.record_pin_telemetry(
         source: source.clone(),
     }
     let replaced = false
+    let conflict_diag: Option<tinyblood.logger.LineDiagnostic> = .None
     for existing in mut session.pin_rows {
         if existing.pin_label == row.pin_label {
+            conflict_diag = tinyblood.logger.check_pin_conflict(
+                existing,
+                mode,
+                pio_channel,
+                source,
+                source_code,
+            )
             existing = row.clone()
             replaced = true
         }
@@ -208,20 +364,42 @@ pub fn MonitorSession.record_pin_telemetry(
         voltage_mv,
         pid,
     })
-    match tinyblood.logger.check_pin_voltage(
+    if tinyblood.logger.check_pin_voltage(
         pin_label,
         voltage_mv,
         spec.logic_voltage_mv,
         source,
         source_code,
-    ) {
-        .Some(diag) => {
+    ) is .Some(v_diag) {
+        session.events.push(MonitorEvent.FaultDetected {
+            kind: v_diag.kind,
+            file: file.clone(),
+            line,
+        })
+        return .Some(tinyblood.logger.format_line_diagnostic(session.logger.locale, v_diag))
+    }
+    if tinyblood.logger.check_pin_current(
+        pin_label,
+        current_ma,
+        spec.max_current_ma,
+        source,
+        source_code,
+    ) is .Some(c_diag) {
+        session.events.push(MonitorEvent.FaultDetected {
+            kind: c_diag.kind,
+            file: file.clone(),
+            line,
+        })
+        return .Some(tinyblood.logger.format_line_diagnostic(session.logger.locale, c_diag))
+    }
+    match conflict_diag {
+        .Some(p_diag) => {
             session.events.push(MonitorEvent.FaultDetected {
-                kind: diag.kind,
+                kind: p_diag.kind,
                 file: file.clone(),
                 line,
             })
-            .Some(tinyblood.logger.format_line_diagnostic(session.logger.locale, diag))
+            .Some(tinyblood.logger.format_line_diagnostic(session.logger.locale, p_diag))
         },
         .None => .None,
     }
@@ -372,6 +550,56 @@ pub fn MonitorSession.handle_input(
             session.events.push(MonitorEvent.MemorySummaryViewed)
             MonitorStep {
                 output: session.logger.format_report(),
+                should_exit: false,
+                event_count: session.events.len(),
+            }
+        },
+        .TogglePause => {
+            session.paused = !session.paused
+            session.events.push(MonitorEvent.StreamPaused { paused: session.paused })
+            let key_msg = if session.paused {
+                tinyblood.i18n.MessageKey.StreamPausedNotice
+            } else {
+                tinyblood.i18n.MessageKey.StreamResumedNotice
+            }
+            MonitorStep {
+                output: tinyblood.i18n.text(session.logger.locale, key_msg),
+                should_exit: false,
+                event_count: session.events.len(),
+            }
+        },
+        .ExportReport { csv } => {
+            let fmt = if csv { "csv" } else { "json" }
+            let payload = if csv {
+                session.export_csv()
+            } else {
+                session.export_json()
+            }
+            session.events.push(MonitorEvent.ReportExported {
+                format: fmt.clone(),
+                rows: session.logger.entries.len() + session.pin_rows.len(),
+            })
+            let notice = tinyblood.i18n.text(session.logger.locale, .ExportCompletedNotice)
+            MonitorStep {
+                output: "${notice} (${fmt})\n${payload}",
+                should_exit: false,
+                event_count: session.events.len(),
+            }
+        },
+        .FilterLevel { level } => {
+            session.min_log_level = level
+            let notice = tinyblood.i18n.text(session.logger.locale, .FilterUpdatedNotice)
+            let filtered = session.logger.format_filtered(level, "")
+            MonitorStep {
+                output: "${notice} (>= ${level.tag()})\n${filtered}",
+                should_exit: false,
+                event_count: session.events.len(),
+            }
+        },
+        .SearchLogs { query } => {
+            let results = session.logger.format_filtered(session.min_log_level, query)
+            MonitorStep {
+                output: results,
                 should_exit: false,
                 event_count: session.events.len(),
             }

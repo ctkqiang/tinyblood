@@ -5,6 +5,8 @@ pub enum FaultKind {
     FlashOverflow,
     SramOverflow,
     OverVoltage,
+    OverCurrent,
+    PinConflict,
     InvalidPin,
     BusFault,
 }
@@ -94,6 +96,15 @@ priv fn pad_right(value: str, width: u64) -> str {
     }
 }
 
+priv fn escape_json(value: str) -> str {
+    value.replace("\\", "\\\\").replace("\"", "\\\"").replace("\n", "\\n")
+}
+
+priv fn escape_csv(value: str) -> str {
+    let escaped = value.replace("\"", "\"\"")
+    "\"${escaped}\""
+}
+
 pub fn check_memory_budget(
     board_name: str,
     board_sram_bytes: u64,
@@ -153,11 +164,58 @@ pub fn check_pin_voltage(
     }
 }
 
+pub fn check_pin_current(
+    pin_label: str,
+    current_ma: u32,
+    max_current_ma: u32,
+    source: SourceLoc,
+    source_code: str,
+) -> Option<LineDiagnostic> {
+    if current_ma > max_current_ma {
+        let excess = (current_ma - max_current_ma).to_u64()
+        .Some(LineDiagnostic {
+            kind: .OverCurrent,
+            source: source.clone(),
+            source_code: source_code.clone(),
+            detail: "${pin_label} ${current_ma}mA > max ${max_current_ma}mA",
+            used_bytes: current_ma.to_u64(),
+            limit_bytes: max_current_ma.to_u64(),
+            excess_bytes: excess,
+        })
+    } else {
+        .None
+    }
+}
+
+pub fn check_pin_conflict(
+    existing: HardwarePinRow,
+    incoming_mode: str,
+    incoming_pio: str,
+    source: SourceLoc,
+    source_code: str,
+) -> Option<LineDiagnostic> {
+    if existing.mode != incoming_mode || existing.pio_channel != incoming_pio {
+        .Some(LineDiagnostic {
+            kind: .PinConflict,
+            source: source.clone(),
+            source_code: source_code.clone(),
+            detail: "${existing.pin_label} ${existing.mode}/${existing.pio_channel} -> ${incoming_mode}/${incoming_pio}",
+            used_bytes: 2,
+            limit_bytes: 1,
+            excess_bytes: 1,
+        })
+    } else {
+        .None
+    }
+}
+
 pub fn format_line_diagnostic(locale: tinyblood.i18n.Locale, diag: LineDiagnostic) -> str {
     let header_key = match diag.kind {
         .FlashOverflow => tinyblood.i18n.MessageKey.DiagHeaderFlashOverflow,
         .SramOverflow => tinyblood.i18n.MessageKey.DiagHeaderSramOverflow,
         .OverVoltage => tinyblood.i18n.MessageKey.DiagHeaderOverVoltage,
+        .OverCurrent => tinyblood.i18n.MessageKey.DiagHeaderOverCurrent,
+        .PinConflict => tinyblood.i18n.MessageKey.DiagHeaderPinConflict,
         .InvalidPin => tinyblood.i18n.MessageKey.DiagHeaderInvalidPin,
         .BusFault => tinyblood.i18n.MessageKey.DiagHeaderBusFault,
     }
@@ -167,11 +225,15 @@ pub fn format_line_diagnostic(locale: tinyblood.i18n.Locale, diag: LineDiagnosti
     let excess_label = tinyblood.i18n.text(locale, .DiagExcessLabel)
     let danger_key = match diag.kind {
         .OverVoltage => tinyblood.i18n.MessageKey.DiagOverVoltageDangerNotice,
+        .OverCurrent => tinyblood.i18n.MessageKey.DiagOverCurrentDangerNotice,
+        .PinConflict => tinyblood.i18n.MessageKey.DiagPinConflictNotice,
         _ => tinyblood.i18n.MessageKey.DiagDeviceDangerNotice,
     }
     let danger_note = tinyblood.i18n.text(locale, danger_key)
     let metric_line = match diag.kind {
         .OverVoltage => "${usage_label}: ${format_voltage_v(diag.used_bytes.to_u32())} / ${format_voltage_v(diag.limit_bytes.to_u32())} | ${excess_label}: +${format_voltage_v(diag.excess_bytes.to_u32())}",
+        .OverCurrent => "${usage_label}: ${diag.used_bytes}mA / ${diag.limit_bytes}mA | ${excess_label}: +${diag.excess_bytes}mA",
+        .PinConflict => "${usage_label}: ${diag.detail}",
         _ => "${usage_label}: ${format_size_human(diag.used_bytes)} / ${format_size_human(diag.limit_bytes)} | ${excess_label}: +${format_size_human(diag.excess_bytes)}",
     }
     let carets = build_carets(diag.source_code.len())
@@ -199,6 +261,16 @@ pub fn render_hardware_table(
     logic_voltage_mv: u32,
     rows: Vec<HardwarePinRow>,
 ) -> str {
+    render_hardware_table_with_current(locale, board_name, logic_voltage_mv, 1000, rows)
+}
+
+pub fn render_hardware_table_with_current(
+    locale: tinyblood.i18n.Locale,
+    board_name: str,
+    logic_voltage_mv: u32,
+    max_current_ma: u32,
+    rows: Vec<HardwarePinRow>,
+) -> str {
     let title = tinyblood.i18n.text(locale, .HwTableTitle)
     let c_pin = pad_right(tinyblood.i18n.text(locale, .ColPin), 8)
     let c_pio = pad_right(tinyblood.i18n.text(locale, .ColPio), 11)
@@ -218,6 +290,8 @@ pub fn render_hardware_table(
     for row in rows {
         let status = if row.voltage_mv > row.max_voltage_mv {
             tinyblood.i18n.text(locale, .StatusOverVoltage)
+        } else if row.current_ma > max_current_ma {
+            tinyblood.i18n.text(locale, .StatusOverCurrent)
         } else {
             tinyblood.i18n.text(locale, .StatusOk)
         }
@@ -228,5 +302,34 @@ pub fn render_hardware_table(
         let line = "| ${pad_right(row.pin_label, 8)} | ${pad_right(row.pio_channel, 11)} | ${pad_right("${row.pid}", 6)} | ${pad_right(row.mode, 8)} | ${pad_right(v_str, 8)} | ${pad_right(curr_str, 8)} | ${pad_right(row.signal_state, 10)} | ${pad_right(mem_str, 8)} | ${pad_right(src_str, 18)} | ${status} |\n"
         out.push(line)
     }
+    out
+}
+
+pub fn export_hardware_table_csv(rows: Vec<HardwarePinRow>) -> str {
+    let out = "pin,pio_channel,pid,mode,voltage_mv,max_voltage_mv,current_ma,signal_state,sram_bytes,source_file,source_line\n"
+    for row in rows {
+        out.push("${escape_csv(row.pin_label)},${escape_csv(row.pio_channel)},${row.pid},${escape_csv(row.mode)},${row.voltage_mv},${row.max_voltage_mv},${row.current_ma},${escape_csv(row.signal_state)},${row.sram_bytes},${escape_csv(row.source.file)},${row.source.line}\n")
+    }
+    out
+}
+
+pub fn export_hardware_table_json(
+    board_name: str,
+    logic_voltage_mv: u32,
+    max_current_ma: u32,
+    rows: Vec<HardwarePinRow>,
+) -> str {
+    let out = "{\"board\":\"${escape_json(board_name)}\",\"logic_voltage_mv\":${logic_voltage_mv},\"max_current_ma\":${max_current_ma},\"pins\":["
+    let idx: u64 = 0
+    for row in rows {
+        if idx > 0 {
+            out.push(",")
+        }
+        let over_v = if row.voltage_mv > row.max_voltage_mv { "true" } else { "false" }
+        let over_i = if row.current_ma > max_current_ma { "true" } else { "false" }
+        out.push("{\"pin\":\"${escape_json(row.pin_label)}\",\"pio\":\"${escape_json(row.pio_channel)}\",\"pid\":${row.pid},\"mode\":\"${escape_json(row.mode)}\",\"voltage_mv\":${row.voltage_mv},\"current_ma\":${row.current_ma},\"signal\":\"${escape_json(row.signal_state)}\",\"sram_bytes\":${row.sram_bytes},\"source\":\"${escape_json(row.source.file)}:${row.source.line}\",\"over_voltage\":${over_v},\"over_current\":${over_i}}")
+        idx = idx + 1
+    }
+    out.push("]}")
     out
 }

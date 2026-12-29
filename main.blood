@@ -1,5 +1,87 @@
 namespace tinyblood
 
+pub struct CliConfig {
+    pub firmware: str,
+    pub board: tinyblood.monitor.BoardTarget,
+    pub port: str,
+    pub baud: u32,
+    pub locale: tinyblood.i18n.Locale,
+    pub hardware_mode: bool,
+    pub show_help: bool,
+    pub show_version: bool,
+}
+
+pub fn parse_cli_args(args: Vec<str>) -> CliConfig {
+    let firmware = "esp32-controller"
+    let board = tinyblood.monitor.BoardTarget.Esp32C3
+    let port = "/dev/cu.usbmodem101"
+    let baud: u32 = 0
+    let locale = tinyblood.i18n.default_locale()
+    let hardware_mode = false
+    let show_help = false
+    let show_version = false
+
+    let i: u64 = 0
+    let n = args.len()
+    while i < n {
+        let arg = args[i]
+        if arg == "--help" || arg == "-h" {
+            show_help = true
+        } else if arg == "--version" || arg == "-V" {
+            show_version = true
+        } else if arg == "--hardware" {
+            hardware_mode = true
+        } else if arg == "--board" && (i + 1) < n {
+            i = i + 1
+            if tinyblood.monitor.parse_board(args[i]) is .Some(parsed) {
+                board = parsed
+            }
+        } else if arg == "--port" && (i + 1) < n {
+            i = i + 1
+            port = args[i].clone()
+        } else if arg == "--firmware" && (i + 1) < n {
+            i = i + 1
+            firmware = args[i].clone()
+        } else if arg == "--baud" && (i + 1) < n {
+            i = i + 1
+            let parsed_baud = try { std.num.parse_u64(args[i])? } catch {
+                std.Malformed { .. } => 0,
+                std.Overflow { .. } => 0,
+            }
+            if parsed_baud > 0 && parsed_baud <= 4000000 {
+                baud = parsed_baud.to_u32()
+            }
+        } else if arg == "--locale" && (i + 1) < n {
+            i = i + 1
+            let loc_arg = args[i].trim()
+            if loc_arg == "en" || loc_arg == "EN" {
+                locale = tinyblood.i18n.Locale.En
+            } else {
+                locale = tinyblood.i18n.Locale.Zh
+            }
+        }
+        i = i + 1
+    }
+
+    CliConfig {
+        firmware,
+        board,
+        port,
+        baud,
+        locale,
+        hardware_mode,
+        show_help,
+        show_version,
+    }
+}
+
+priv fn cli_help_text(locale: tinyblood.i18n.Locale) -> str {
+    match locale {
+        .Zh => "TinyBlood 嵌入式串口监视器与硬件遥测工具链\n用法: tinyblood [选项]\n\n选项:\n  --board <slug>       目标开发板（如 esp32, esp32-c3, esp8266, uno, pico, stm32f103, teensy41, attiny85）\n  --port <device>      串口设备路径（默认 /dev/cu.usbmodem101）\n  --firmware <name>    固件名称（默认 esp32-controller）\n  --baud <rate>        自定义波特率（默认使用开发板标准波特率）\n  --locale <zh|en>     界面语言（默认 zh）\n  --hardware           使用真实主机串口与烧录适配器（默认使用安全模拟层）\n  -V, --version        显示版本号\n  -h, --help           显示此帮助信息",
+        .En => "TinyBlood Embedded Serial Monitor & Hardware Telemetry Toolchain\nUsage: tinyblood [options]\n\nOptions:\n  --board <slug>       Target board (e.g. esp32, esp32-c3, esp8266, uno, pico, stm32f103, teensy41, attiny85)\n  --port <device>      Serial device path (default: /dev/cu.usbmodem101)\n  --firmware <name>    Firmware name (default: esp32-controller)\n  --baud <rate>        Custom baud rate (default: board spec default_baud)\n  --locale <zh|en>     Display locale (default: zh)\n  --hardware           Use real host serial and uploader adapter layers (default: simulator layers)\n  -V, --version        Show version\n  -h, --help           Show this help message",
+    }
+}
+
 priv fn write_line(text: str) -> () needs { std.sys.Stdio } fails { std.sys.IoError } {
     std.sys.Stdio.write_out("${text}\n")?
 }
@@ -15,63 +97,75 @@ priv fn read_command_line() -> Option<str> needs { std.sys.Stdio } fails { std.s
     }
 }
 
-pub fn main() fails { std.sys.IoError, std.Malformed } {
-    provide { std.sys.Host, tinyblood.monitor.SimUploader } {
-        let session = tinyblood.monitor.MonitorSession.new(
-            "esp32-controller",
-            .Esp32C3,
-            "/dev/cu.usbmodem101",
-        )
-        session.stage_image(
-            41264,
-            312400,
-            "motor.blood",
-            27,
-            "pwm.write(GPIO2, 75)",
-        )
-        write_line(session.banner())?
-        let _ = session.record_pin_telemetry(
-            "GPIO2",
-            "PIO0/SM0",
-            101,
-            "PWM",
-            3280,
-            18,
-            "DUTY 75%",
-            128,
-            "motor.blood",
-            27,
-            "pwm.write(GPIO2, 75)",
-        )
-        let _ = session.record_pin_telemetry(
-            "GPIO4",
-            "ADC1/CH4",
-            102,
-            "ADC",
-            1650,
-            2,
-            "RAW 2048",
-            64,
-            "sensor.blood",
-            14,
-            "adc.sample(GPIO4)",
-        )
-        write_line(session.hardware_table())?
-        let l1 = session.ingest_line(.Info, "motor.blood", 27, 41200, 312400, "PWM DUTY 75%")
-        let l2 = session.ingest_line(.Debug, "sensor.blood", 14, 41264, 312400, "ADC 1.65V")
-        write_line(l1)?
-        write_line(l2)?
-        while session.running {
-            let prompt = tinyblood.i18n.text(session.locale(), .PromptLabel)
-            std.sys.Stdio.write_out(prompt)?
-            match read_command_line()? {
-                .None => {
-                    session.running = false
-                },
-                .Some(chunk) => {
-                    for line in chunk.lines() {
-                        let trimmed = line.trim()
-                        if !trimmed.is_empty() && session.running {
+priv fn run_session(cfg: CliConfig) -> () needs { std.sys.Stdio, std.sys.Clock, tinyblood.monitor.Uploader, tinyblood.monitor.SerialPort } fails { std.sys.IoError, std.Malformed } {
+    let session = tinyblood.monitor.MonitorSession.new(
+        cfg.firmware,
+        cfg.board,
+        cfg.port,
+    )
+    session.logger.set_locale(cfg.locale)
+    if cfg.baud > 0 {
+        session.set_baud(cfg.baud)
+    }
+    let spec = cfg.board.spec()
+    session.stage_image(
+        spec.sram_bytes / 10,
+        spec.flash_bytes / 12,
+        "motor.blood",
+        27,
+        "pwm.write(GPIO2, 75)",
+    )
+    write_line(session.banner())?
+    let safe_current = if spec.max_current_ma > 2 { spec.max_current_ma / 2 } else { 1 }
+    let _ = session.record_pin_telemetry(
+        "GPIO2",
+        "PIO0/SM0",
+        101,
+        "PWM",
+        spec.logic_voltage_mv,
+        safe_current,
+        "DUTY 75%",
+        128,
+        "motor.blood",
+        27,
+        "pwm.write(GPIO2, 75)",
+    )
+    let _ = session.record_pin_telemetry(
+        "GPIO4",
+        "ADC1/CH4",
+        102,
+        "ADC",
+        spec.logic_voltage_mv / 2,
+        2,
+        "RAW 2048",
+        64,
+        "sensor.blood",
+        14,
+        "adc.sample(GPIO4)",
+    )
+    write_line(session.hardware_table())?
+    if session.poll_serial() is .Some(uart_line) {
+        write_line(uart_line)?
+    }
+    let l1 = session.ingest_line(.Info, "motor.blood", 27, spec.sram_bytes / 10, spec.flash_bytes / 12, "PWM DUTY 75%")
+    let l2 = session.ingest_line(.Debug, "sensor.blood", 14, (spec.sram_bytes / 10) + 64, spec.flash_bytes / 12, "ADC 1.65V")
+    write_line(l1)?
+    write_line(l2)?
+    while session.running {
+        let prompt = tinyblood.i18n.text(session.locale(), .PromptLabel)
+        std.sys.Stdio.write_out(prompt)?
+        match read_command_line()? {
+            .None => {
+                session.running = false
+            },
+            .Some(chunk) => {
+                for line in chunk.lines() {
+                    let trimmed = line.trim()
+                    if !trimmed.is_empty() && session.running {
+                        if trimmed.starts_with(">") && trimmed.len() > 1 {
+                            let tx_cmd = trimmed.replace(">", "").trim()
+                            write_line(session.send_serial(tx_cmd))?
+                        } else {
                             let step = session.handle_input(trimmed)
                             write_line(step.output)?
                             if step.should_exit {
@@ -79,7 +173,31 @@ pub fn main() fails { std.sys.IoError, std.Malformed } {
                             }
                         }
                     }
-                },
+                }
+            },
+        }
+    }
+}
+
+pub fn main() fails { std.sys.IoError, std.Malformed } {
+    provide { std.sys.Host } {
+        let args = std.os.args()
+        let cfg = parse_cli_args(args)
+        if cfg.show_version {
+            write_line("tinyblood 0.1.0")?
+            return
+        }
+        if cfg.show_help {
+            write_line(cli_help_text(cfg.locale))?
+            return
+        }
+        if cfg.hardware_mode {
+            provide { tinyblood.monitor.HostUploader, tinyblood.monitor.HostSerialPort } {
+                run_session(cfg)?
+            }
+        } else {
+            provide { tinyblood.monitor.SimUploader, tinyblood.monitor.SimSerialPort } {
+                run_session(cfg)?
             }
         }
     }

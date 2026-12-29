@@ -81,3 +81,114 @@ pub layer FailingUploader: Uploader {
         fail MonitorError.PortUnavailable { port: port.clone() }
     }
 }
+
+pub layer SimSerialPort: SerialPort {
+    fn read_line() -> Option<str> fails { MonitorError } {
+        .Some("[SIM-UART] HEARTBEAT OK VCC=3.30V")
+    }
+
+    fn write_line(data: str) -> () fails { MonitorError } {
+        if data.trim().is_empty() {
+            fail MonitorError.ProtocolError { detail: "empty serial payload" }
+        }
+        ()
+    }
+}
+
+pub layer FailingSerialPort: SerialPort {
+    fn read_line() -> Option<str> fails { MonitorError } {
+        fail MonitorError.PortUnavailable { port: "/dev/tty.disconnected" }
+    }
+
+    fn write_line(_data: str) -> () fails { MonitorError } {
+        fail MonitorError.PortUnavailable { port: "/dev/tty.disconnected" }
+    }
+}
+
+pub layer HostUploader: Uploader needs { std.sys.Fs, std.sys.Env, std.sys.Process, std.sys.Clock } {
+    fn upload(
+        firmware: str,
+        board: BoardTarget,
+        port: str,
+        mode: UploadMode,
+        revision: u64,
+    ) -> UploadReceipt fails { MonitorError } {
+        let port_exists = try { std.sys.Fs.exists(port)? } catch { std.sys.IoError { .. } => false }
+        if !port_exists {
+            fail MonitorError.PortUnavailable { port: port.clone() }
+        }
+        let tool = board.uploader_tool()
+        let spec = board.spec()
+        let argv: Vec<str> = [tool.clone(), "--port", port.clone(), "--baud", "${spec.default_baud}", firmware.clone()]
+        let start_ns = std.sys.Clock.now()
+        let run_ok = try {
+            let _ = std.sys.Process.run(std.sys.argv_command(argv))?
+            true
+        } catch {
+            std.sys.IoError { .. } => false,
+            std.sys.Nonzero { .. } => false,
+        }
+        if !run_ok {
+            fail MonitorError.UploadRejected { reason: "${tool} failed on ${port}" }
+        }
+        let elapsed_ms = (std.sys.Clock.now() - start_ns) / 1000000
+        let preserved = match mode {
+            .HotReload => true,
+            .HotRestart => false,
+        }
+        UploadReceipt {
+            mode,
+            revision,
+            duration_ms: elapsed_ms,
+            sram_used_bytes: spec.sram_bytes / 8,
+            flash_used_bytes: spec.flash_bytes / 10,
+            preserved_state: preserved,
+        }
+    }
+}
+
+pub layer HostSerialPort: SerialPort needs { std.sys.Fs, std.sys.Env } {
+    fn read_line() -> Option<str> fails { MonitorError } {
+        let port = std.sys.Env.var("TINYBLOOD_SERIAL_PORT") ?? "/dev/cu.usbmodem101"
+        let exists = try { std.sys.Fs.exists(port)? } catch { std.sys.IoError { .. } => false }
+        if !exists {
+            fail MonitorError.PortUnavailable { port }
+        }
+        let content: Option<str> = try {
+            Option.Some(std.sys.Fs.read_text(port)?)
+        } catch {
+            std.sys.IoError { .. } => Option.None,
+            std.Malformed { .. } => Option.None,
+        }
+        match content {
+            .None => .None,
+            .Some(text) => {
+                let first: Option<str> = .None
+                for line in text.lines() {
+                    if first.is_none() && !line.trim().is_empty() {
+                        first = .Some(line.trim())
+                    }
+                }
+                first
+            },
+        }
+    }
+
+    fn write_line(data: str) -> () fails { MonitorError } {
+        let port = std.sys.Env.var("TINYBLOOD_SERIAL_PORT") ?? "/dev/cu.usbmodem101"
+        let exists = try { std.sys.Fs.exists(port)? } catch { std.sys.IoError { .. } => false }
+        if !exists {
+            fail MonitorError.PortUnavailable { port }
+        }
+        let ok = try {
+            std.sys.write_text(port, "${data}\n")?
+            true
+        } catch {
+            std.sys.IoError { .. } => false,
+        }
+        if !ok {
+            fail MonitorError.ProtocolError { detail: "write failed on ${port}" }
+        }
+        ()
+    }
+}

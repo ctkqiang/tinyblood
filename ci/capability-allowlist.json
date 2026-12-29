@@ -14,10 +14,28 @@
       "snippet": "priv fn read_command_line() -> Option<str> needs { std.sys.Stdio } fails { std.sys.IoError, std.Malformed } {"
     },
     {
-      "fingerprint": "b70297eb541c60a3",
+      "fingerprint": "d04878834f02ae04",
+      "file": "main.blood",
+      "rule": "blood_capability_needs",
+      "snippet": "priv fn run_session(cfg: CliConfig) -> () needs { std.sys.Stdio, std.sys.Clock, tinyblood.monitor.Uploader, tinyblood.monitor.SerialPort } fails { std.sys.IoError, std.Malformed } {"
+    },
+    {
+      "fingerprint": "f1f8bd7b8ed14579",
       "file": "main.blood",
       "rule": "blood_capability_provide",
-      "snippet": "provide { std.sys.Host, tinyblood.monitor.SimUploader } {"
+      "snippet": "provide { std.sys.Host } {"
+    },
+    {
+      "fingerprint": "3953ddb9cfebc514",
+      "file": "main.blood",
+      "rule": "blood_capability_provide",
+      "snippet": "provide { tinyblood.monitor.HostUploader, tinyblood.monitor.HostSerialPort } {"
+    },
+    {
+      "fingerprint": "97164e0ff64b465a",
+      "file": "main.blood",
+      "rule": "blood_capability_provide",
+      "snippet": "provide { tinyblood.monitor.SimUploader, tinyblood.monitor.SimSerialPort } {"
     },
     {
       "fingerprint": "9371172ff1af8a0f",
@@ -794,6 +812,54 @@
       "snippet": "pub layer FailingUploader: Uploader {"
     },
     {
+      "fingerprint": "58d55131ea4ffc55",
+      "file": "monitor/serial.blood",
+      "rule": "blood_layer_decl",
+      "snippet": "pub layer SimSerialPort: SerialPort {"
+    },
+    {
+      "fingerprint": "984a5040aa978c8a",
+      "file": "monitor/serial.blood",
+      "rule": "blood_layer_decl",
+      "snippet": "pub layer FailingSerialPort: SerialPort {"
+    },
+    {
+      "fingerprint": "ccac7fcaa9c74940",
+      "file": "monitor/serial.blood",
+      "rule": "blood_capability_needs",
+      "snippet": "pub layer HostUploader: Uploader needs { std.sys.Fs, std.sys.Env, std.sys.Process, std.sys.Clock } {"
+    },
+    {
+      "fingerprint": "056a5a3d3ec14a66",
+      "file": "monitor/serial.blood",
+      "rule": "blood_layer_decl",
+      "snippet": "pub layer HostUploader: Uploader needs { std.sys.Fs, std.sys.Env, std.sys.Process, std.sys.Clock } {"
+    },
+    {
+      "fingerprint": "13c9bb3f25c720be",
+      "file": "monitor/serial.blood",
+      "rule": "blood_capability_needs",
+      "snippet": "pub layer HostSerialPort: SerialPort needs { std.sys.Fs, std.sys.Env } {"
+    },
+    {
+      "fingerprint": "833251d69eadc11f",
+      "file": "monitor/serial.blood",
+      "rule": "blood_layer_decl",
+      "snippet": "pub layer HostSerialPort: SerialPort needs { std.sys.Fs, std.sys.Env } {"
+    },
+    {
+      "fingerprint": "80c736886add6047",
+      "file": "monitor/session.blood",
+      "rule": "blood_capability_needs",
+      "snippet": ") -> Option<str> needs { SerialPort, std.sys.Clock } {"
+    },
+    {
+      "fingerprint": "745a40762da5e996",
+      "file": "monitor/session.blood",
+      "rule": "blood_capability_needs",
+      "snippet": ") -> str needs { SerialPort } {"
+    },
+    {
       "fingerprint": "c5a174afc08eedaa",
       "file": "monitor/session.blood",
       "rule": "blood_capability_needs",
@@ -828,6 +894,30 @@
       "file": "test/tinyblood_tests.blood",
       "rule": "blood_capability_provide",
       "snippet": "provide { std.sys.Clock.Fixed, tinyblood.monitor.FailingUploader } {"
+    },
+    {
+      "fingerprint": "e37aed85501022a4",
+      "file": "test/tinyblood_tests.blood",
+      "rule": "blood_capability_provide",
+      "snippet": "provide { std.sys.Clock.Fixed, tinyblood.monitor.SimSerialPort } {"
+    },
+    {
+      "fingerprint": "5b319764f841b67b",
+      "file": "test/tinyblood_tests.blood",
+      "rule": "blood_capability_provide",
+      "snippet": "provide { std.sys.Clock.Fixed, tinyblood.monitor.FailingSerialPort } {"
+    },
+    {
+      "fingerprint": "9e7b0ee83e91c56d",
+      "file": "test/tinyblood_tests.blood",
+      "rule": "blood_capability_provide",
+      "snippet": "provide { std.sys.Clock.Fixed, tinyblood.monitor.SimUploader, tinyblood.monitor.SimSerialPort } {"
+    },
+    {
+      "fingerprint": "e5e78109069266f0",
+      "file": "test/tinyblood_tests.blood",
+      "rule": "blood_capability_provide",
+      "snippet": "provide { std.sys.Host, tinyblood.monitor.HostUploader, tinyblood.monitor.HostSerialPort } {"
     }
   ]
 }

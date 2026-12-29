@@ -233,3 +233,61 @@ pub fn BoardTarget.make_memory(
         s.flash_bytes,
     )
 }
+
+pub fn BoardTarget.uploader_tool(board: BoardTarget) -> str {
+    match board {
+        .ArduinoUno | .ArduinoMega | .ArduinoNano | .ArduinoLeonardo | .Attiny85 => "avrdude",
+        .ArduinoDue | .ArduinoUnoR4 | .ArduinoMkrWifi1010 | .AdafruitFeather | .AdafruitFeatherNrf52840 => "bossac",
+        .Esp32 | .Esp32C3 | .Esp32S3 | .Esp32C6 | .Esp8266 => "esptool.py",
+        .RaspberryPiPico | .RaspberryPiPicoW => "picotool",
+        .Stm32F103 | .Stm32F411 => "stm32flash",
+        .Teensy41 => "teensy_loader_cli",
+    }
+}
+
+pub fn parse_board(raw: str) -> Option<BoardTarget> {
+    let key = raw.trim()
+    if key == "arduino-uno" || key == "uno" || key == "ArduinoUno" {
+        .Some(BoardTarget.ArduinoUno)
+    } else if key == "arduino-mega" || key == "mega" || key == "ArduinoMega" {
+        .Some(BoardTarget.ArduinoMega)
+    } else if key == "arduino-nano" || key == "nano" || key == "ArduinoNano" {
+        .Some(BoardTarget.ArduinoNano)
+    } else if key == "arduino-leonardo" || key == "leonardo" || key == "ArduinoLeonardo" {
+        .Some(BoardTarget.ArduinoLeonardo)
+    } else if key == "arduino-due" || key == "due" || key == "ArduinoDue" {
+        .Some(BoardTarget.ArduinoDue)
+    } else if key == "arduino-uno-r4" || key == "uno-r4" || key == "ArduinoUnoR4" {
+        .Some(BoardTarget.ArduinoUnoR4)
+    } else if key == "arduino-mkr-wifi-1010" || key == "mkr1010" || key == "ArduinoMkrWifi1010" {
+        .Some(BoardTarget.ArduinoMkrWifi1010)
+    } else if key == "esp32" || key == "ESP32" || key == "Esp32" {
+        .Some(BoardTarget.Esp32)
+    } else if key == "esp32-c3" || key == "esp32c3" || key == "ESP32-C3" || key == "Esp32C3" {
+        .Some(BoardTarget.Esp32C3)
+    } else if key == "esp32-s3" || key == "esp32s3" || key == "ESP32-S3" || key == "Esp32S3" {
+        .Some(BoardTarget.Esp32S3)
+    } else if key == "esp32-c6" || key == "esp32c6" || key == "ESP32-C6" || key == "Esp32C6" {
+        .Some(BoardTarget.Esp32C6)
+    } else if key == "esp8266" || key == "ESP8266" || key == "Esp8266" {
+        .Some(BoardTarget.Esp8266)
+    } else if key == "pico" || key == "rpi-pico" || key == "RaspberryPiPico" {
+        .Some(BoardTarget.RaspberryPiPico)
+    } else if key == "pico-w" || key == "rpi-pico-w" || key == "RaspberryPiPicoW" {
+        .Some(BoardTarget.RaspberryPiPicoW)
+    } else if key == "stm32f103" || key == "bluepill" || key == "Stm32F103" {
+        .Some(BoardTarget.Stm32F103)
+    } else if key == "stm32f411" || key == "blackpill" || key == "Stm32F411" {
+        .Some(BoardTarget.Stm32F411)
+    } else if key == "feather" || key == "feather-m4" || key == "AdafruitFeather" {
+        .Some(BoardTarget.AdafruitFeather)
+    } else if key == "feather-nrf52840" || key == "nrf52840" || key == "AdafruitFeatherNrf52840" {
+        .Some(BoardTarget.AdafruitFeatherNrf52840)
+    } else if key == "teensy41" || key == "teensy" || key == "Teensy41" {
+        .Some(BoardTarget.Teensy41)
+    } else if key == "attiny85" || key == "Attiny85" {
+        .Some(BoardTarget.Attiny85)
+    } else {
+        .None
+    }
+}

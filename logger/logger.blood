@@ -21,6 +21,36 @@ pub fn LogLevel.tag(level: LogLevel) -> str {
     }
 }
 
+pub fn LogLevel.rank(level: LogLevel) -> u32 {
+    match level {
+        .Trace => 0,
+        .Debug => 1,
+        .Info => 2,
+        .Warn => 3,
+        .Error => 4,
+        .Fatal => 5,
+    }
+}
+
+pub fn parse_log_level(raw: str) -> Option<LogLevel> {
+    let t = raw.trim()
+    if t == "trace" || t == "TRACE" {
+        .Some(LogLevel.Trace)
+    } else if t == "debug" || t == "DEBUG" {
+        .Some(LogLevel.Debug)
+    } else if t == "info" || t == "INFO" {
+        .Some(LogLevel.Info)
+    } else if t == "warn" || t == "WARN" || t == "warning" || t == "WARNING" {
+        .Some(LogLevel.Warn)
+    } else if t == "error" || t == "ERROR" {
+        .Some(LogLevel.Error)
+    } else if t == "fatal" || t == "FATAL" {
+        .Some(LogLevel.Fatal)
+    } else {
+        .None
+    }
+}
+
 @derive(Eq, Show)
 pub struct SourceLoc {
     pub firmware: str,
@@ -142,6 +172,83 @@ pub fn FirmwareLogger.format_entry(logger: FirmwareLogger, entry: LogEntry) -> s
         ""
     }
     "[#${entry.seq} ${entry.timestamp_ms}ms][${entry.level.tag()}][${entry.source.firmware} ${entry.source.file}:${entry.source.line}][${ram_label} ${entry.memory.sram_used_bytes}/${entry.memory.sram_total_bytes}B (${ram_pct}%) ${ram_delta} | ${flash_label} ${entry.memory.flash_used_bytes}/${entry.memory.flash_total_bytes}B (${flash_pct}%) ${flash_delta}]${warn_suffix} ${entry.message}"
+}
+
+pub fn FirmwareLogger.filter_by_level(logger: FirmwareLogger, min_level: LogLevel) -> Vec<LogEntry> {
+    let min_rank = min_level.rank()
+    let matched: Vec<LogEntry> = []
+    for entry in logger.entries {
+        if entry.level.rank() >= min_rank {
+            matched.push(entry.clone())
+        }
+    }
+    matched
+}
+
+pub fn FirmwareLogger.search(logger: FirmwareLogger, keyword: str) -> Vec<LogEntry> {
+    let q = keyword.trim()
+    let matched: Vec<LogEntry> = []
+    for entry in logger.entries {
+        if q.is_empty() || entry.message.contains(q) || entry.source.file.contains(q) || entry.level.tag().contains(q) {
+            matched.push(entry.clone())
+        }
+    }
+    matched
+}
+
+pub fn FirmwareLogger.format_filtered(logger: FirmwareLogger, min_level: LogLevel, keyword: str) -> str {
+    let min_rank = min_level.rank()
+    let q = keyword.trim()
+    let out = ""
+    let count: u64 = 0
+    for entry in logger.entries {
+        let level_ok = entry.level.rank() >= min_rank
+        let text_ok = q.is_empty() || entry.message.contains(q) || entry.source.file.contains(q) || entry.level.tag().contains(q)
+        if level_ok && text_ok {
+            if count > 0 {
+                out.push("\n")
+            }
+            out.push(logger.format_entry(entry))
+            count = count + 1
+        }
+    }
+    if count == 0 {
+        tinyblood.i18n.text(logger.locale, .SearchNoMatchNotice)
+    } else {
+        out
+    }
+}
+
+priv fn escape_log_json(value: str) -> str {
+    value.replace("\\", "\\\\").replace("\"", "\\\"").replace("\n", "\\n")
+}
+
+priv fn escape_log_csv(value: str) -> str {
+    let escaped = value.replace("\"", "\"\"")
+    "\"${escaped}\""
+}
+
+pub fn FirmwareLogger.export_csv(logger: FirmwareLogger) -> str {
+    let out = "seq,timestamp_ms,level,firmware,file,line,sram_used,sram_total,sram_delta,flash_used,flash_total,flash_delta,message\n"
+    for entry in logger.entries {
+        out.push("${entry.seq},${entry.timestamp_ms},${entry.level.tag()},${escape_log_csv(entry.source.firmware)},${escape_log_csv(entry.source.file)},${entry.source.line},${entry.memory.sram_used_bytes},${entry.memory.sram_total_bytes},${entry.delta.sram_delta_bytes},${entry.memory.flash_used_bytes},${entry.memory.flash_total_bytes},${entry.delta.flash_delta_bytes},${escape_log_csv(entry.message)}\n")
+    }
+    out
+}
+
+pub fn FirmwareLogger.export_json(logger: FirmwareLogger) -> str {
+    let r = logger.memory_report()
+    let out = "{\"total_lines\":${r.total_lines},\"peak_sram_bytes\":${r.peak_sram_bytes},\"sram_total_bytes\":${r.sram_total_bytes},\"peak_flash_bytes\":${r.peak_flash_bytes},\"flash_total_bytes\":${r.flash_total_bytes},\"high_mem_events\":${r.high_mem_events},\"entries\":["
+    let idx: u64 = 0
+    for entry in logger.entries {
+        if idx > 0 {
+            out.push(",")
+        }
+        out.push("{\"seq\":${entry.seq},\"timestamp_ms\":${entry.timestamp_ms},\"level\":\"${entry.level.tag()}\",\"file\":\"${escape_log_json(entry.source.file)}\",\"line\":${entry.source.line},\"sram_used\":${entry.memory.sram_used_bytes},\"sram_delta\":${entry.delta.sram_delta_bytes},\"flash_used\":${entry.memory.flash_used_bytes},\"message\":\"${escape_log_json(entry.message)}\"}")
+        idx = idx + 1
+    }
+    out.push("]}")
+    out
 }
 
 pub fn FirmwareLogger.memory_report(logger: FirmwareLogger) -> MemoryReport {

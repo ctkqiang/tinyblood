@@ -3,12 +3,13 @@ NPM ?= npm
 PYTHON ?= python3
 DOCS_DIR := docs
 BIN := tinyblood
+DEMO ?= esp8266_wifi_scanner
 BENCH_ARGS ?=
 LOCALE ?= $(if $(findstring zh,$(LANG)$(LC_ALL)),zh,en)
 IS_ZH := $(if $(findstring zh,$(LOCALE)),1,0)
 
 .DEFAULT_GOAL := help
-.PHONY: help check test test-release lint verify build run demo bench bench-quick docs-install docs-dev docs-build docs-preview clean
+.PHONY: help check test test-release lint verify build run demo demo-list bench bench-quick docs-install docs-dev docs-build docs-preview clean
 
 ifeq ($(IS_ZH),1)
 help:
@@ -22,7 +23,8 @@ help:
 	@echo "  verify         依次执行 check、lint、test"
 	@echo "  build          将 tinyblood.main 编译为 ./tinyblood"
 	@echo "  run            交互式运行默认入口"
-	@echo "  demo           运行 ESP8266 WiFi 扫描器示例"
+	@echo "  demo           运行指定开发板示例（默认 DEMO=$(DEMO)，可用 DEMO=<name> 切换）"
+	@echo "  demo-list      列出 demo/ 目录下全部 20 个开发板示例名称"
 	@echo "  bench          运行多语言性能基准套件"
 	@echo "  bench-quick    以快速模式运行性能基准套件"
 	@echo ""
@@ -48,7 +50,8 @@ help:
 	@echo "  verify         Run check, lint, and test"
 	@echo "  build          Compile tinyblood.main to ./tinyblood"
 	@echo "  run            Run the default entry interactively"
-	@echo "  demo           Run the ESP8266 WiFi scanner demo"
+	@echo "  demo           Run a board demo (default DEMO=$(DEMO), override with DEMO=<name>)"
+	@echo "  demo-list      List all 20 board demos under demo/"
 	@echo "  bench          Run the multi-language benchmark suite"
 	@echo "  bench-quick    Run the benchmark suite in quick mode"
 	@echo ""
@@ -85,7 +88,10 @@ run:
 	$(BLOOD) run
 
 demo:
-	$(BLOOD) run tinyblood.demo.esp8266_wifi_scanner.main
+	$(BLOOD) run tinyblood.demo.$(DEMO).main
+
+demo-list:
+	@for f in demo/*.blood; do basename "$$f" .blood; done | sort
 
 bench:
 	$(PYTHON) benchmark/run.py --locale $(LOCALE) $(BENCH_ARGS)

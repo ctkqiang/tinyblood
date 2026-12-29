@@ -188,3 +188,172 @@ test "monitor records upload failures as events without crashing" {
         assert step.output.contains("/dev/cu.missing")
     }
 }
+
+test "serial port layers poll send and isolate disconnects" {
+    provide { std.sys.Clock.Fixed, tinyblood.monitor.SimSerialPort } {
+        let session = tinyblood.monitor.MonitorSession.new("uart-fw", .Esp8266, "/dev/cu.sim0")
+        let line_opt = session.poll_serial()
+        assert line_opt is .Some(_)
+        let .Some(line_text) = line_opt else {
+            assert false
+            return
+        }
+        assert line_text.contains("SIM-UART")
+        assert session.logger.entries.len() == 1
+
+        let tx_ok = session.send_serial("AT+RST")
+        assert tx_ok == "TX> AT+RST"
+
+        let tx_err = session.send_serial("   ")
+        assert tx_err.contains("empty serial payload")
+    }
+
+    provide { std.sys.Clock.Fixed, tinyblood.monitor.FailingSerialPort } {
+        let session = tinyblood.monitor.MonitorSession.new("uart-fw", .Esp8266, "/dev/tty.disconnected")
+        let err_opt = session.poll_serial()
+        assert err_opt is .Some(_)
+        let .Some(err_text) = err_opt else {
+            assert false
+            return
+        }
+        assert err_text.contains("port unavailable")
+    }
+}
+
+test "enforces per-pin max_current_ma guard and detects pin mode conflicts" {
+    let session = tinyblood.monitor.MonitorSession.new("driver-fw", .Esp8266, "/dev/cu.usbserial-2")
+    let ok_pin = session.record_pin_telemetry(
+        "GPIO4",
+        "PIO0/SM0",
+        301,
+        "PWM",
+        3300,
+        10,
+        "DUTY 40%",
+        64,
+        "pwm.blood",
+        12,
+        "pwm.write(GPIO4, 40)",
+    )
+    assert ok_pin.is_none()
+
+    let over_curr = session.record_pin_telemetry(
+        "GPIO5",
+        "PIO0/SM1",
+        302,
+        "GPIO_OUT",
+        3300,
+        25,
+        "HIGH",
+        64,
+        "led.blood",
+        19,
+        "gpio.drive(GPIO5, 25)",
+    )
+    assert over_curr is .Some(_)
+    let .Some(curr_msg) = over_curr else {
+        assert false
+        return
+    }
+    assert curr_msg.contains("led.blood:19")
+    assert curr_msg.contains("25mA / 12mA")
+    assert curr_msg.contains("+13mA")
+
+    let table_zh = session.hardware_table()
+    assert table_zh.contains("过流告警")
+    assert session.total_pin_current_ma() == 35
+
+    let conflict = session.record_pin_telemetry(
+        "GPIO4",
+        "ADC0/CH0",
+        303,
+        "ADC",
+        1800,
+        2,
+        "RAW 1024",
+        64,
+        "adc.blood",
+        45,
+        "adc.bind(GPIO4)",
+    )
+    assert conflict is .Some(_)
+    let .Some(conflict_msg) = conflict else {
+        assert false
+        return
+    }
+    assert conflict_msg.contains("adc.blood:45")
+    assert conflict_msg.contains("PWM/PIO0/SM0 -> ADC/ADC0/CH0")
+}
+
+test "supports pause filter search json csv export and event replay" {
+    provide { std.sys.Clock.Fixed, tinyblood.monitor.SimUploader, tinyblood.monitor.SimSerialPort } {
+        let session = tinyblood.monitor.MonitorSession.new("telemetry-fw", .Esp32C3, "/dev/cu.usbmodem1")
+        let _ = session.ingest_line(.Debug, "boot.blood", 5, 1024, 65536, "clock init")
+        let _ = session.ingest_line(.Warn, "wifi.blood", 21, 2048, 65536, "rssi low")
+        let _ = session.ingest_line(.Error, "sensor.blood", 44, 4096, 65536, "i2c timeout")
+
+        let pause_step = session.handle_input("p")
+        assert session.paused
+        assert pause_step.output.contains("已暂停")
+        assert session.poll_serial().is_none()
+
+        let resume_step = session.handle_input("p")
+        assert !session.paused
+        assert resume_step.output.contains("已恢复")
+
+        let filter_step = session.handle_input("f warn")
+        assert filter_step.output.contains("WARN")
+        assert filter_step.output.contains("ERROR")
+        assert !filter_step.output.contains("clock init")
+
+        let search_step = session.handle_input("/i2c")
+        assert search_step.output.contains("i2c timeout")
+        assert !search_step.output.contains("rssi low")
+
+        let export_step = session.handle_input("e")
+        assert export_step.output.contains("\"firmware\":\"telemetry-fw\"")
+        assert export_step.output.contains("\"entries\":[")
+
+        let csv_step = session.handle_input("E")
+        assert csv_step.output.contains("# HARDWARE_TABLE")
+        assert csv_step.output.contains("# FIRMWARE_LOGS")
+        assert csv_step.output.contains("i2c timeout")
+
+        let replay = session.replay_summary()
+        assert replay.contains("logs=3")
+    }
+}
+
+test "cli parser and board parser handle flags cleanly" {
+    let args: Vec<str> = [
+        "--board",
+        "teensy41",
+        "--port",
+        "/dev/ttyACM0",
+        "--firmware",
+        "drone-fc",
+        "--baud",
+        "921600",
+        "--locale",
+        "en",
+        "--hardware",
+    ]
+    let cfg = parse_cli_args(args)
+    assert cfg.board == tinyblood.monitor.BoardTarget.Teensy41
+    assert cfg.port == "/dev/ttyACM0"
+    assert cfg.firmware == "drone-fc"
+    assert cfg.baud == 921600
+    assert cfg.locale == tinyblood.i18n.Locale.En
+    assert cfg.hardware_mode
+    assert cfg.board.uploader_tool() == "teensy_loader_cli"
+    assert tinyblood.monitor.parse_board("unknown-mcu").is_none()
+}
+
+test "host uploader and host serial reject nonexistent device path safely" {
+    provide { std.sys.Host, tinyblood.monitor.HostUploader, tinyblood.monitor.HostSerialPort } {
+        let session = tinyblood.monitor.MonitorSession.new("real-fw", .Esp32, "/dev/null/tinyblood_nonexistent_tty")
+        let step = session.handle_input("r")
+        assert !step.should_exit
+        assert step.output.contains("port unavailable")
+    }
+}
