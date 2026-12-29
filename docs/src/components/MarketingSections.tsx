@@ -26,7 +26,20 @@ import {
   FAQ_ITEMS,
   FEATURE_SPOTLIGHTS,
   MARKETING_COPY,
+  type FaqCategory,
 } from "@/data/marketing";
+
+const FAQ_CATEGORIES: Array<{
+  id: "all" | FaqCategory;
+  labelZh: string;
+  labelEn: string;
+}> = [
+  { id: "all", labelZh: "全部问答", labelEn: "All" },
+  { id: "architecture", labelZh: "架构与基准", labelEn: "Architecture & Benchmarks" },
+  { id: "hardware", labelZh: "硬件与安全", labelEn: "Hardware & Safety" },
+  { id: "workflow", labelZh: "烧录与工作流", labelEn: "Flashing & Workflow" },
+  { id: "ecosystem", labelZh: "协议与生态", labelEn: "License & Ecosystem" },
+];
 
 interface MarketingProps {
   locale: Locale;
@@ -172,6 +185,7 @@ export function FeatureShowcaseSection({ locale }: MarketingProps) {
 
 export function FaqSection({ locale }: MarketingProps) {
   const m = MARKETING_COPY[locale];
+  const [category, setCategory] = useState<"all" | FaqCategory>("all");
   const [openId, setOpenId] = useState<string>(() => {
     if (typeof window !== "undefined") {
       const hashId = window.location.hash.replace(/^#/, "");
@@ -183,17 +197,34 @@ export function FaqSection({ locale }: MarketingProps) {
   });
   const [copiedId, setCopiedId] = useState<string>("");
 
+  const visibleItems =
+    category === "all"
+      ? FAQ_ITEMS
+      : FAQ_ITEMS.filter((item) => item.category === category);
+
   useEffect(() => {
     if (typeof window === "undefined") return;
     const syncHash = () => {
       const hashId = window.location.hash.replace(/^#/, "");
       if (FAQ_ITEMS.some((item) => item.id === hashId)) {
+        setCategory("all");
         setOpenId(hashId);
       }
     };
     window.addEventListener("hashchange", syncHash);
     return () => window.removeEventListener("hashchange", syncHash);
   }, []);
+
+  const handleSelectCategory = (next: "all" | FaqCategory) => {
+    setCategory(next);
+    const filtered =
+      next === "all"
+        ? FAQ_ITEMS
+        : FAQ_ITEMS.filter((item) => item.category === next);
+    if (filtered.length > 0 && !filtered.some((item) => item.id === openId)) {
+      setOpenId(filtered[0].id);
+    }
+  };
 
   const handleCopyAnchor = async (id: string) => {
     if (typeof window === "undefined") return;
@@ -212,7 +243,7 @@ export function FaqSection({ locale }: MarketingProps) {
   return (
     <section id="faq" className="border-t border-border/70 py-16">
       <div className="mx-auto max-w-4xl px-4 sm:px-6">
-        <div className="mb-8 space-y-2">
+        <div className="mb-6 space-y-2">
           <div className="flex items-center gap-2 text-xs font-semibold uppercase tracking-wider text-primary">
             <HelpCircle className="size-4" />
             <span>{m.faqEyebrow}</span>
@@ -225,8 +256,39 @@ export function FaqSection({ locale }: MarketingProps) {
           </p>
         </div>
 
+        <div className="mb-6 flex flex-wrap gap-2">
+          {FAQ_CATEGORIES.map((tab) => {
+            const count =
+              tab.id === "all"
+                ? FAQ_ITEMS.length
+                : FAQ_ITEMS.filter((item) => item.category === tab.id).length;
+            const active = category === tab.id;
+            return (
+              <Button
+                key={tab.id}
+                type="button"
+                variant={active ? "default" : "outline"}
+                size="sm"
+                onClick={() => handleSelectCategory(tab.id)}
+                className="h-8 gap-1.5 text-xs"
+              >
+                <span>{locale === "zh" ? tab.labelZh : tab.labelEn}</span>
+                <span
+                  className={`rounded-full px-1.5 py-0.2 text-[10px] font-mono ${
+                    active
+                      ? "bg-primary-foreground/20 text-primary-foreground"
+                      : "bg-muted text-muted-foreground"
+                  }`}
+                >
+                  {count}
+                </span>
+              </Button>
+            );
+          })}
+        </div>
+
         <div className="divide-y divide-border/80 rounded-2xl border border-border/80 bg-card shadow-sm">
-          {FAQ_ITEMS.map((item) => {
+          {visibleItems.map((item) => {
             const isOpen = openId === item.id;
             const badge = locale === "zh" ? item.badgeZh : item.badgeEn;
             const points = locale === "zh" ? item.pointsZh : item.pointsEn;
