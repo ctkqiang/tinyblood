@@ -540,6 +540,7 @@ export const COPY = {
     navFlasher: "WebSerial 烧录",
     navShortcuts: "快捷键",
     navBoards: "开发板",
+    navSkills: "AI 技能",
     heroBadge: "TinyBlood · 面向 Arduino / ESP / Pico / STM32 / Adafruit / Teensy 的嵌入式包",
     heroTitle: "只需安装一个 Blood 包，实时开发、监控与热更新嵌入式固件",
     heroDesc:
@@ -572,6 +573,9 @@ export const COPY = {
     shortcutsSubtitle: "告别每次修改都手动点上传按钮，直接在串口日志中热重载或热重启设备。",
     boardsTitle: "内置开发板硬件规格与防护基线",
     boardsSubtitle: "完整同步自 monitor/board.blood，每个目标板自带精确的 SRAM、Flash 与逻辑耐压上限，烧录前自动校验。",
+    skillsTitle: "AI 编程智能体技能包 (skills/tinyblood)",
+    skillsSubtitle:
+      "内置符合开放 Agent Skills 标准的单页中英双语技能包，一行命令即可装入 OpenCode、Claude Code、Trae、Antigravity、Kiro、Hermes、Cursor、Codex 等 AI 引擎，让模型直接精通 TinyBlood 开发。",
     colTarget: "Blood 枚举",
     colBoard: "开发板",
     colFamily: "生态",
@@ -595,6 +599,7 @@ export const COPY = {
     navFlasher: "WebSerial Flash",
     navShortcuts: "Shortcuts",
     navBoards: "Boards",
+    navSkills: "AI Skills",
     heroBadge: "TinyBlood · Embedded Blood Package for Arduino / ESP / Pico / STM32 / Adafruit / Teensy",
     heroTitle: "Install One Blood Package. Build, Inspect & Hot-Reload Embedded Firmware.",
     heroDesc:
@@ -627,6 +632,9 @@ export const COPY = {
     shortcutsSubtitle: "Stop clicking upload manually on every edit—trigger incremental reload or full restart straight from the monitor.",
     boardsTitle: "Built-in Board Profiles & Guard Baselines",
     boardsSubtitle: "Synced directly from monitor/board.blood. Every target enforces exact SRAM, Flash, and logic voltage limits before flashing.",
+    skillsTitle: "AI Agent Skills Package (skills/tinyblood)",
+    skillsSubtitle:
+      "Ships a single-page bilingual (Chinese + English) Agent Skill following the open SKILL.md standard—install in one command for OpenCode, Claude Code, Trae, Antigravity, Kiro, Hermes, Cursor, Codex, and more.",
     colTarget: "BoardTarget",
     colBoard: "Board",
     colFamily: "Family",

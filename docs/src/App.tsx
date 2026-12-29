@@ -2,6 +2,7 @@ import { useEffect, useState } from "react";
 import {
   ArrowRight,
   BookOpenText,
+  Bot,
   Cpu,
   Download,
   ExternalLink,
@@ -12,6 +13,7 @@ import {
   Terminal,
   Usb,
 } from "lucide-react";
+import { AgentSkillsSection } from "@/components/AgentSkillsSection";
 import { ApiReference } from "@/components/ApiReference";
 import { CodeBlock } from "@/components/CodeBlock";
 import { TerminalDemo } from "@/components/TerminalDemo";
@@ -107,6 +109,9 @@ export default function App() {
             </a>
             <a href="#boards" className="transition-colors hover:text-foreground">
               {t.navBoards}
+            </a>
+            <a href="#skills" className="transition-colors hover:text-foreground">
+              {t.navSkills}
             </a>
           </nav>
 
@@ -486,6 +491,25 @@ export default function App() {
                 </TableBody>
               </Table>
             </Card>
+          </div>
+        </section>
+
+        <section id="skills" className="border-t border-border/70 bg-muted/15 py-16">
+          <div className="mx-auto max-w-7xl px-4 sm:px-6">
+            <div className="mb-8 max-w-3xl space-y-2">
+              <div className="flex items-center gap-2 text-xs font-semibold uppercase tracking-wider text-primary">
+                <Bot className="size-4" />
+                <span>{t.navSkills}</span>
+              </div>
+              <h2 className="text-2xl font-bold tracking-tight sm:text-3xl">
+                {t.skillsTitle}
+              </h2>
+              <p className="text-sm text-muted-foreground sm:text-base">
+                {t.skillsSubtitle}
+              </p>
+            </div>
+
+            <AgentSkillsSection locale={locale} />
           </div>
         </section>
       </main>
