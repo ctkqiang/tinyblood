@@ -2,11 +2,13 @@
 set -euo pipefail
 
 sh -n skills/install.sh
-if [ -f .githooks/commit-msg ]; then
-  sh -n .githooks/commit-msg
-fi
+for hook in .githooks/commit-msg .githooks/prepare-commit-msg .githooks/pre-push; do
+  if [ -f "${hook}" ]; then
+    sh -n "${hook}"
+  fi
+done
 for script in ci/jobs/*.sh; do
-  sh -n "${script}"
+  bash -n "${script}"
 done
 
 python3 - <<'PY'
