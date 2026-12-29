@@ -159,3 +159,26 @@ blood run
 | `.AdafruitFeatherNrf52840` | Adafruit Feather nRF52840 | `thumbv7em` | 256 KB | 1 MB | 3.30V | 20 mA | 115200 |
 | `.Teensy41` | Teensy 4.1 | `thumbv7em` | 1 MB | 8 MB | 3.30V | 4 mA | 115200 |
 | `.Attiny85` | ATtiny85 | `avr` | 512 B | 8 KB | 5.00V | 40 mA | 115200 |
+
+## 5. AI 智能体技能包（`skills/tinyblood`）
+
+TinyBlood 在 [`skills/tinyblood/`](../skills/tinyblood/SKILL.md) 内置符合开放 `SKILL.md` 标准的单页中英双语技能包，适配 **OpenCode、Claude Code、Trae、Antigravity、Kiro、Hermes、Cursor、Codex、Windsurf、Cline、GitHub Copilot** 及所有 `.agents/skills/` 引擎：
+
+```bash
+# 通用 Agent Skills CLI
+npx skills add ctkqiang/tinyblood --skill tinyblood
+npx skills add ctkqiang/tinyblood --skill tinyblood -a opencode
+npx skills add ctkqiang/tinyblood --skill tinyblood -a claude-code
+npx skills add ctkqiang/tinyblood --skill tinyblood -a trae
+npx skills add ctkqiang/tinyblood --skill tinyblood -a antigravity
+npx skills add ctkqiang/tinyblood --skill tinyblood -a kiro-cli
+
+# Hermes
+hermes skills install github:ctkqiang/tinyblood/skills/tinyblood
+
+# 仓库内置跨平台安装脚本
+./skills/install.sh --harness all
+./skills/install.sh --harness claude-code,opencode,trae,antigravity,kiro,hermes --scope project
+```
+
+各工具项目级/全局路径及 `opencode.json` 注册示例详见 [`skills/README.md`](../skills/README.md)。

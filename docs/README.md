@@ -159,3 +159,26 @@ blood run
 | `.AdafruitFeatherNrf52840` | Adafruit Feather nRF52840 | `thumbv7em` | 256 KB | 1 MB | 3.30V | 20 mA | 115200 |
 | `.Teensy41` | Teensy 4.1 | `thumbv7em` | 1 MB | 8 MB | 3.30V | 4 mA | 115200 |
 | `.Attiny85` | ATtiny85 | `avr` | 512 B | 8 KB | 5.00V | 40 mA | 115200 |
+
+## 5. AI Agent Skills (`skills/tinyblood`)
+
+TinyBlood ships a single-page bilingual (Chinese + English) `SKILL.md` package under [`skills/tinyblood/`](../skills/tinyblood/SKILL.md) compatible with **OpenCode, Claude Code, Trae, Antigravity, Kiro, Hermes, Cursor, Codex, Windsurf, Cline, GitHub Copilot**, and any `.agents/skills/` harness:
+
+```bash
+# Universal Agent Skills CLI
+npx skills add ctkqiang/tinyblood --skill tinyblood
+npx skills add ctkqiang/tinyblood --skill tinyblood -a opencode
+npx skills add ctkqiang/tinyblood --skill tinyblood -a claude-code
+npx skills add ctkqiang/tinyblood --skill tinyblood -a trae
+npx skills add ctkqiang/tinyblood --skill tinyblood -a antigravity
+npx skills add ctkqiang/tinyblood --skill tinyblood -a kiro-cli
+
+# Hermes
+hermes skills install github:ctkqiang/tinyblood/skills/tinyblood
+
+# Bundled cross-harness installer script
+./skills/install.sh --harness all
+./skills/install.sh --harness claude-code,opencode,trae,antigravity,kiro,hermes --scope project
+```
+
+See [`skills/README.md`](../skills/README.md) for per-harness project/global paths and `opencode.json` registration.
