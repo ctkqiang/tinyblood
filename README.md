@@ -15,7 +15,7 @@
 <p align="center">
   <strong>English</strong>
   &nbsp;·&nbsp;
-  <a href="./README.en.md">简体中文</a>
+  <a href="./README.zh.md">简体中文</a>
   &nbsp;·&nbsp;
   <a href="https://github.com/ctkqiang/tinyblood/releases/latest">Releases</a>
 </p>
