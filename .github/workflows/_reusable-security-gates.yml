@@ -1,0 +1,41 @@
+name: Reusable Security Gates
+
+on:
+  workflow_call:
+    inputs:
+      audit-mode:
+        description: "Audit mode: diff or full"
+        required: false
+        type: string
+        default: "full"
+      base-sha:
+        description: "Base commit SHA for PR diff audit"
+        required: false
+        type: string
+        default: ""
+      pr-labels:
+        description: "Comma-separated PR labels"
+        required: false
+        type: string
+        default: ""
+
+permissions:
+  contents: read
+
+jobs:
+  security-gates:
+    name: Lockfile SHA & FFI/Capability Gate
+    runs-on: ubuntu-latest
+    timeout-minutes: 10
+    steps:
+      - name: Checkout repository
+        uses: actions/checkout@v4
+        with:
+          fetch-depth: 0
+
+      - name: Run lockfile SHA and FFI/capability security gates
+        uses: ./.github/actions/security-gates
+        with:
+          audit-mode: ${{ inputs.audit-mode }}
+          base-sha: ${{ inputs.base-sha }}
+          pr-labels: ${{ inputs.pr-labels }}

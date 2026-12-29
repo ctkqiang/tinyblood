@@ -14,19 +14,7 @@ jobs:
       - name: Checkout repository
         uses: actions/checkout@v4
 
-      - name: Run fast compiler optimization oracle (-O0 == -O2 == -Os)
-        run: python3 test/codegen/verify_codegen.py --cc clang --oracle-only
-
-      - name: Verify demo firmware structural invariants
-        run: |
-          python3 - <<'PY'
-          import glob, pathlib, sys
-          demos = sorted(glob.glob("demo/*.blood"))
-          if len(demos) < 20:
-              sys.exit(f"Expected >= 20 demos, found {len(demos)}")
-          for path in demos:
-              text = pathlib.Path(path).read_text(encoding="utf-8")
-              if "MonitorSession.new(" not in text or "stage_image(" not in text:
-                  sys.exit(f"Demo missing MonitorSession/stage_image lifecycle: {path}")
-          print(f"Verified {len(demos)} demo firmwares")
-          PY
+      - name: Run shared fast unit and compiler oracle checks
+        env:
+          COMPILER_BIN: clang
+        run: ./ci/jobs/unit_fast.sh

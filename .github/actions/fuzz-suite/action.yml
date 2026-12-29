@@ -1,9 +1,9 @@
 name: "Run Sanitized Differential Fuzz Suite"
-description: "Run ASan/UBSan invariant fuzzing and randomized C11 vs Python 3 differential checks."
+description: "Thin GitHub Actions wrapper delegating to shared ci/jobs/fuzz.sh."
 
 inputs:
   compiler:
-    description: "Compiler binary supporting AddressSanitizer and UndefinedBehaviorSanitizer"
+    description: "Compiler binary supporting sanitizers"
     required: false
     default: "clang"
   seed:
@@ -11,28 +11,22 @@ inputs:
     required: false
     default: "20261229"
   rounds:
-    description: "Number of sanitized C11 invariant fuzz rounds"
+    description: "Sanitized C11 invariant fuzz rounds"
     required: false
     default: "50000"
   diff-seeds:
-    description: "Number of randomized C11 vs Python 3 parity seeds"
+    description: "Randomized C11 vs Python 3 parity seeds"
     required: false
     default: "12"
 
 runs:
   using: "composite"
   steps:
-    - name: Execute differential fuzzing and sanitizers
+    - name: Run shared differential fuzz suite
       shell: bash
       env:
         COMPILER_BIN: ${{ inputs.compiler }}
         FUZZ_SEED: ${{ inputs.seed }}
         FUZZ_ROUNDS: ${{ inputs.rounds }}
         FUZZ_DIFF_SEEDS: ${{ inputs.diff-seeds }}
-      run: |
-        set -euo pipefail
-        python3 test/fuzz/run_fuzz.py \
-          --cc "${COMPILER_BIN}" \
-          --seed "${FUZZ_SEED}" \
-          --rounds "${FUZZ_ROUNDS}" \
-          --diff-seeds "${FUZZ_DIFF_SEEDS}"
+      run: ./ci/jobs/fuzz.sh

@@ -7,6 +7,12 @@ on:
   pull_request:
     branches:
       - develop
+    types:
+      - opened
+      - synchronize
+      - reopened
+      - labeled
+      - unlabeled
   workflow_dispatch:
 
 permissions:
@@ -19,6 +25,13 @@ concurrency:
 jobs:
   verify-repo:
     uses: ./.github/workflows/_reusable-verify-repo.yml
+
+  security-gates:
+    uses: ./.github/workflows/_reusable-security-gates.yml
+    with:
+      audit-mode: ${{ github.event_name == 'pull_request' && 'diff' || 'full' }}
+      base-sha: ${{ github.event.pull_request.base.sha || '' }}
+      pr-labels: ${{ join(github.event.pull_request.labels.*.name, ',') }}
 
   unit-fast:
     uses: ./.github/workflows/_reusable-unit-fast.yml

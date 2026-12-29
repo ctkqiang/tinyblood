@@ -7,6 +7,7 @@ on:
     paths:
       - "docs/**"
       - "demo/*.blood"
+      - "ci/jobs/build_docs.sh"
       - ".github/actions/build-docs/**"
       - ".github/workflows/_reusable-build-docs.yml"
       - ".github/workflows/deploy-docs.yml"
