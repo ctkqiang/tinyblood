@@ -133,7 +133,7 @@ pub fn initial_banner_title() -> str {
     tinyblood.i18n.text(loc, .BannerTitle)
 }`,
     exampleOutputZh: `"TinyBlood 串口监视器、硬件表视图与实时热更新工具链"`,
-    exampleOutputEn: `"TinyBlood 串口监视器、硬件表视图与实时热更新工具链"`,
+    exampleOutputEn: `Locale.Zh -> localized banner string (switch to Locale.En for "TinyBlood Serial Monitor, Hardware Table & Live Reload")`,
     seeAlso: [
       { id: "i18n-locale", label: "Locale" },
       { id: "i18n-toggle-locale", label: "toggle_locale" },

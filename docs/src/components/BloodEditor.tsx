@@ -1,16 +1,19 @@
 import { useMemo, useRef, type KeyboardEvent, type UIEvent } from "react";
+import type { Locale } from "@/data/content";
 import { tokenClass, tokenizeBlood } from "@/lib/highlight";
 
 interface BloodEditorProps {
   value: string;
   onChange: (next: string) => void;
   faultLines?: number[];
+  locale?: Locale;
 }
 
 export function BloodEditor({
   value,
   onChange,
   faultLines = [],
+  locale = "zh",
 }: BloodEditorProps) {
   const preRef = useRef<HTMLPreElement | null>(null);
   const gutterRef = useRef<HTMLDivElement | null>(null);
@@ -48,11 +51,11 @@ export function BloodEditor({
   };
 
   return (
-    <div className="relative flex w-full h-[320px] overflow-hidden bg-[#0c0e14] font-mono text-[13px] leading-6">
+    <div className="relative flex w-full h-[320px] overflow-hidden bg-zinc-50 font-mono text-[13px] leading-6 dark:bg-[#0c0e14]">
       <div
         ref={gutterRef}
         aria-hidden="true"
-        className="w-12 shrink-0 select-none overflow-hidden border-r border-zinc-800/90 bg-[#090b10] px-3 py-3.5 text-right text-zinc-600"
+        className="w-12 shrink-0 select-none overflow-hidden border-r border-border bg-zinc-100/80 px-3 py-3.5 text-right text-zinc-500 dark:border-zinc-800/90 dark:bg-[#090b10] dark:text-zinc-600"
       >
         {lines.map((_, idx) => {
           const lineNo = idx + 1;
@@ -60,7 +63,7 @@ export function BloodEditor({
           return (
             <div
               key={lineNo}
-              className={isFault ? "text-red-400 font-bold" : undefined}
+              className={isFault ? "text-red-600 dark:text-red-400 font-bold" : undefined}
             >
               {lineNo}
             </div>
@@ -94,8 +97,12 @@ export function BloodEditor({
           spellCheck={false}
           autoCapitalize="off"
           autoCorrect="off"
-          aria-label="TinyBlood sandbox code editor"
-          className="absolute inset-0 h-full w-full resize-none overflow-auto bg-transparent p-3.5 font-mono text-[13px] leading-6 text-transparent caret-zinc-100 outline-none whitespace-pre selection:bg-primary/35"
+          aria-label={
+            locale === "zh"
+              ? "TinyBlood 沙盒代码编辑器"
+              : "TinyBlood sandbox code editor"
+          }
+          className="absolute inset-0 h-full w-full resize-none overflow-auto bg-transparent p-3.5 font-mono text-[13px] leading-6 text-transparent caret-zinc-900 dark:caret-zinc-100 outline-none whitespace-pre selection:bg-primary/30"
           style={{ tabSize: 4 }}
         />
       </div>

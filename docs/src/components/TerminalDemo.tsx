@@ -176,7 +176,9 @@ export function TerminalDemo({ locale }: TerminalDemoProps) {
               );
             })}
             <select
-              aria-label="Select target board"
+              aria-label={
+                locale === "zh" ? "选择目标开发板" : "Select target board"
+              }
               value={boardKey}
               onChange={(e) => {
                 setBoardKey(e.target.value as SandboxBoardKey);
@@ -213,22 +215,27 @@ export function TerminalDemo({ locale }: TerminalDemoProps) {
       </CardHeader>
 
       <CardContent className="p-0">
-        <div className="border-b border-border bg-[#0c0e14] text-zinc-100">
-          <div className="flex flex-wrap items-center justify-between gap-2 border-b border-zinc-800/90 bg-[#12151f] px-4 py-2.5">
-            <div className="flex items-center gap-2 text-xs text-zinc-200 font-mono">
+        <div className="border-b border-border bg-zinc-50 text-zinc-900 dark:bg-[#0c0e14] dark:text-zinc-100">
+          <div className="flex flex-wrap items-center justify-between gap-2 border-b border-border bg-zinc-100/90 px-4 py-2.5 dark:border-zinc-800/90 dark:bg-[#12151f]">
+            <div className="flex items-center gap-2 text-xs text-zinc-700 dark:text-zinc-200 font-mono">
               <TerminalSquare className="size-3.5 text-primary" />
               <span>sandbox.blood</span>
               <Badge variant="secondary" className="font-mono text-[10px] py-0">
                 Blood
               </Badge>
             </div>
-            <span className="text-xs text-zinc-400">
+            <span className="text-xs text-zinc-500 dark:text-zinc-400">
               {locale === "zh"
                 ? "可直接修改电压（如 4950）或 Flash（如 20971520）并点击运行"
                 : "Edit voltage (e.g. 4950) or Flash bytes (e.g. 20971520) and click Run"}
             </span>
           </div>
-          <BloodEditor value={code} onChange={setCode} faultLines={faultLines} />
+          <BloodEditor
+            value={code}
+            onChange={setCode}
+            faultLines={faultLines}
+            locale={locale}
+          />
         </div>
 
         <div className="p-4 sm:p-6">
@@ -265,8 +272,8 @@ export function TerminalDemo({ locale }: TerminalDemoProps) {
             </TabsList>
 
             <TabsContent value="logs">
-              <div className="rounded-xl border border-zinc-800 bg-[#0c0e14] font-mono text-xs text-zinc-200 overflow-hidden">
-                <div className="flex flex-wrap items-center justify-between gap-2 border-b border-zinc-800/90 bg-[#12151f] px-4 py-2 text-zinc-400">
+              <div className="rounded-xl border border-border bg-zinc-50 font-mono text-xs text-zinc-800 overflow-hidden dark:border-zinc-800 dark:bg-[#0c0e14] dark:text-zinc-200">
+                <div className="flex flex-wrap items-center justify-between gap-2 border-b border-border bg-zinc-100/90 px-4 py-2 text-zinc-600 dark:border-zinc-800/90 dark:bg-[#12151f] dark:text-zinc-400">
                   <span>
                     [{result.runId}] {result.board.name} ({result.board.arch}) · rev #{result.revision}
                   </span>
@@ -283,7 +290,7 @@ export function TerminalDemo({ locale }: TerminalDemoProps) {
                       : "No ingest_line calls found in sandbox code."}
                   </div>
                 ) : (
-                  <div className="divide-y divide-zinc-800/60">
+                  <div className="divide-y divide-border/70 dark:divide-zinc-800/60">
                     {result.logs.map((row) => {
                       const ramPct = Math.floor((row.sram * 100) / result.board.sramBytes);
                       const flashPct = Math.floor((row.flash * 100) / result.board.flashBytes);
@@ -294,7 +301,7 @@ export function TerminalDemo({ locale }: TerminalDemoProps) {
                       return (
                         <div
                           key={`${row.seq}-${row.ms}`}
-                          className="flex flex-col gap-1 px-4 py-2.5 sm:flex-row sm:items-center sm:justify-between hover:bg-zinc-900/50"
+                          className="flex flex-col gap-1 px-4 py-2.5 sm:flex-row sm:items-center sm:justify-between hover:bg-zinc-100/80 dark:hover:bg-zinc-900/50"
                         >
                           <div className="flex flex-wrap items-center gap-2 min-w-0">
                             <span className="text-zinc-500">
@@ -303,26 +310,26 @@ export function TerminalDemo({ locale }: TerminalDemoProps) {
                             <span
                               className={`rounded px-1.5 py-0.5 text-[10px] font-semibold ${
                                 row.level === "INFO"
-                                  ? "bg-emerald-500/15 text-emerald-300"
+                                  ? "bg-emerald-500/15 text-emerald-700 dark:text-emerald-300"
                                   : row.level === "WARN" || row.level === "ERROR"
-                                    ? "bg-amber-500/15 text-amber-300"
-                                    : "bg-sky-500/15 text-sky-300"
+                                    ? "bg-amber-500/15 text-amber-800 dark:text-amber-300"
+                                    : "bg-sky-500/15 text-sky-700 dark:text-sky-300"
                               }`}
                             >
                               {row.level}
                             </span>
-                            <span className="text-zinc-400">{row.source}</span>
-                            <span className="text-zinc-100 break-all">{row.message}</span>
+                            <span className="text-zinc-500 dark:text-zinc-400">{row.source}</span>
+                            <span className="text-zinc-900 dark:text-zinc-100 break-all">{row.message}</span>
                           </div>
                           <div className="flex flex-wrap items-center gap-2 shrink-0 text-[11px]">
-                            <span className="rounded bg-amber-500/10 px-2 py-0.5 text-amber-300">
+                            <span className="rounded bg-amber-500/10 px-2 py-0.5 text-amber-800 dark:text-amber-300">
                               {ramLabel} {row.sram}/{result.board.sramBytes}B ({ramPct}%) {sramSign}
                             </span>
-                            <span className="rounded bg-zinc-800 px-2 py-0.5 text-zinc-300">
+                            <span className="rounded bg-zinc-200/80 px-2 py-0.5 text-zinc-700 dark:bg-zinc-800 dark:text-zinc-300">
                               {flashLabel} {formatBytesHuman(row.flash)} ({flashPct}%) {flashSign}
                             </span>
                             {row.highMem && (
-                              <span className="rounded bg-red-500/20 px-1.5 py-0.5 text-red-300 font-semibold">
+                              <span className="rounded bg-red-500/15 px-1.5 py-0.5 text-red-700 dark:bg-red-500/20 dark:text-red-300 font-semibold">
                                 {locale === "zh" ? "高内存告警" : "HIGH-MEM"}
                               </span>
                             )}
@@ -523,9 +530,9 @@ export function TerminalDemo({ locale }: TerminalDemoProps) {
                   {result.faults.map((fault, idx) => (
                     <div
                       key={`${fault.kind}-${fault.line}-${idx}`}
-                      className="rounded-xl border border-red-500/40 bg-[#0c0e14] p-4 font-mono text-xs leading-6 text-zinc-100 overflow-x-auto"
+                      className="rounded-xl border border-red-500/40 bg-red-50/70 p-4 font-mono text-xs leading-6 text-zinc-900 overflow-x-auto dark:bg-[#0c0e14] dark:text-zinc-100"
                     >
-                      <div className="text-red-400 font-semibold">
+                      <div className="text-red-700 dark:text-red-400 font-semibold">
                         {fault.kind === "FlashOverflow"
                           ? locale === "zh"
                             ? "[已拦截烧录] 致命错误：闪存容量溢出"
@@ -538,16 +545,16 @@ export function TerminalDemo({ locale }: TerminalDemoProps) {
                               ? "[硬件告警] 引脚电压超过芯片耐压上限"
                               : "[Hardware Alert] Pin Voltage Exceeds Board Tolerance"}
                       </div>
-                      <div className="text-zinc-300 mt-1.5">
+                      <div className="text-zinc-700 dark:text-zinc-300 mt-1.5">
                         {locale === "zh" ? "出错源码定位" : "Exact Fault Location"}: {fault.file}:{fault.line}
                       </div>
-                      <div className="text-amber-300 mt-1">
+                      <div className="text-amber-800 dark:text-amber-300 mt-1">
                         {`  ${fault.line} | ${fault.sourceCode}`}
                       </div>
-                      <div className="text-red-400">
+                      <div className="text-red-600 dark:text-red-400">
                         {`     | ${"^".repeat(Math.min(54, Math.max(6, fault.sourceCode.length)))}`}
                       </div>
-                      <div className="text-zinc-200 mt-1.5">
+                      <div className="text-zinc-800 dark:text-zinc-200 mt-1.5">
                         {locale === "zh" ? "实际占用 / 设备上限" : "Required / Limit"}: {fault.usedLabel} /{" "}
                         {fault.limitLabel} | {locale === "zh" ? "超出" : "Excess"}: {fault.excessLabel}
                       </div>

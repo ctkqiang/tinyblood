@@ -133,7 +133,11 @@ export function AgentSkillsSection({ locale }: AgentSkillsSectionProps) {
             </div>
 
             <CodeBlock
-              label={`${active.name} install`}
+              label={
+                locale === "zh"
+                  ? `${active.name} 安装命令`
+                  : `${active.name} install`
+              }
               code={active.command}
               copyText={t.copy}
               copiedText={t.copied}

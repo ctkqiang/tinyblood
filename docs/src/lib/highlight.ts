@@ -166,20 +166,20 @@ export function tokenizeBlood(source: string): HighlightToken[] {
 export function tokenClass(kind: TokenKind): string {
   switch (kind) {
     case "keyword":
-      return "text-rose-400 font-medium";
+      return "text-rose-700 dark:text-rose-400 font-medium";
     case "type":
-      return "text-sky-300";
+      return "text-sky-700 dark:text-sky-300";
     case "variant":
-      return "text-fuchsia-400";
+      return "text-fuchsia-700 dark:text-fuchsia-400";
     case "string":
-      return "text-emerald-300";
+      return "text-emerald-700 dark:text-emerald-300";
     case "number":
-      return "text-amber-300";
+      return "text-amber-700 dark:text-amber-300";
     case "function":
-      return "text-indigo-300";
+      return "text-indigo-700 dark:text-indigo-300";
     case "punctuation":
-      return "text-zinc-400";
+      return "text-zinc-500 dark:text-zinc-400";
     case "plain":
-      return "text-zinc-100";
+      return "text-zinc-900 dark:text-zinc-100";
   }
 }

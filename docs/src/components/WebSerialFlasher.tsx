@@ -479,7 +479,9 @@ export function WebSerialFlasher({ locale }: WebSerialFlasherProps) {
                   rel="noreferrer"
                   className="inline-flex items-center gap-1 rounded-full border border-border bg-background px-2.5 py-0.5 text-xs font-mono text-foreground hover:border-primary"
                 >
-                  <span>Release {releaseTag}</span>
+                  <span>
+                    {locale === "zh" ? `发布版本 ${releaseTag}` : `Release ${releaseTag}`}
+                  </span>
                   <ExternalLink className="size-3" />
                 </a>
               )}
@@ -633,11 +635,13 @@ export function WebSerialFlasher({ locale }: WebSerialFlasherProps) {
         </div>
 
         {showSource && (
-          <div className="overflow-hidden rounded-xl border border-zinc-800 bg-[#0c0e14]">
-            <div className="flex items-center justify-between border-b border-zinc-800 bg-[#12151f] px-4 py-2 font-mono text-xs text-zinc-300">
+          <div className="overflow-hidden rounded-xl border border-border bg-zinc-50 dark:border-zinc-800 dark:bg-[#0c0e14]">
+            <div className="flex items-center justify-between border-b border-border bg-zinc-100/90 px-4 py-2 font-mono text-xs text-zinc-700 dark:border-zinc-800 dark:bg-[#12151f] dark:text-zinc-300">
               <span>{selectedDemo.path}</span>
               <span className="text-zinc-500">
-                {selectedDemo.source.split("\n").length} lines
+                {locale === "zh"
+                  ? `${selectedDemo.source.split("\n").length} 行`
+                  : `${selectedDemo.source.split("\n").length} lines`}
               </span>
             </div>
             <pre className="max-h-[260px] overflow-auto p-4 font-mono text-xs leading-6 whitespace-pre">
@@ -659,7 +663,11 @@ export function WebSerialFlasher({ locale }: WebSerialFlasherProps) {
               {locale === "zh" ? "2. 目标开发板" : "2. Target Board"}
             </label>
             <select
-              aria-label="Target board for WebSerial flash"
+              aria-label={
+                locale === "zh"
+                  ? "选择 WebSerial 烧录目标开发板"
+                  : "Target board for WebSerial flash"
+              }
               value={boardKey}
               onChange={(e) => setBoardKey(e.target.value as SandboxBoardKey)}
               className="h-9 w-full rounded-lg border border-border bg-background px-3 font-mono text-xs text-foreground outline-none focus:border-primary cursor-pointer"
@@ -677,7 +685,7 @@ export function WebSerialFlasher({ locale }: WebSerialFlasherProps) {
               {locale === "zh" ? "波特率" : "Baud Rate"}
             </label>
             <select
-              aria-label="Serial baud rate"
+              aria-label={locale === "zh" ? "串口波特率" : "Serial baud rate"}
               value={baudRate}
               onChange={(e) => setBaudRate(Number(e.target.value))}
               className="h-9 w-full rounded-lg border border-border bg-background px-3 font-mono text-xs text-foreground outline-none focus:border-primary cursor-pointer"
@@ -783,12 +791,12 @@ export function WebSerialFlasher({ locale }: WebSerialFlasherProps) {
           </div>
         </div>
 
-        <div className="rounded-xl border border-zinc-800 bg-[#0c0e14] font-mono text-xs text-zinc-200 overflow-hidden">
-          <div className="flex flex-wrap items-center justify-between gap-2 border-b border-zinc-800 bg-[#12151f] px-4 py-2 text-zinc-400">
+        <div className="rounded-xl border border-border bg-zinc-50 font-mono text-xs text-zinc-800 overflow-hidden dark:border-zinc-800 dark:bg-[#0c0e14] dark:text-zinc-200">
+          <div className="flex flex-wrap items-center justify-between gap-2 border-b border-border bg-zinc-100/90 px-4 py-2 text-zinc-600 dark:border-zinc-800 dark:bg-[#12151f] dark:text-zinc-400">
             <div className="flex items-center gap-2">
               <span
                 className={`size-2 rounded-full ${
-                  monitorOpen ? "bg-emerald-400" : flashing ? "bg-amber-400" : "bg-zinc-600"
+                  monitorOpen ? "bg-emerald-500 dark:bg-emerald-400" : flashing ? "bg-amber-500 dark:bg-amber-400" : "bg-zinc-400 dark:bg-zinc-600"
                 }`}
               />
               <span>
@@ -802,7 +810,7 @@ export function WebSerialFlasher({ locale }: WebSerialFlasherProps) {
                 <button
                   type="button"
                   onClick={() => void handleResetDevice()}
-                  className="inline-flex items-center gap-1 rounded px-2 py-0.5 text-[11px] text-zinc-300 hover:bg-zinc-800 cursor-pointer"
+                  className="inline-flex items-center gap-1 rounded px-2 py-0.5 text-[11px] text-zinc-700 hover:bg-zinc-200/80 dark:text-zinc-300 dark:hover:bg-zinc-800 cursor-pointer"
                 >
                   <RotateCw className="size-3" />
                   {locale === "zh" ? "复位设备" : "Reset"}
@@ -812,7 +820,7 @@ export function WebSerialFlasher({ locale }: WebSerialFlasherProps) {
                 <button
                   type="button"
                   onClick={() => setConsoleLines([])}
-                  className="inline-flex items-center gap-1 rounded px-2 py-0.5 text-[11px] text-zinc-400 hover:bg-zinc-800 hover:text-zinc-100 cursor-pointer"
+                  className="inline-flex items-center gap-1 rounded px-2 py-0.5 text-[11px] text-zinc-600 hover:bg-zinc-200/80 hover:text-zinc-900 dark:text-zinc-400 dark:hover:bg-zinc-800 dark:hover:text-zinc-100 cursor-pointer"
                 >
                   <Trash2 className="size-3" />
                   {locale === "zh" ? "清空" : "Clear"}
@@ -834,10 +842,10 @@ export function WebSerialFlasher({ locale }: WebSerialFlasherProps) {
                   key={idx}
                   className={`break-all ${
                     line.includes("TX |")
-                      ? "text-sky-300"
+                      ? "text-sky-700 dark:text-sky-300"
                       : line.includes("RX |")
-                        ? "text-emerald-300"
-                        : "text-zinc-200"
+                        ? "text-emerald-700 dark:text-emerald-300"
+                        : "text-zinc-800 dark:text-zinc-200"
                   }`}
                 >
                   {line}
@@ -849,7 +857,7 @@ export function WebSerialFlasher({ locale }: WebSerialFlasherProps) {
 
           <form
             onSubmit={(e) => void handleSendSerial(e)}
-            className="flex items-center gap-2 border-t border-zinc-800 bg-[#12151f] p-2.5"
+            className="flex items-center gap-2 border-t border-border bg-zinc-100/90 p-2.5 dark:border-zinc-800 dark:bg-[#12151f]"
           >
             <input
               type="text"
@@ -865,7 +873,7 @@ export function WebSerialFlasher({ locale }: WebSerialFlasherProps) {
                     ? "打开串口监视器后可直接向设备发送指令"
                     : "Open Serial Monitor to send commands to device"
               }
-              className="h-8 flex-1 rounded-md border border-zinc-800 bg-zinc-950 px-3 font-mono text-xs text-zinc-100 placeholder:text-zinc-600 outline-none focus:border-primary disabled:opacity-50"
+              className="h-8 flex-1 rounded-md border border-border bg-background px-3 font-mono text-xs text-foreground placeholder:text-muted-foreground outline-none focus:border-primary disabled:opacity-50 dark:border-zinc-800 dark:bg-zinc-950 dark:text-zinc-100 dark:placeholder:text-zinc-600"
             />
             <Button
               type="submit"

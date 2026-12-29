@@ -608,7 +608,7 @@ export function ApiReference({ locale }: ApiReferenceProps) {
             {query && (
               <button
                 type="button"
-                aria-label="Clear search"
+                aria-label={locale === "zh" ? "清除搜索" : "Clear search"}
                 onClick={() => setQuery("")}
                 className="absolute right-2.5 top-1/2 -translate-y-1/2 rounded p-0.5 text-muted-foreground hover:bg-muted hover:text-foreground cursor-pointer"
               >
