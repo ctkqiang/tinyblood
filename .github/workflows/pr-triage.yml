@@ -1,0 +1,230 @@
+name: PR Triage & Auto-Assign
+
+on:
+  pull_request_target:
+    branches:
+      - dev
+      - develop
+      - main
+    types:
+      - opened
+      - reopened
+      - synchronize
+      - ready_for_review
+
+permissions:
+  contents: read
+  pull-requests: write
+  issues: write
+
+concurrency:
+  group: pr-triage-${{ github.event.pull_request.number }}
+  cancel-in-progress: true
+
+jobs:
+  triage-and-assign:
+    name: Auto-Label, Assign Reviewer & Review Checklist
+    runs-on: ubuntu-latest
+    timeout-minutes: 10
+    steps:
+      - name: Triage PR, auto-label, assign reviewer, and comment
+        uses: actions/github-script@v7
+        with:
+          script: |
+            const pr = context.payload.pull_request;
+            const { owner, repo } = context.repo;
+            const pull_number = pr.number;
+            const maintainer = "ctkqiang";
+
+            const files = await github.paginate(github.rest.pulls.listFiles, {
+              owner,
+              repo,
+              pull_number,
+              per_page: 100,
+            });
+
+            const areaRules = [
+              ["firmware", /^(?:monitor|logger|package\.blood)/],
+              ["i18n", /^i18n\//],
+              ["demo", /^demo\//],
+              ["docs", /^docs\//],
+              ["benchmark", /^benchmark\//],
+              ["skills", /^skills\//],
+              ["tests", /^test\//],
+              ["ci-cd", /^(?:\.github\/|\.gitlab-ci\.yml|ci\/)/],
+              ["security", /^(?:SECURITY\.md|ci\/capability-allowlist\.json|ci\/lockfiles\.sha256|ci\/jobs\/(?:audit_ffi_capabilities|verify_lockfiles)\.py)/],
+            ];
+
+            const labelsToAdd = new Set(["triage/needs-review"]);
+            let totalChanges = 0;
+            let touchesSecuritySensitive = false;
+            let hasTestFileOutsideTestDir = false;
+
+            for (const f of files) {
+              totalChanges += (f.additions || 0) + (f.deletions || 0);
+              for (const [label, regex] of areaRules) {
+                if (regex.test(f.filename)) {
+                  labelsToAdd.add(label);
+                }
+              }
+              if (/^(?:docs\/package-lock\.json|ci\/capability-allowlist\.json|ci\/lockfiles\.sha256|\.github\/|ci\/)/.test(f.filename)) {
+                touchesSecuritySensitive = true;
+              }
+              const baseName = f.filename.split("/").pop() || "";
+              if (!f.filename.startsWith("test/") && /test/i.test(baseName)) {
+                hasTestFileOutsideTestDir = true;
+              }
+            }
+
+            if (touchesSecuritySensitive) {
+              labelsToAdd.add("security-review-needed");
+            }
+
+            let sizeLabel = "size/XS";
+            if (totalChanges > 1000) sizeLabel = "size/XL";
+            else if (totalChanges > 400) sizeLabel = "size/L";
+            else if (totalChanges > 150) sizeLabel = "size/M";
+            else if (totalChanges > 40) sizeLabel = "size/S";
+            labelsToAdd.add(sizeLabel);
+
+            const labelPalette = {
+              "triage/needs-review": { color: "fbca04", description: "Awaiting maintainer triage and review" },
+              "security-review-needed": { color: "b60205", description: "Touches lockfiles, CI, or FFI/capability boundaries" },
+              firmware: { color: "d93f0b", description: "Embedded Blood core firmware modules" },
+              i18n: { color: "0e8a16", description: "Bilingual Chinese/English localization" },
+              demo: { color: "1d76db", description: "Board demo firmware projects" },
+              docs: { color: "0075ca", description: "Documentation site and references" },
+              benchmark: { color: "5319e7", description: "Multi-language benchmark suite" },
+              skills: { color: "006b75", description: "AI agent skill packs" },
+              tests: { color: "c5def5", description: "Test suites, fuzzing, and codegen baselines" },
+              "ci-cd": { color: "bfdadc", description: "GitHub Actions and GitLab CI pipelines" },
+              security: { color: "b60205", description: "Security policy and supply-chain gates" },
+              "size/XS": { color: "0e8a16", description: "Tiny PR (<= 40 lines)" },
+              "size/S": { color: "70c24b", description: "Small PR (41-150 lines)" },
+              "size/M": { color: "fbca04", description: "Medium PR (151-400 lines)" },
+              "size/L": { color: "e99695", description: "Large PR (401-1000 lines)" },
+              "size/XL": { color: "b60205", description: "Extra large PR (> 1000 lines)" },
+            };
+
+            const existingRepoLabels = await github.paginate(github.rest.issues.listLabelsForRepo, {
+              owner,
+              repo,
+              per_page: 100,
+            });
+            const existingNames = new Set(existingRepoLabels.map((l) => l.name));
+
+            for (const name of labelsToAdd) {
+              if (!existingNames.has(name)) {
+                const meta = labelPalette[name] || { color: "ededed", description: "Automated triage label" };
+                try {
+                  await github.rest.issues.createLabel({ owner, repo, name, ...meta });
+                } catch (_) {}
+              }
+            }
+
+            const currentLabels = (pr.labels || []).map((l) => l.name);
+            for (const oldLabel of currentLabels) {
+              if (oldLabel.startsWith("size/") && oldLabel !== sizeLabel) {
+                try {
+                  await github.rest.issues.removeLabel({ owner, repo, issue_number: pull_number, name: oldLabel });
+                } catch (_) {}
+              }
+            }
+
+            await github.rest.issues.addLabels({
+              owner,
+              repo,
+              issue_number: pull_number,
+              labels: Array.from(labelsToAdd),
+            });
+
+            const existingAssignees = (pr.assignees || []).map((a) => a.login);
+            if (!existingAssignees.includes(maintainer)) {
+              try {
+                await github.rest.issues.addAssignees({
+                  owner,
+                  repo,
+                  issue_number: pull_number,
+                  assignees: [maintainer],
+                });
+              } catch (_) {}
+            }
+
+            const prAuthor = pr.user ? pr.user.login : "";
+            if (prAuthor && prAuthor.toLowerCase() !== maintainer.toLowerCase() && !pr.draft) {
+              try {
+                await github.rest.pulls.requestReviewers({
+                  owner,
+                  repo,
+                  pull_number,
+                  reviewers: [maintainer],
+                });
+              } catch (_) {}
+            }
+
+            const titlePattern = /^(?:\[ai-assisted\]\s+)?(?:feat|fix|docs|style|refactor|perf|test|build|ci|chore|revert)\([a-z0-9._/-]+\):\s+.+/;
+            const titleOk = titlePattern.test(pr.title || "");
+            const isReleaseTrain = (pr.head && pr.head.ref === "dev") || currentLabels.includes("release-train");
+            const directToMainWarning = pr.base && pr.base.ref === "main" && !isReleaseTrain;
+
+            const warnings = [];
+            if (!titleOk) {
+              warnings.push("- PR 标题未符合带作用域的 Conventional Commits 规范（例如 `feat(monitor): ...`）。 / PR title should follow scoped Conventional Commits (e.g. `feat(monitor): ...`).");
+            }
+            if (directToMainWarning) {
+              warnings.push("- 日常开发 PR 请优先提交至 `dev` 分支，`main` 仅接受双周发布列车或紧急修复合并。 / Daily PRs should target `dev`; `main` is reserved for the bi-weekly release train and hotfixes.");
+            }
+            if (touchesSecuritySensitive) {
+              warnings.push("- 此 PR 修改了锁文件、CI 或安全能力边界，需维护者添加 `security-reviewed` 标签后方可合入。 / This PR modifies lockfiles, CI, or capability boundaries and requires maintainer `security-reviewed` sign-off.");
+            }
+            if (hasTestFileOutsideTestDir) {
+              warnings.push("- 检测到含 `test` 关键字的文件位于 `test/` 目录外，请移入 `test/`。 / A file containing `test` in its name was detected outside `test/`; please move it under `test/`.");
+            }
+
+            const marker = "<!-- tinyblood-pr-triage -->";
+            const summaryLines = [
+              marker,
+              "### TinyBlood PR 自动分拣与审查清单 / Automated PR Triage",
+              "",
+              `- **目标分支 / Base**: \`${pr.base.ref}\` ← \`${pr.head.ref}\``,
+              `- **变更规模 / Size**: \`${sizeLabel}\` (${files.length} files, ${totalChanges} lines changed)`,
+              `- **自动标签 / Labels**: ${Array.from(labelsToAdd).sort().map((l) => `\`${l}\``).join(", ")}`,
+              `- **审查负责人 / Maintainer**: @${maintainer}`,
+            ];
+
+            if (warnings.length > 0) {
+              summaryLines.push("", "#### 需要注意 / Attention Required", ...warnings);
+            } else {
+              summaryLines.push("", "前置规范检查全部通过，等待 CodeQL 与 CI 门禁完成。 / Pre-checks passed; waiting for CodeQL and CI gates.");
+            }
+
+            const body = summaryLines.join("\n") + "\n";
+            const comments = await github.paginate(github.rest.issues.listComments, {
+              owner,
+              repo,
+              issue_number: pull_number,
+            });
+            const existingComment = comments.find((c) => c.body && c.body.includes(marker));
+            if (existingComment) {
+              await github.rest.issues.updateComment({
+                owner,
+                repo,
+                comment_id: existingComment.id,
+                body,
+              });
+            } else {
+              await github.rest.issues.createComment({
+                owner,
+                repo,
+                issue_number: pull_number,
+                body,
+              });
+            }
+
+      - name: Add PR to GitHub Project (optional)
+        if: vars.TINYBLOOD_PROJECT_URL != ''
+        continue-on-error: true
+        uses: actions/add-to-project@v1
+        with:
+          project-url: ${{ vars.TINYBLOOD_PROJECT_URL }}
+          github-token: ${{ secrets.PROJECTS_TOKEN }}

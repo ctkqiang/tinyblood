@@ -1,0 +1,53 @@
+name: 缺陷反馈 / Bug Report
+description: 反馈 TinyBlood 固件核心、串口监视器、容量校验或示例中的异常行为 / Report a bug in TinyBlood core, serial monitor, budget guards, or demos
+title: "fix(scope): "
+labels:
+  - bug
+  - triage
+body:
+  - type: markdown
+    attributes:
+      value: |
+        请完整填写以下硬件与复现信息。空白或广告灌水议题将被自动关闭并锁定。
+        Please fill in the hardware and reproduction fields below. Empty or spam submissions are automatically closed and locked.
+  - type: dropdown
+    id: board
+    attributes:
+      label: 目标开发板 / Target Board
+      options:
+        - ESP8266 (NodeMCU / Wemos D1 Mini)
+        - ESP32 / ESP32-S3 / ESP32-C3 / ESP32-C6
+        - Arduino Uno / Nano / Mega 2560 / Micro
+        - Raspberry Pi Pico / Pico W / Pico 2
+        - STM32F103 Blue Pill / STM32F411 Black Pill / Nucleo
+        - Adafruit Feather M4 / Feather ESP32
+        - Teensy 4.1
+        - ATtiny85
+        - Host Simulator / Docs / CLI
+    validations:
+      required: true
+  - type: input
+    id: version
+    attributes:
+      label: TinyBlood 与 Blood 版本 / TinyBlood & Blood Version
+      placeholder: "tinyblood v0.1.0 / blood 0.x / macOS 15 or Ubuntu 24.04"
+    validations:
+      required: true
+  - type: textarea
+    id: description
+    attributes:
+      label: 问题描述与复现步骤 / Description & Reproduction Steps
+      description: 清晰描述预期行为、实际行为以及最小复现步骤。
+      placeholder: |
+        1. 运行命令 / Command executed...
+        2. 预期结果 / Expected behavior...
+        3. 实际结果 / Actual behavior...
+    validations:
+      required: true
+  - type: textarea
+    id: logs
+    attributes:
+      label: 串口日志或错误输出 / Serial Output or Error Logs
+      render: text
+    validations:
+      required: false

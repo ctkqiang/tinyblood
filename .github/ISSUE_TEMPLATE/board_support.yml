@@ -1,0 +1,29 @@
+name: 新增开发板支持 / Board Support Request
+description: 申请为新的微控制器或开发板添加规格配置与示例 / Request a new MCU or board profile in monitor/board.blood
+title: "feat(board): add support for "
+labels:
+  - board-support
+  - enhancement
+  - triage
+body:
+  - type: input
+    id: mcu
+    attributes:
+      label: 芯片型号与架构 / MCU & Architecture
+      placeholder: "e.g. STM32H743 (ARM Cortex-M7) / ESP32-H2 (RISC-V)"
+    validations:
+      required: true
+  - type: input
+    id: memory
+    attributes:
+      label: Flash 与 SRAM 上限 / Flash & SRAM Ceilings
+      placeholder: "e.g. Flash: 2048 KB, SRAM: 512 KB, Logic: 3.3V"
+    validations:
+      required: true
+  - type: textarea
+    id: details
+    attributes:
+      label: 烧录工具链与外设说明 / Uploader Toolchain & Peripheral Notes
+      placeholder: 说明官方烧录工具、串口波特率及核心引脚约束。 / Describe uploader tool, default baud rate, and pin voltage limits.
+    validations:
+      required: true

@@ -1,0 +1,8 @@
+blank_issues_enabled: false
+contact_links:
+  - name: 安全漏洞私密报告 / Private Security Vulnerability Report
+    url: https://github.com/ctkqiang/tinyblood/security/advisories/new
+    about: 请勿在公开 Issue 中披露安全漏洞；请通过 GitHub 私有安全公告提交。 / Do not disclose vulnerabilities publicly; use GitHub Private Vulnerability Reporting.
+  - name: TinyBlood 官方文档 / Documentation & Playground
+    url: https://tinyblood-docs.pages.dev/
+    about: 安装指南、20 款开发板规格、API 参考与在线硬件沙盒。 / Installation guide, 20 board profiles, API reference, and live sandbox.
