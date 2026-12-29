@@ -67,12 +67,13 @@ pub fn configure_english_logger() -> tinyblood.logger.FirmwareLogger {
     StatusOk, StatusOverVoltage,
     DiagHeaderFlashOverflow, DiagHeaderSramOverflow, DiagHeaderOverVoltage,
     DiagHeaderInvalidPin, DiagHeaderBusFault,
-    DiagLocationLabel, DiagUsageLabel, DiagExcessLabel, DiagDeviceDangerNotice,
+    DiagLocationLabel, DiagUsageLabel, DiagExcessLabel,
+    DiagDeviceDangerNotice, DiagOverVoltageDangerNotice,
 }`,
     summaryZh:
-      "穷尽式强类型文案键枚举（共 55 个变体），覆盖监视器、内存报告、硬件表格与故障诊断全部可见字符串。与 tinyblood.i18n.text() 配合，确保中英文翻译在编译期始终同步无遗漏。",
+      "穷尽式强类型文案键枚举（共 56 个变体），覆盖监视器、内存报告、硬件表格与故障诊断全部可见字符串。与 tinyblood.i18n.text() 配合，确保中英文翻译在编译期始终同步无遗漏。",
     summaryEn:
-      "Exhaustive typed message key enum (55 variants) covering every user-visible string across monitor banners, memory reports, hardware tables, and diagnostics. Paired with tinyblood.i18n.text() for compile-time translation safety.",
+      "Exhaustive typed message key enum (56 variants) covering every user-visible string across monitor banners, memory reports, hardware tables, and diagnostics. Paired with tinyblood.i18n.text() for compile-time translation safety.",
     variants: [
       {
         name: "BannerTitle .. QuitHint",
@@ -232,7 +233,7 @@ pub fn session_tag(session: tinyblood.monitor.MonitorSession) -> str {
         name: "key",
         type: "MessageKey",
         passing: "read",
-        constraint: "55 MessageKey variants",
+        constraint: "56 MessageKey variants",
         descZh: "待解析的强类型词条键。",
         descEn: "Typed localization key to look up.",
       },

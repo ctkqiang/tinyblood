@@ -43,10 +43,8 @@ export const API_MONITOR_DOCS: ApiDocItem[] = [
       { name: "events", type: "Vec<MonitorEvent>", visibility: "pub", descZh: "只追加的事件溯源审计流，构造时即包含第 1 条 SessionStarted 事件。", descEn: "Append-only event-sourcing log initialized with SessionStarted." },
       { name: "running", type: "bool", visibility: "pub", descZh: "交互主循环控制标志；初始为 true，handle_input(\"q\") 后置为 false。", descEn: "Interactive loop active flag; initialized to true and cleared when Quit is handled." },
     ],
-    example: `namespace app.motor_session
-
-pub fn main() fails { std.sys.IoError } {
-    provide { std.sys.Host, tinyblood.monitor.SimUploader } {
+    example: `pub fn run_motor_session() -> str {
+    provide { std.sys.Clock.Fixed, tinyblood.monitor.SimUploader } {
         let session = tinyblood.monitor.MonitorSession.new(
             "motor-ctrl",
             .Esp32C3,
@@ -59,7 +57,7 @@ pub fn main() fails { std.sys.IoError } {
         )
         let log_line = session.ingest_line(.Info, "motor.blood", 27, 41264, 312400, "PWM DUTY 75%")
         let reload_step = session.handle_input("r")
-        std.sys.Stdio.write_out("\${session.hardware_table()}\\n\${log_line}\\n\${reload_step.output}\\n")?
+        "\${session.hardware_table()}\\n\${log_line}\\n\${reload_step.output}"
     }
 }`,
     seeAlso: [
@@ -74,7 +72,11 @@ pub fn main() fails { std.sys.IoError } {
         name: "MonitorSession.new",
         shortDescZh: "创建会话并初始化默认波特率、日志器与 SessionStarted 事件",
         shortDescEn: "Creates a session initialized with board baud, default logger, and SessionStarted",
-        signature: "pub fn MonitorSession.new(firmware: str, board: BoardTarget, port: str) -> MonitorSession",
+        signature: `pub fn MonitorSession.new(
+    firmware: str,
+    board: BoardTarget,
+    port: str,
+) -> MonitorSession`,
         summaryZh: "构造一个新的串口监视器会话，绑定目标开发板的硬件规格与默认波特率。",
         summaryEn: "Constructs a new MonitorSession bound to the target board's hardware specifications and default baud rate.",
         behaviorZh: "调用 board.spec() 读取 default_baud，创建默认中文 FirmwareLogger（高内存阈值 80%），将 revision 设为 1、running 设为 true、staged 设为 .None，并立即向 events 推入 MonitorEvent.SessionStarted。",
@@ -89,14 +91,17 @@ pub fn main() fails { std.sys.IoError } {
           descZh: "可直接使用的活跃会话实例，session.events.len() == 1，session.revision == 1。",
           descEn: "Active MonitorSession instance with session.events.len() == 1 and session.revision == 1.",
         },
-        example: `let session = tinyblood.monitor.MonitorSession.new(
-    "wifi-scanner",
-    .Esp8266,
-    "/dev/cu.usbserial-1410",
-)
-assert session.baud == 115200
-assert session.revision == 1
-assert session.running`,
+        example: `pub fn create_wifi_session() -> tinyblood.monitor.MonitorSession {
+    let session = tinyblood.monitor.MonitorSession.new(
+        "wifi-scanner",
+        .Esp8266,
+        "/dev/cu.usbserial-1410",
+    )
+    assert session.baud == 115200
+    assert session.revision == 1
+    assert session.running
+    session
+}`,
         seeAlso: [
           { id: "monitor-board-target", label: "BoardTarget" },
           { id: "monitor-event", label: "MonitorEvent" },
@@ -107,7 +112,9 @@ assert session.running`,
         name: "MonitorSession.locale",
         shortDescZh: "获取当前会话生效的输出语言（.Zh 或 .En）",
         shortDescEn: "Returns the active output locale (.Zh or .En)",
-        signature: "pub fn MonitorSession.locale(session: MonitorSession) -> tinyblood.i18n.Locale",
+        signature: `pub fn MonitorSession.locale(
+    session: MonitorSession,
+) -> tinyblood.i18n.Locale`,
         summaryZh: "便捷读取 session.logger.locale，避免外部代码直接穿透内部字段。常用于配合 tinyblood.i18n.text() 渲染与监视器同步的自定义提示符。",
         summaryEn: "Convenience accessor returning session.logger.locale so callers can localize custom prompts consistently with the active monitor language.",
         params: [
@@ -118,8 +125,10 @@ assert session.running`,
           descZh: "当前生效语言：默认 .Zh，按快捷键 l 切换后变为 .En。",
           descEn: "Active locale (.Zh by default, flips to .En after toggling).",
         },
-        example: `let prompt = tinyblood.i18n.text(session.locale(), .PromptLabel)
-std.sys.Stdio.write_out(prompt)?`,
+        example: `pub fn session_prompt() -> str {
+    let session = tinyblood.monitor.MonitorSession.new("node", .Esp32C3, "/dev/cu.usbmodem101")
+    tinyblood.i18n.text(session.locale(), .PromptLabel)
+}`,
         exampleOutputZh: `命令 [r/R/t/m/l/c/h/q] > `,
         exampleOutputEn: `cmd [r/R/t/m/l/c/h/q] > `,
         seeAlso: [
@@ -157,15 +166,17 @@ std.sys.Stdio.write_out(prompt)?`,
           descZh: "无返回值；原地更新 session.staged。",
           descEn: "Unit; mutates session.staged in place.",
         },
-        example: `session.stage_image(
-    98304,
-    20971520,
-    "weights.blood",
-    42,
-    "const MODEL: [u8; 20971520] = include_bin(\"net.bin\")",
-)
-let check = session.check_staged_budget()
-assert check.is_some()`,
+        example: `pub fn verify_oversized_stage() -> bool {
+    let session = tinyblood.monitor.MonitorSession.new("vision", .Esp32, "/dev/cu.usbserial-0")
+    session.stage_image(
+        98304,
+        20971520,
+        "weights.blood",
+        42,
+        "const MODEL: [u8; 20971520] = load_blob()",
+    )
+    session.check_staged_budget().is_some()
+}`,
         seeAlso: [
           { id: "monitor-staged-image", label: "StagedImage" },
           { id: "logger-check-memory-budget", label: "check_memory_budget" },
@@ -201,7 +212,7 @@ assert check.is_some()`,
           { name: "pin_label", type: "str", passing: "read", constraint: "upsert key", descZh: "物理引脚名称（如 \"GPIO2\"、\"A0\"、\"D13\"），重复调用同引脚名会覆盖旧状态。", descEn: "Physical pin identifier acting as upsert key (e.g. \"GPIO2\", \"A0\")." },
           { name: "pio_channel", type: "str", passing: "read", constraint: "peripheral tag", descZh: "关联的 PIO 状态机或片上外设通道（如 \"PIO0/SM0\"、\"ADC1/CH5\"、\"UART0_TX\"）。", descEn: "PIO state machine or hardware peripheral channel (e.g. \"PIO0/SM0\", \"ADC1/CH5\")." },
           { name: "pid", type: "u32", passing: "read", constraint: "task ID", descZh: "驱动该引脚的固件任务或控制器编号。", descEn: "Firmware task or controller process ID owning this pin." },
-          { name: "mode", type: "str", passing: "read", constraint: "PWM / ADC / UART / IO", descZh: "引脚当前电气模式标签。", descEn: "Pin operating mode label (e.g. \"PWM\", \"ADC\", \"UART\", \"OUTPUT\")." },
+          { name: "mode", type: "str", passing: "read", constraint: "PWM / ADC / UART", descZh: "引脚当前电气模式标签。", descEn: "Pin operating mode label (e.g. \"PWM\", \"ADC\", \"UART\", \"OUTPUT\")." },
           { name: "voltage_mv", type: "u32", passing: "read", constraint: "millivolts (mV)", descZh: "引脚实测电压（毫伏），例如 3280 表示 3.28V。", descEn: "Measured pin voltage in millivolts (e.g. 3280 = 3.28V)." },
           { name: "current_ma", type: "u32", passing: "read", constraint: "milliamperes (mA)", descZh: "引脚实测或估算电流（毫安）。", descEn: "Measured or estimated pin current in milliamperes." },
           { name: "signal_state", type: "str", passing: "read", constraint: "short status", descZh: "实时信号读数或占空比摘要（如 \"DUTY 75%\"、\"RAW 2048\"、\"SPIKE\"）。", descEn: "Concise live signal summary (e.g. \"DUTY 75%\", \"RAW 2048\", \"SPIKE\")." },
@@ -215,34 +226,38 @@ assert check.is_some()`,
           descZh: "电压处于安全范围时返回 .None；超过 board.spec().logic_voltage_mv 时返回 .Some(多行本地化诊断文本)。",
           descEn: "Returns .None when within board logic limits, or .Some(localized_diagnostic) on over-voltage.",
         },
-        example: `let alert = session.record_pin_telemetry(
-    "GPIO5",
-    "ADC1/CH5",
-    202,
-    "ADC",
-    4950,
-    22,
-    "SPIKE",
-    64,
-    "power.blood",
-    88,
-    "adc.read_raw(GPIO5)",
-)
-if alert is .Some(diag) {
-    std.sys.Stdio.write_out("\${diag}\\n")?
+        example: `pub fn detect_over_voltage() -> Option<str> {
+    let session = tinyblood.monitor.MonitorSession.new(
+        "motor-ctrl",
+        .Esp32,
+        "/dev/cu.usbserial-0",
+    )
+    session.record_pin_telemetry(
+        "GPIO5",
+        "ADC1/CH5",
+        202,
+        "ADC",
+        4950,
+        22,
+        "SPIKE",
+        64,
+        "power.blood",
+        88,
+        "adc.read_raw(GPIO5)",
+    )
 }`,
         exampleOutputZh: `!!! 硬件告警：引脚电压超过芯片耐压上限
 出错源码定位: motor-ctrl -> power.blood:88
   88 | adc.read_raw(GPIO5)
      | ^^^^^^^^^^^^^^^^^^^
 实际占用 / 设备上限: 4.95V / 3.30V | 超出容量: +1.65V
-警告：强行烧录将导致设备内存耗尽、无法正常运行甚至硬件异常，已阻止写入`,
+警告：引脚电压超过芯片逻辑耐压上限，可能永久损坏 MCU 引脚，请立即检查接线与电平转换`,
         exampleOutputEn: `!!! HARDWARE ALERT: Pin voltage exceeds board logic tolerance
 Exact Fault Location: motor-ctrl -> power.blood:88
   88 | adc.read_raw(GPIO5)
      | ^^^^^^^^^^^^^^^^^^^
 Required / Device Limit: 4.95V / 3.30V | Overflow Excess: +1.65V
-WARNING: Flashing this image will exhaust device memory and fail on hardware; upload aborted`,
+WARNING: Pin voltage exceeds the MCU logic limit and may permanently damage hardware; inspect wiring and level shifters`,
         seeAlso: [
           { id: "logger-hardware-pin-row", label: "HardwarePinRow" },
           { id: "logger-check-pin-voltage", label: "check_pin_voltage" },
@@ -254,7 +269,9 @@ WARNING: Flashing this image will exhaust device memory and fail on hardware; up
         name: "MonitorSession.check_staged_budget",
         shortDescZh: "对照当前板卡上限校验已暂存镜像的 Flash 与 SRAM 体积",
         shortDescEn: "Validates staged image Flash and SRAM sizes against the target board",
-        signature: "pub fn MonitorSession.check_staged_budget(mut session: MonitorSession) -> Option<tinyblood.logger.LineDiagnostic>",
+        signature: `pub fn MonitorSession.check_staged_budget(
+    mut session: MonitorSession,
+) -> Option<tinyblood.logger.LineDiagnostic>`,
         summaryZh: "在不触发上传的情况下主动检验 session.staged 是否超出目标板 Flash 或 SRAM 容量上限，适合在 CI 门禁或自定义构建步骤中提前拦截。",
         summaryEn: "Proactively validates session.staged against board Flash and SRAM limits without triggering an upload—ideal for CI gates or pre-build checks.",
         behaviorZh: "当 session.staged 为 .None 时直接返回 .None；否则委托给 tinyblood.logger.check_memory_budget()（优先检查 Flash 溢出，再检查 SRAM 溢出）。不会修改 session.events。",
@@ -267,15 +284,13 @@ WARNING: Flashing this image will exhaust device memory and fail on hardware; up
           descZh: "合规或未暂存返回 .None；超限时返回包含 FaultKind、实际占用、硬件上限与超出字节数的 .Some(LineDiagnostic)。",
           descEn: "Returns .None when safe or unstaged, or .Some(LineDiagnostic) detailing exact overflow bytes.",
         },
-        example: `session.stage_image(4096, 32768, "app.blood", 12, "static BUF: [u8; 4096]")
-match session.check_staged_budget() {
-    .Some(diag) => {
-        let report = tinyblood.logger.format_line_diagnostic(session.locale(), diag)
-        std.sys.Stdio.write_out("\${report}\\n")?
-    },
-    .None => {
-        std.sys.Stdio.write_out("budget ok\\n")?
-    },
+        example: `pub fn check_uno_sram_budget() -> str {
+    let session = tinyblood.monitor.MonitorSession.new("uno-app", .ArduinoUno, "/dev/cu.usbmodem1")
+    session.stage_image(4096, 16384, "app.blood", 12, "static BUF: [u8; 4096]")
+    match session.check_staged_budget() {
+        .Some(diag) => tinyblood.logger.format_line_diagnostic(session.locale(), diag),
+        .None => "budget ok",
+    }
 }`,
         seeAlso: [
           { id: "logger-check-memory-budget", label: "check_memory_budget" },
@@ -317,15 +332,18 @@ match session.check_staged_budget() {
         needs: [
           { name: "std.sys.Clock", descZh: "获取当前纳秒时钟并换算为毫秒时间戳。在真实环境中由 provide { std.sys.Host } 提供。", descEn: "Provides nanosecond clock converted to milliseconds; supplied by provide { std.sys.Host }." },
         ],
-        example: `provide { std.sys.Host } {
-    let l1 = session.ingest_line(.Info, "wifi.blood", 18, 28672, 327680, "radio init")
-    let l2 = session.ingest_line(.Debug, "wifi.blood", 24, 29056, 327680, "scan ap #1")
-    std.sys.Stdio.write_out("\${l1}\\n\${l2}\\n")?
+        example: `pub fn log_wifi_boot() -> str {
+    provide { std.sys.Clock.Fixed } {
+        let session = tinyblood.monitor.MonitorSession.new("wifi-scan", .Esp8266, "/dev/cu.usbserial-0")
+        let l1 = session.ingest_line(.Info, "wifi.blood", 18, 28672, 327680, "radio init")
+        let l2 = session.ingest_line(.Debug, "wifi.blood", 24, 29056, 327680, "scan ap #1")
+        "\${l1}\\n\${l2}"
+    }
 }`,
-        exampleOutputZh: `[#1 1735440000010ms][INFO][wifi-scanner wifi.blood:18][内存 28672/81920B (35%) +28672B | 闪存 327680/4194304B (7%) +327680B] radio init
-[#2 1735440000018ms][DEBUG][wifi-scanner wifi.blood:24][内存 29056/81920B (35%) +384B | 闪存 327680/4194304B (7%) +0B] scan ap #1`,
-        exampleOutputEn: `[#1 1735440000010ms][INFO][wifi-scanner wifi.blood:18][RAM 28672/81920B (35%) +28672B | FLASH 327680/4194304B (7%) +327680B] radio init
-[#2 1735440000018ms][DEBUG][wifi-scanner wifi.blood:24][RAM 29056/81920B (35%) +384B | FLASH 327680/4194304B (7%) +0B] scan ap #1`,
+        exampleOutputZh: `[#1 0ms][INFO][wifi-scan wifi.blood:18][内存 28672/81920B (35%) +28672B | 闪存 327680/4194304B (7%) +327680B] radio init
+[#2 0ms][DEBUG][wifi-scan wifi.blood:24][内存 29056/81920B (35%) +384B | 闪存 327680/4194304B (7%) +0B] scan ap #1`,
+        exampleOutputEn: `[#1 0ms][INFO][wifi-scan wifi.blood:18][RAM 28672/81920B (35%) +28672B | FLASH 327680/4194304B (7%) +327680B] radio init
+[#2 0ms][DEBUG][wifi-scan wifi.blood:24][RAM 29056/81920B (35%) +384B | FLASH 327680/4194304B (7%) +0B] scan ap #1`,
         seeAlso: [
           { id: "logger-firmware-logger", label: "FirmwareLogger" },
           { id: "logger-log-level", label: "LogLevel" },
@@ -357,15 +375,18 @@ match session.check_staged_budget() {
           { name: "Uploader", descZh: "通过 provide 注入的实际烧录层或 SimUploader / FailingUploader。", descEn: "Hardware flasher layer, SimUploader, or FailingUploader injected via provide." },
           { name: "std.sys.Clock", descZh: "用于给上传完成回执日志打时间戳。", descEn: "Timestamps the post-upload receipt log line." },
         ],
-        example: `provide { std.sys.Host, tinyblood.monitor.SimUploader } {
-    let out = session.trigger_upload(.HotReload)
-    std.sys.Stdio.write_out("\${out}\\n")?
-    assert session.revision == 2
+        example: `pub fn perform_hot_reload() -> str {
+    provide { std.sys.Clock.Fixed, tinyblood.monitor.SimUploader } {
+        let session = tinyblood.monitor.MonitorSession.new("motor", .Esp32C3, "/dev/cu.usbmodem101")
+        let out = session.trigger_upload(.HotReload)
+        assert session.revision == 2
+        out
+    }
 }`,
         exampleOutputZh: `正在执行热重载，同步固件更新到设备...
-[#3 1735440000105ms][INFO][motor-ctrl uploader.blood:1][内存 51232/409600B (12%) +9968B | 闪存 419558/4194304B (10%) +107158B] 热重载完成 (#2, 85ms)`,
+[#1 0ms][INFO][motor uploader.blood:1][内存 51232/409600B (12%) +51232B | 闪存 419558/4194304B (10%) +419558B] 热重载完成 (#2, 85ms)`,
         exampleOutputEn: `Performing hot reload to device...
-[#3 1735440000105ms][INFO][motor-ctrl uploader.blood:1][RAM 51232/409600B (12%) +9968B | FLASH 419558/4194304B (10%) +107158B] Hot reload completed (#2, 85ms)`,
+[#1 0ms][INFO][motor uploader.blood:1][RAM 51232/409600B (12%) +51232B | FLASH 419558/4194304B (10%) +419558B] Hot reload completed (#2, 85ms)`,
         seeAlso: [
           { id: "monitor-uploader", label: "Uploader" },
           { id: "monitor-upload-mode", label: "UploadMode" },
@@ -398,11 +419,15 @@ match session.check_staged_budget() {
           { name: "Uploader", descZh: "当命令解析为 r 或 R 时供内部 trigger_upload() 使用。", descEn: "Required when input resolves to HotReload (r) or HotRestart (R)." },
           { name: "std.sys.Clock", descZh: "用于上传完成后的回执日志时间戳。", descEn: "Used for post-upload receipt log timestamps." },
         ],
-        example: `while session.running {
-    let step = session.handle_input(cmd)
-    std.sys.Stdio.write_out("\${step.output}\\n")?
-    if step.should_exit {
-        session.running = false
+        example: `pub fn run_command_sequence() -> u64 {
+    provide { std.sys.Clock.Fixed, tinyblood.monitor.SimUploader } {
+        let session = tinyblood.monitor.MonitorSession.new("node", .Esp32C3, "/dev/cu.usbmodem101")
+        let _ = session.handle_input("r")
+        let _ = session.handle_input("l")
+        let quit_step = session.handle_input("q")
+        assert quit_step.should_exit
+        assert !session.running
+        quit_step.event_count
     }
 }`,
         seeAlso: [
@@ -416,7 +441,9 @@ match session.check_staged_budget() {
         name: "MonitorSession.banner",
         shortDescZh: "渲染包含板卡参数、端口、波特率、版本号与快捷键的启动横幅",
         shortDescEn: "Renders the startup banner with board specs, port, baud, revision, and shortcuts",
-        signature: "pub fn MonitorSession.banner(session: MonitorSession) -> str",
+        signature: `pub fn MonitorSession.banner(
+    session: MonitorSession,
+) -> str`,
         summaryZh: "生成多行本地化启动横幅，展示当前语言标签（[zh] / [en]）、开发板名称、架构、标称逻辑电压、Flash 总量、串口路径、波特率、当前修订号与完整快捷键清单。",
         summaryEn: "Formats the multi-line localized banner displaying language tag, board name, arch, logic voltage, Flash capacity, port, baud, revision, and full shortcut help.",
         params: [
@@ -427,14 +454,16 @@ match session.check_staged_budget() {
           descZh: "可直接写入标准输出的完整横幅字符串。",
           descEn: "Complete multi-line banner ready for Stdio.write_out().",
         },
-        example: `std.sys.Stdio.write_out("\${session.banner()}\\n")?`,
+        example: `pub fn render_startup_banner() -> str {
+    let session = tinyblood.monitor.MonitorSession.new("node", .Esp32C3, "/dev/cu.usbmodem101")
+    session.banner()
+}`,
         exampleOutputZh: `============================================================
 TinyBlood 串口监视器、硬件表视图与实时热更新工具链 [zh]
 开发板: ESP32-C3 (riscv32, 3.30V, 4.00 MB Flash) | 串口: /dev/cu.usbmodem101 | 波特率: 115200 | 固件版本: #1
 ------------------------------------------------------------
   r  按 r 进行热重载（增量同步固件代码到设备）
   R  按 R (Shift+R) 进行热重启（全量重编并重新烧录设备）
-  ...
 ============================================================`,
         exampleOutputEn: `============================================================
 TinyBlood Serial Monitor, Hardware Table & Live Hot-Reload Toolchain [en]
@@ -442,7 +471,6 @@ Board: ESP32-C3 (riscv32, 3.30V, 4.00 MB Flash) | Port: /dev/cu.usbmodem101 | Ba
 ------------------------------------------------------------
   r  Press r for Hot Reload (incremental firmware sync to device)
   R  Press R (Shift+R) for Hot Restart (full rebuild & re-upload)
-  ...
 ============================================================`,
       },
       {
@@ -450,7 +478,9 @@ Board: ESP32-C3 (riscv32, 3.30V, 4.00 MB Flash) | Port: /dev/cu.usbmodem101 | Ba
         name: "MonitorSession.help_text",
         shortDescZh: "渲染 8 条交互式监视器快捷键帮助说明",
         shortDescEn: "Renders the 8-line interactive shortcut help reference",
-        signature: "pub fn MonitorSession.help_text(session: MonitorSession) -> str",
+        signature: `pub fn MonitorSession.help_text(
+    session: MonitorSession,
+) -> str`,
         summaryZh: "按当前会话语言返回 r、R、t、m、l、c、h、q 全部 8 个快捷键的对齐帮助文本。",
         summaryEn: "Returns the aligned 8-line help list for r, R, t, m, l, c, h, and q in the active locale.",
         params: [
@@ -461,15 +491,19 @@ Board: ESP32-C3 (riscv32, 3.30V, 4.00 MB Flash) | Port: /dev/cu.usbmodem101 | Ba
           descZh: "8 行快捷键提示文本。",
           descEn: "8-line localized shortcut legend.",
         },
-        example: `let help = session.help_text()
-std.sys.Stdio.write_out("\${help}\\n")?`,
+        example: `pub fn render_shortcut_help() -> str {
+    let session = tinyblood.monitor.MonitorSession.new("node", .Esp32C3, "/dev/cu.usbmodem101")
+    session.help_text()
+}`,
       },
       {
         id: "session-hardware-table",
         name: "MonitorSession.hardware_table",
         shortDescZh: "渲染面向硬件工程师的 10 列引脚实时遥测表",
         shortDescEn: "Renders the 10-column hardware engineer pin telemetry table",
-        signature: "pub fn MonitorSession.hardware_table(session: MonitorSession) -> str",
+        signature: `pub fn MonitorSession.hardware_table(
+    session: MonitorSession,
+) -> str`,
         summaryZh: "将 session.pin_rows 中全部物理引脚的实时状态按当前语言与板卡耐压基准渲染为对齐 ASCII 表格。",
         summaryEn: "Renders all rows in session.pin_rows into a CJK-width-aligned 10-column ASCII table against the board's nominal logic voltage.",
         params: [
@@ -480,7 +514,14 @@ std.sys.Stdio.write_out("\${help}\\n")?`,
           descZh: "含表头与全部引脚行的表格字符串；若尚未调用 record_pin_telemetry()，返回仅含标题与表头的空表。",
           descEn: "Aligned multi-line table string (header-only if no pins have been recorded yet).",
         },
-        example: `std.sys.Stdio.write_out("\${session.hardware_table()}\\n")?`,
+        example: `pub fn render_pwm_table() -> str {
+    let session = tinyblood.monitor.MonitorSession.new("motor", .Esp32C3, "/dev/cu.usbmodem101")
+    let _ = session.record_pin_telemetry(
+        "GPIO2", "PIO0/SM0", 101, "PWM", 3280, 18, "DUTY 75%", 128,
+        "motor.blood", 27, "pwm.write(GPIO2, 75)",
+    )
+    session.hardware_table()
+}`,
         exampleOutputZh: `=== 硬件实时遥测表视图 [ESP32-C3 @ 3.30V] ===
 | 引脚     | PIO/外设    | PID    | 模式     | 电压     | 电流     | 信号       | 内存     | 源码位置           | 状态
 |----------|-------------|--------|----------|----------|----------|------------|----------|--------------------|----------
@@ -530,7 +571,9 @@ std.sys.Stdio.write_out("\${help}\\n")?`,
         name: "BoardTarget.spec",
         shortDescZh: "查询指定开发板的精确硬件规格参数 (BoardSpec)",
         shortDescEn: "Returns the exact BoardSpec hardware profile for a BoardTarget",
-        signature: "pub fn BoardTarget.spec(board: BoardTarget) -> BoardSpec",
+        signature: `pub fn BoardTarget.spec(
+    board: BoardTarget,
+) -> BoardSpec`,
         summaryZh: "纯查询方法，返回目标板的显示名称、架构、SRAM/Flash 字节上限、逻辑耐压（mV）、单脚电流上限（mA）与默认波特率。",
         summaryEn: "Pure lookup returning display name, CPU arch, SRAM/Flash byte caps, logic voltage (mV), max pin current (mA), and default baud.",
         params: [
@@ -541,10 +584,13 @@ std.sys.Stdio.write_out("\${help}\\n")?`,
           descZh: "与 monitor/board.blood 完全一致的硬件参数结构体。",
           descEn: "Authoritative BoardSpec struct matching monitor/board.blood.",
         },
-        example: `let spec = tinyblood.monitor.BoardTarget.Teensy41.spec()
-assert spec.sram_bytes == 1048576
-assert spec.logic_voltage_mv == 3300
-assert spec.max_current_ma == 4`,
+        example: `pub fn check_teensy_spec() -> tinyblood.monitor.BoardSpec {
+    let spec = tinyblood.monitor.BoardTarget.Teensy41.spec()
+    assert spec.sram_bytes == 1048576
+    assert spec.logic_voltage_mv == 3300
+    assert spec.max_current_ma == 4
+    spec
+}`,
       },
       {
         id: "board-make-memory",
@@ -568,10 +614,13 @@ assert spec.max_current_ma == 4`,
           descZh: "包含已用值与板卡精确上限的 MemorySnapshot。",
           descEn: "MemorySnapshot with used counts paired against exact board totals.",
         },
-        example: `let snap = tinyblood.monitor.BoardTarget.ArduinoUno.make_memory(1700, 4224)
-assert snap.sram_total_bytes == 2048
-assert snap.sram_percent() == 83
-assert snap.is_sram_high(80)`,
+        example: `pub fn sample_uno_memory() -> tinyblood.logger.MemorySnapshot {
+    let snap = tinyblood.monitor.BoardTarget.ArduinoUno.make_memory(1700, 4224)
+    assert snap.sram_total_bytes == 2048
+    assert snap.sram_percent() == 83
+    assert snap.is_sram_high(80)
+    snap
+}`,
       },
     ],
   },
@@ -602,8 +651,10 @@ assert snap.is_sram_high(80)`,
       { name: "max_current_ma", type: "u32", visibility: "pub", unit: "mA", descZh: "单个 GPIO 最大推荐驱动电流（如 Teensy 4.1 为 4 mA，Uno/ESP32 为 40 mA）。", descEn: "Maximum recommended per-pin current rating in mA." },
       { name: "default_baud", type: "u32", visibility: "pub", unit: "bps", descZh: "默认串口波特率（115200）。", descEn: "Default serial baud rate (115200)." },
     ],
-    example: `let spec = tinyblood.monitor.BoardTarget.Esp32C6.spec()
-std.sys.Stdio.write_out("\${spec.name} [\${spec.arch}] \${tinyblood.logger.format_size_human(spec.flash_bytes)}\\n")?`,
+    example: `pub fn format_board_headline() -> str {
+    let spec = tinyblood.monitor.BoardTarget.Esp32C6.spec()
+    "\${spec.name} [\${spec.arch}] \${tinyblood.logger.format_size_human(spec.flash_bytes)}"
+}`,
     exampleOutputZh: `ESP32-C6 [riscv32] 4.00 MB`,
     exampleOutputEn: `ESP32-C6 [riscv32] 4.00 MB`,
     seeAlso: [{ id: "monitor-board-target", label: "BoardTarget" }],
@@ -627,9 +678,7 @@ std.sys.Stdio.write_out("\${spec.name} [\${spec.arch}] \${tinyblood.logger.forma
       "固件烧录边界服务抽象（Blood service）。MonitorSession 不直接绑定特定芯片或命令行工具，而是通过 provide 注入任何实现 Uploader 的 layer（例如内置 SimUploader、自定义 esptool/avrdude 桥接层）。",
     summaryEn:
       "Hardware flashing boundary service. MonitorSession never hardcodes a vendor flasher; callers inject any Uploader layer (SimUploader, FailingUploader, or a real esptool/avrdude bridge) via provide.",
-    example: `namespace app.bench_flasher
-
-pub layer BenchUploader: tinyblood.monitor.Uploader {
+    example: `pub layer BenchUploader: tinyblood.monitor.Uploader {
     fn upload(
         _firmware: str,
         board: tinyblood.monitor.BoardTarget,
@@ -693,13 +742,21 @@ pub layer BenchUploader: tinyblood.monitor.Uploader {
           { name: "MonitorError.PortUnavailable", descZh: "目标串口不存在、未连接或正被其他程序占用。", descEn: "Serial port missing, disconnected, or locked by another process." },
           { name: "MonitorError.ProtocolError", descZh: "串口握手同步或二进制帧校验错误。", descEn: "Wire sync or frame checksum error." },
         ],
-        example: `let receipt = try tinyblood.monitor.Uploader.upload(
-    "sensor-fw",
-    .Esp32C3,
-    "/dev/cu.usbmodem101",
-    .HotReload,
-    2,
-)`,
+        example: `pub fn call_uploader_directly() -> u64 {
+    provide { tinyblood.monitor.SimUploader } {
+        let res = try tinyblood.monitor.Uploader.upload(
+            "sensor-fw",
+            .Esp32C3,
+            "/dev/cu.usbmodem101",
+            .HotReload,
+            2,
+        )
+        match res {
+            .Ok(receipt) => receipt.revision,
+            .Err(_) => 0,
+        }
+    }
+}`,
       },
     ],
   },
@@ -717,9 +774,7 @@ pub layer BenchUploader: tinyblood.monitor.Uploader {
       "双向行式串口 I/O 服务抽象（Blood service），用于解耦 POSIX termios / Win32 COM 底层驱动与上层固件监控逻辑，让串口通信协议可在单元测试中完全确定性模拟。",
     summaryEn:
       "Bidirectional line-oriented serial I/O service decoupling OS serial drivers (POSIX termios / Win32 COM) from higher-level monitor loops for deterministic testing.",
-    example: `namespace app.mock_serial
-
-pub layer LoopbackSerial: tinyblood.monitor.SerialPort {
+    example: `pub layer LoopbackSerial: tinyblood.monitor.SerialPort {
     fn read_line() -> Option<str> fails { tinyblood.monitor.MonitorError } {
         .Some("READY 115200")
     }
@@ -737,7 +792,7 @@ pub layer LoopbackSerial: tinyblood.monitor.SerialPort {
         name: "SerialPort.read_line",
         shortDescZh: "从设备串口读取一行文本数据",
         shortDescEn: "Reads the next line of text from the serial stream",
-        signature: "fn read_line() -> Option<str> fails { MonitorError }",
+        signature: `fn read_line() -> Option<str> fails { MonitorError }`,
         summaryZh: "阻塞或轮询读取下一条以换行结束的串口输出；对端关闭或到达流末尾时返回 .None。",
         summaryEn: "Reads the next line emitted by the device; returns .None on clean stream EOF.",
         params: [],
@@ -750,9 +805,12 @@ pub layer LoopbackSerial: tinyblood.monitor.SerialPort {
           { name: "MonitorError.PortUnavailable", descZh: "设备意外拔出或串口句柄失效。", descEn: "Device unplugged or port handle lost." },
           { name: "MonitorError.ProtocolError", descZh: "串口接收数据损坏或解码失败。", descEn: "Corrupted serial frame or decode failure." },
         ],
-        example: `match tinyblood.monitor.SerialPort.read_line()? {
-    .Some(line) => std.sys.Stdio.write_out("\${line}\\n")?,
-    .None => std.sys.Stdio.write_out("eof\\n")?,
+        example: `pub fn poll_serial_line() -> str needs { tinyblood.monitor.SerialPort } {
+    match try tinyblood.monitor.SerialPort.read_line() {
+        .Ok(.Some(line)) => line,
+        .Ok(.None) => "eof",
+        .Err(_) => "io error",
+    }
 }`,
       },
       {
@@ -760,7 +818,7 @@ pub layer LoopbackSerial: tinyblood.monitor.SerialPort {
         name: "SerialPort.write_line",
         shortDescZh: "向设备串口发送一行控制指令",
         shortDescEn: "Writes a command line to the device over serial",
-        signature: "fn write_line(data: str) -> () fails { MonitorError }",
+        signature: `fn write_line(data: str) -> () fails { MonitorError }`,
         summaryZh: "将单行文本命令写入串口发送缓冲区，用于向运行中的固件下发调试指令或 AT 命令。",
         summaryEn: "Transmits a single command string to the connected device over serial.",
         params: [
@@ -774,7 +832,12 @@ pub layer LoopbackSerial: tinyblood.monitor.SerialPort {
         fails: [
           { name: "MonitorError", descZh: "串口不可用或协议写入失败时抛出。", descEn: "Raised if the port disconnects or rejects the write." },
         ],
-        example: `tinyblood.monitor.SerialPort.write_line("AT+GMR")?`,
+        example: `pub fn send_at_query() -> bool needs { tinyblood.monitor.SerialPort } {
+    match try tinyblood.monitor.SerialPort.write_line("AT+GMR") {
+        .Ok(_) => true,
+        .Err(_) => false,
+    }
+}`,
       },
     ],
   },
@@ -793,11 +856,14 @@ pub layer LoopbackSerial: tinyblood.monitor.SerialPort {
       "计算公式完全确定：base_sram = board.sram_bytes / 8，base_flash = board.flash_bytes / 10。HotReload 返回 duration_ms = 85、preserved_state = true、sram = base_sram + revision * 16、flash = base_flash + revision * 64；HotRestart 返回 duration_ms = 420、preserved_state = false、sram = base_sram、flash = base_flash + revision * 128。",
     remarksEn:
       "Deterministic formulas: base_sram = sram_bytes / 8, base_flash = flash_bytes / 10. HotReload returns 85ms, preserved_state = true, sram + rev*16, flash + rev*64; HotRestart returns 420ms, preserved_state = false, base_sram, flash + rev*128.",
-    example: `provide { std.sys.Host, tinyblood.monitor.SimUploader } {
-    let session = tinyblood.monitor.MonitorSession.new("demo", .Esp32C3, "/dev/cu.sim")
-    let step = session.handle_input("r")
-    assert session.revision == 2
-    assert !step.should_exit
+    example: `pub fn test_simulated_reload() -> u64 {
+    provide { std.sys.Clock.Fixed, tinyblood.monitor.SimUploader } {
+        let session = tinyblood.monitor.MonitorSession.new("demo", .Esp32C3, "/dev/cu.sim")
+        let step = session.handle_input("r")
+        assert !step.should_exit
+        assert session.revision == 2
+        session.revision
+    }
 }`,
     seeAlso: [
       { id: "monitor-uploader", label: "Uploader" },
@@ -815,12 +881,13 @@ pub layer LoopbackSerial: tinyblood.monitor.SerialPort {
       "内置的故障注入烧录层：每次调用都会稳定抛出 MonitorError.PortUnavailable { port }，专门用于在 test/ 中验证串口断开时的容错逻辑与 UploadFailed 事件。",
     summaryEn:
       "Built-in fault-injection Uploader layer that always fails with MonitorError.PortUnavailable { port } so unit tests can assert graceful error recovery and UploadFailed events.",
-    example: `test "surfaces port unavailable without advancing revision" {
-    provide { std.sys.Host, tinyblood.monitor.FailingUploader } {
+    example: `pub fn test_missing_port_recovery() -> str {
+    provide { std.sys.Clock.Fixed, tinyblood.monitor.FailingUploader } {
         let session = tinyblood.monitor.MonitorSession.new("relay", .ArduinoUno, "/dev/cu.missing")
         let out = session.trigger_upload(.HotReload)
         assert out.contains("port unavailable: /dev/cu.missing")
         assert session.revision == 1
+        out
     }
 }`,
     seeAlso: [
@@ -847,9 +914,11 @@ pub layer LoopbackSerial: tinyblood.monitor.SerialPort {
       descZh: "\"r\" -> .HotReload；\"R\" -> .HotRestart；t/T -> .ShowHardwareTable；m/M -> .ShowMemory；l/L -> .ToggleLocale；c/C -> .ClearScreen；h/H/? -> .ShowHelp；q/Q -> .Quit；其余返回 .Unknown { raw }。",
       descEn: "\"r\" -> .HotReload, \"R\" -> .HotRestart, t/T -> .ShowHardwareTable, m/M -> .ShowMemory, l/L -> .ToggleLocale, c/C -> .ClearScreen, h/H/? -> .ShowHelp, q/Q -> .Quit, otherwise .Unknown { raw }.",
     },
-    example: `assert tinyblood.monitor.parse_key("r\\n") == .HotReload
-assert tinyblood.monitor.parse_key(" R ") == .HotRestart
-assert tinyblood.monitor.parse_key("?") == .ShowHelp`,
+    example: `pub fn verify_key_parsing() {
+    assert tinyblood.monitor.parse_key("r\\n") == tinyblood.monitor.MonitorKey.HotReload
+    assert tinyblood.monitor.parse_key(" R ") == tinyblood.monitor.MonitorKey.HotRestart
+    assert tinyblood.monitor.parse_key("?") == tinyblood.monitor.MonitorKey.ShowHelp
+}`,
     seeAlso: [
       { id: "monitor-key", label: "MonitorKey" },
       { id: "monitor-session", label: "MonitorSession.handle_input" },
@@ -929,11 +998,14 @@ assert tinyblood.monitor.parse_key("?") == .ShowHelp`,
       { name: ".HelpViewed", descZh: "handle_input(\"h\") 查看帮助时发射。", descEn: "Emitted on handle_input(\"h\")." },
       { name: ".SessionStopped", descZh: "handle_input(\"q\") 停止会话时发射。", descEn: "Emitted on handle_input(\"q\")." },
     ],
-    example: `let fault_count: u64 = 0
-for ev in session.events {
-    if ev is .FaultDetected { kind: _, file: _, line: _ } {
-        fault_count = fault_count + 1
+    example: `pub fn count_fault_events(session: tinyblood.monitor.MonitorSession) -> u64 {
+    let count: u64 = 0
+    for ev in session.events {
+        if ev is .FaultDetected { kind: _, file: _, line: _ } {
+            count = count + 1
+        }
     }
+    count
 }`,
     seeAlso: [{ id: "monitor-session", label: "MonitorSession" }],
   },
@@ -1051,13 +1123,25 @@ for ev in session.events {
       { name: ".PortUnavailable", payload: "{ port: str }", descZh: "指定串口路径不存在、设备已断开或权限不足。", descEn: "Serial port path missing, unplugged, or busy." },
       { name: ".ProtocolError", payload: "{ detail: str }", descZh: "串口通信帧格式损坏或握手超时。", descEn: "Framing corruption, checksum mismatch, or handshake timeout." },
     ],
-    example: `let result = try tinyblood.monitor.Uploader.upload("fw", .Esp32, "/dev/cu.missing", .HotReload, 2)
-match result {
-    .Ok(receipt) => std.sys.Stdio.write_out("ok #\${receipt.revision}\\n")?,
-    .Err(.PortUnavailable { port }) => std.sys.Stdio.write_out("missing port: \${port}\\n")?,
-    .Err(.UploadRejected { reason }) => std.sys.Stdio.write_out("rejected: \${reason}\\n")?,
-    .Err(.ProtocolError { detail }) => std.sys.Stdio.write_out("proto: \${detail}\\n")?,
+    example: `pub fn handle_upload_errors() -> str {
+    provide { tinyblood.monitor.FailingUploader } {
+        let result = try tinyblood.monitor.Uploader.upload(
+            "fw",
+            .Esp32,
+            "/dev/cu.missing",
+            .HotReload,
+            2,
+        )
+        match result {
+            .Ok(receipt) => "ok #\${receipt.revision}",
+            .Err(.PortUnavailable { port }) => "missing port: \${port}",
+            .Err(.UploadRejected { reason }) => "rejected: \${reason}",
+            .Err(.ProtocolError { detail }) => "proto: \${detail}",
+        }
+    }
 }`,
+    exampleOutputZh: `missing port: /dev/cu.missing`,
+    exampleOutputEn: `missing port: /dev/cu.missing`,
     seeAlso: [
       { id: "monitor-uploader", label: "Uploader" },
       { id: "monitor-serial-port", label: "SerialPort" },

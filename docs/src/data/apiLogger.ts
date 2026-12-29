@@ -29,9 +29,7 @@ export const API_LOGGER_DOCS: ApiDocItem[] = [
       { name: "next_seq", type: "u64", visibility: "priv", unit: ">= 1", descZh: "单调自增序列号，从 1 开始，clear() 不归零。", descEn: "Monotonic sequence number starting at 1 (preserved across clear())." },
       { name: "last_memory", type: "Option<MemorySnapshot>", visibility: "priv", descZh: "上一条日志的内存快照，用于计算下一条的 MemoryDelta。", descEn: "Previous entry's MemorySnapshot used to compute the next MemoryDelta." },
     ],
-    example: `namespace app.memory_audit
-
-pub fn audit_startup() -> str {
+    example: `pub fn audit_startup() -> str {
     let logger = tinyblood.logger.FirmwareLogger.default()
     logger.set_threshold(75)
     let m1 = tinyblood.monitor.BoardTarget.ArduinoUno.make_memory(256, 4096)
@@ -63,7 +61,9 @@ Heaviest Line: blink app.blood:42 (+1444B, 1700B)`,
         name: "FirmwareLogger.new",
         shortDescZh: "按指定语言构造空日志器（默认 80% 告警阈值）",
         shortDescEn: "Constructs an empty logger with an explicit locale and 80% SRAM threshold",
-        signature: "pub fn FirmwareLogger.new(locale: tinyblood.i18n.Locale) -> FirmwareLogger",
+        signature: `pub fn FirmwareLogger.new(
+    locale: tinyblood.i18n.Locale,
+) -> FirmwareLogger`,
         summaryZh: "创建指定初始语言的 FirmwareLogger 实例。",
         summaryEn: "Creates a new FirmwareLogger initialized to the specified locale.",
         params: [
@@ -74,8 +74,11 @@ Heaviest Line: blink app.blood:42 (+1444B, 1700B)`,
           descZh: "entries 为空、next_seq = 1、high_sram_threshold_percent = 80 的日志器。",
           descEn: "Empty FirmwareLogger with next_seq = 1 and high_sram_threshold_percent = 80.",
         },
-        example: `let logger = tinyblood.logger.FirmwareLogger.new(.En)
-assert logger.high_sram_threshold_percent == 80`,
+        example: `pub fn build_english_logger() -> tinyblood.logger.FirmwareLogger {
+    let logger = tinyblood.logger.FirmwareLogger.new(.En)
+    assert logger.high_sram_threshold_percent == 80
+    logger
+}`,
       },
       {
         id: "logger-default",
@@ -91,15 +94,21 @@ assert logger.high_sram_threshold_percent == 80`,
           descZh: "默认中文日志器实例。",
           descEn: "FirmwareLogger configured with Locale.Zh.",
         },
-        example: `let logger = tinyblood.logger.FirmwareLogger.default()
-assert logger.locale == .Zh`,
+        example: `pub fn build_default_logger() -> tinyblood.logger.FirmwareLogger {
+    let logger = tinyblood.logger.FirmwareLogger.default()
+    assert logger.locale == tinyblood.i18n.Locale.Zh
+    logger
+}`,
       },
       {
         id: "logger-set-threshold",
         name: "FirmwareLogger.set_threshold",
         shortDescZh: "修改高内存告警 SRAM 百分比阈值",
         shortDescEn: "Updates the high-SRAM warning threshold percentage",
-        signature: "pub fn FirmwareLogger.set_threshold(mut logger: FirmwareLogger, threshold_percent: u64)",
+        signature: `pub fn FirmwareLogger.set_threshold(
+    mut logger: FirmwareLogger,
+    threshold_percent: u64,
+)`,
         summaryZh: "原地修改 high_sram_threshold_percent，同时影响后续 format_entry() 的告警标记和 memory_report() 的 high_mem_events 统计。",
         summaryEn: "Updates high_sram_threshold_percent in place, affecting both format_entry() warning tags and memory_report().high_mem_events.",
         params: [
@@ -107,15 +116,22 @@ assert logger.locale == .Zh`,
           { name: "threshold_percent", type: "u64", passing: "read", constraint: "0..=100 (%)", descZh: "新的百分比阈值（例如在 ATtiny85 等极小内存芯片上可设为 60）。", descEn: "New percentage threshold (e.g. 60 for tight-RAM chips like ATtiny85)." },
         ],
         returns: { type: "()", descZh: "原地修改，无返回值。", descEn: "Mutates threshold in place." },
-        example: `logger.set_threshold(65)
-assert logger.high_sram_threshold_percent == 65`,
+        example: `pub fn tighten_attiny_threshold() -> u64 {
+    let logger = tinyblood.logger.FirmwareLogger.default()
+    logger.set_threshold(65)
+    assert logger.high_sram_threshold_percent == 65
+    logger.high_sram_threshold_percent
+}`,
       },
       {
         id: "logger-set-locale",
         name: "FirmwareLogger.set_locale",
         shortDescZh: "实时切换日志与报告输出语言",
         shortDescEn: "Switches the formatting locale for subsequent entries and reports",
-        signature: "pub fn FirmwareLogger.set_locale(mut logger: FirmwareLogger, locale: tinyblood.i18n.Locale)",
+        signature: `pub fn FirmwareLogger.set_locale(
+    mut logger: FirmwareLogger,
+    locale: tinyblood.i18n.Locale,
+)`,
         summaryZh: "实时切换输出语言，无需重建日志器，已记录的历史 entries 也可按新语言重新格式化。",
         summaryEn: "Changes active locale without dropping history; previously recorded entries can be reformatted in the new language immediately.",
         params: [
@@ -123,9 +139,16 @@ assert logger.high_sram_threshold_percent == 65`,
           { name: "locale", type: "tinyblood.i18n.Locale", passing: "read", constraint: ".Zh | .En", descZh: "目标输出语言。", descEn: "Target locale." },
         ],
         returns: { type: "()", descZh: "原地更新 logger.locale。", descEn: "Updates logger.locale in place." },
-        example: `let zh_line = logger.format_entry(entry)
-logger.set_locale(.En)
-let en_line = logger.format_entry(entry)`,
+        example: `pub fn format_bilingual_entry() -> str {
+    let logger = tinyblood.logger.FirmwareLogger.default()
+    let src = tinyblood.logger.SourceLoc.new("demo", "app.blood", 12)
+    let snap = tinyblood.monitor.BoardTarget.Esp8266.make_memory(16384, 262144)
+    let entry = logger.record(100, .Info, src, snap, "ready")
+    let zh_line = logger.format_entry(entry)
+    logger.set_locale(.En)
+    let en_line = logger.format_entry(entry)
+    "\${zh_line}\\n\${en_line}"
+}`,
       },
       {
         id: "logger-record",
@@ -157,16 +180,22 @@ let en_line = logger.format_entry(entry)`,
           descZh: "包含唯一 seq 与计算完毕 delta 的日志结构体，可直接传给 format_entry()。",
           descEn: "Completed LogEntry with assigned seq and computed delta.",
         },
-        example: `let src = tinyblood.logger.SourceLoc.new("pico-net", "http.blood", 44)
-let snap = tinyblood.monitor.BoardTarget.RaspberryPiPicoW.make_memory(48128, 393216)
-let entry = logger.record(250, .Info, src, snap, "tls handshake ok")`,
+        example: `pub fn record_pico_handshake() -> tinyblood.logger.LogEntry {
+    let logger = tinyblood.logger.FirmwareLogger.default()
+    let src = tinyblood.logger.SourceLoc.new("pico-net", "http.blood", 44)
+    let snap = tinyblood.monitor.BoardTarget.RaspberryPiPicoW.make_memory(48128, 393216)
+    logger.record(250, .Info, src, snap, "tls handshake ok")
+}`,
       },
       {
         id: "logger-format-entry",
         name: "FirmwareLogger.format_entry",
         shortDescZh: "将单条 LogEntry 格式化为本地化终端日志行",
         shortDescEn: "Formats a LogEntry into a single localized terminal log line",
-        signature: "pub fn FirmwareLogger.format_entry(logger: FirmwareLogger, entry: LogEntry) -> str",
+        signature: `pub fn FirmwareLogger.format_entry(
+    logger: FirmwareLogger,
+    entry: LogEntry,
+) -> str`,
         summaryZh: "按当前 logger.locale 与 high_sram_threshold_percent 将结构化日志渲染为高密度工程日志行。",
         summaryEn: "Renders a LogEntry into a compact single-line telemetry log using active locale and high-SRAM threshold.",
         params: [
@@ -178,8 +207,13 @@ let entry = logger.record(250, .Info, src, snap, "tls handshake ok")`,
           descZh: "固定格式：[#seq tsms][LEVEL][fw file:line][内存 used/totalB (pct%) ±deltaB | 闪存 used/totalB (pct%) ±deltaB] [高内存告警?] message。",
           descEn: "Format: [#seq tsms][LEVEL][fw file:line][RAM used/totalB (pct%) ±deltaB | FLASH used/totalB (pct%) ±deltaB] [HIGH-MEM?] message.",
         },
-        example: `let line = logger.format_entry(entry)
-std.sys.Stdio.write_out("\${line}\\n")?`,
+        example: `pub fn render_single_log() -> str {
+    let logger = tinyblood.logger.FirmwareLogger.default()
+    let src = tinyblood.logger.SourceLoc.new("pico-net", "http.blood", 44)
+    let snap = tinyblood.monitor.BoardTarget.RaspberryPiPicoW.make_memory(48128, 393216)
+    let entry = logger.record(250, .Info, src, snap, "tls handshake ok")
+    logger.format_entry(entry)
+}`,
         exampleOutputZh: `[#1 250ms][INFO][pico-net http.blood:44][内存 48128/270336B (17%) +48128B | 闪存 393216/2097152B (18%) +393216B] tls handshake ok`,
         exampleOutputEn: `[#1 250ms][INFO][pico-net http.blood:44][RAM 48128/270336B (17%) +48128B | FLASH 393216/2097152B (18%) +393216B] tls handshake ok`,
       },
@@ -188,7 +222,9 @@ std.sys.Stdio.write_out("\${line}\\n")?`,
         name: "FirmwareLogger.memory_report",
         shortDescZh: "聚合计算峰值 SRAM/Flash、高内存次数与最耗内存代码行",
         shortDescEn: "Aggregates peak SRAM/Flash, high-memory event count, and heaviest allocating line",
-        signature: "pub fn FirmwareLogger.memory_report(logger: FirmwareLogger) -> MemoryReport",
+        signature: `pub fn FirmwareLogger.memory_report(
+    logger: FirmwareLogger,
+) -> MemoryReport`,
         summaryZh: "单次线性扫描 logger.entries，提取结构化内存分析报告，方便在测试断言或 CI 门禁中检查内存回归。",
         summaryEn: "Single-pass scan over logger.entries producing a structured MemoryReport for assertions, dashboards, or CI memory gates.",
         behaviorZh: "heaviest_line 选择正向 sram_delta_bytes 最大的那一行（负增量释放内存按 0 计分，不覆盖正增长热点）。若 entries 为空，heaviest_line 为 .None。",
@@ -201,17 +237,29 @@ std.sys.Stdio.write_out("\${line}\\n")?`,
           descZh: "包含 total_lines、peak_sram_bytes、peak_flash_bytes、high_mem_events 与 heaviest_line 的报告结构。",
           descEn: "Structured MemoryReport containing peaks, alert counts, and Option<LineMemoryHotspot>.",
         },
-        example: `let report = logger.memory_report()
-if report.heaviest_line is .Some(hot) {
-    std.sys.Stdio.write_out("hotspot: \${hot.file}:\${hot.line} (+\${hot.sram_delta_bytes}B)\\n")?
+        example: `pub fn find_heaviest_line() -> str {
+    let logger = tinyblood.logger.FirmwareLogger.default()
+    let m1 = tinyblood.monitor.BoardTarget.ArduinoUno.make_memory(256, 4096)
+    let m2 = tinyblood.monitor.BoardTarget.ArduinoUno.make_memory(1536, 4096)
+    let _ = logger.record(10, .Info, tinyblood.logger.SourceLoc.new("fw", "a.blood", 8), m1, "init")
+    let _ = logger.record(20, .Warn, tinyblood.logger.SourceLoc.new("fw", "a.blood", 42), m2, "spike")
+    let report = logger.memory_report()
+    match report.heaviest_line {
+        .Some(hot) => "\${hot.file}:\${hot.line} (+\${hot.sram_delta_bytes}B)",
+        .None => "none",
+    }
 }`,
+        exampleOutputZh: `a.blood:42 (+1280B)`,
+        exampleOutputEn: `a.blood:42 (+1280B)`,
       },
       {
         id: "logger-format-report",
         name: "FirmwareLogger.format_report",
         shortDescZh: "将 MemoryReport 渲染为多行本地化汇总文本",
         shortDescEn: "Formats MemoryReport as a multi-line localized terminal summary",
-        signature: "pub fn FirmwareLogger.format_report(logger: FirmwareLogger) -> str",
+        signature: `pub fn FirmwareLogger.format_report(
+    logger: FirmwareLogger,
+) -> str`,
         summaryZh: "调用 memory_report() 并渲染为适合终端直接打印的 5 行内存汇总报表；MonitorSession 在处理快捷键 m 时调用此方法。",
         summaryEn: "Calls memory_report() and formats a 5-line localized terminal report; invoked by MonitorSession on key m.",
         params: [
@@ -222,22 +270,32 @@ if report.heaviest_line is .Some(hot) {
           descZh: "5 行汇总文本；空日志时最高消耗行显示为 \"-\"。",
           descEn: "5-line summary string; shows \"-\" for heaviest line when no entries exist.",
         },
-        example: `std.sys.Stdio.write_out("\${logger.format_report()}\\n")?`,
+        example: `pub fn render_empty_report() -> str {
+    let logger = tinyblood.logger.FirmwareLogger.default()
+    logger.format_report()
+}`,
       },
       {
         id: "logger-clear",
         name: "FirmwareLogger.clear",
         shortDescZh: "清空历史日志并重置帧间内存差值基线",
         shortDescEn: "Clears recorded entries and resets the delta baseline snapshot",
-        signature: "pub fn FirmwareLogger.clear(mut logger: FirmwareLogger)",
+        signature: `pub fn FirmwareLogger.clear(
+    mut logger: FirmwareLogger,
+)`,
         summaryZh: "清空 logger.entries 并将内部 last_memory 归零为 .None；在热重启或用户按 c 清屏时自动触发。",
         summaryEn: "Empties logger.entries and resets last_memory to .None; called automatically on hot restart or clear-screen (c).",
         params: [
           { name: "logger", type: "FirmwareLogger", passing: "mut", descZh: "可变日志器实例。", descEn: "Mutable logger instance." },
         ],
         returns: { type: "()", descZh: "原地清空缓冲区，不重置 next_seq、locale 或 threshold。", descEn: "Clears entries while preserving next_seq, locale, and threshold." },
-        example: `logger.clear()
-assert logger.entries.is_empty()`,
+        example: `pub fn reset_logger_buffer() -> bool {
+    let logger = tinyblood.logger.FirmwareLogger.default()
+    let m = tinyblood.monitor.BoardTarget.ArduinoUno.make_memory(256, 4096)
+    let _ = logger.record(10, .Info, tinyblood.logger.SourceLoc.new("fw", "a.blood", 1), m, "boot")
+    logger.clear()
+    logger.entries.is_empty()
+}`,
       },
     ],
   },
@@ -287,8 +345,11 @@ assert logger.entries.is_empty()`,
           { name: "flash_total_bytes", type: "u64", passing: "read", constraint: "bytes", descZh: "总 Flash。", descEn: "Total Flash bytes." },
         ],
         returns: { type: "MemorySnapshot", descZh: "新建快照值。", descEn: "New MemorySnapshot value." },
-        example: `let snap = tinyblood.logger.MemorySnapshot.new(1024, 4096, 16384, 65536)
-assert snap.sram_percent() == 25`,
+        example: `pub fn build_custom_snapshot() -> u64 {
+    let snap = tinyblood.logger.MemorySnapshot.new(1024, 4096, 16384, 65536)
+    assert snap.sram_percent() == 25
+    snap.sram_percent()
+}`,
       },
       {
         id: "mem-sram-percent",
@@ -300,8 +361,11 @@ assert snap.sram_percent() == 25`,
         summaryEn: "Returns truncated integer SRAM percentage (0 when sram_total_bytes == 0; may exceed 100 on overflow).",
         params: [{ name: "m", type: "MemorySnapshot", passing: "read", descZh: "待计算的快照。", descEn: "Snapshot to inspect." }],
         returns: { type: "u64", descZh: "(sram_used_bytes * 100) / sram_total_bytes。", descEn: "(sram_used_bytes * 100) / sram_total_bytes." },
-        example: `let snap = tinyblood.monitor.BoardTarget.Esp8266.make_memory(40960, 524288)
-assert snap.sram_percent() == 50`,
+        example: `pub fn check_esp8266_sram_pct() -> u64 {
+    let snap = tinyblood.monitor.BoardTarget.Esp8266.make_memory(40960, 524288)
+    assert snap.sram_percent() == 50
+    snap.sram_percent()
+}`,
       },
       {
         id: "mem-flash-percent",
@@ -313,8 +377,11 @@ assert snap.sram_percent() == 50`,
         summaryEn: "Returns truncated integer Flash percentage (0 when flash_total_bytes == 0).",
         params: [{ name: "m", type: "MemorySnapshot", passing: "read", descZh: "待计算的快照。", descEn: "Snapshot to inspect." }],
         returns: { type: "u64", descZh: "(flash_used_bytes * 100) / flash_total_bytes。", descEn: "(flash_used_bytes * 100) / flash_total_bytes." },
-        example: `let snap = tinyblood.monitor.BoardTarget.Esp32.make_memory(65536, 1048576)
-assert snap.flash_percent() == 25`,
+        example: `pub fn check_esp32_flash_pct() -> u64 {
+    let snap = tinyblood.monitor.BoardTarget.Esp32.make_memory(65536, 1048576)
+    assert snap.flash_percent() == 25
+    snap.flash_percent()
+}`,
       },
       {
         id: "mem-sram-free",
@@ -326,15 +393,21 @@ assert snap.flash_percent() == 25`,
         summaryEn: "Returns remaining free SRAM bytes, saturating at 0 when sram_used_bytes >= sram_total_bytes.",
         params: [{ name: "m", type: "MemorySnapshot", passing: "read", descZh: "待计算的快照。", descEn: "Snapshot to inspect." }],
         returns: { type: "u64", descZh: "剩余 SRAM 字节数（>= 0）。", descEn: "Remaining free SRAM bytes (>= 0)." },
-        example: `let snap = tinyblood.monitor.BoardTarget.Attiny85.make_memory(384, 4096)
-assert snap.sram_free_bytes() == 128`,
+        example: `pub fn check_attiny_free_sram() -> u64 {
+    let snap = tinyblood.monitor.BoardTarget.Attiny85.make_memory(384, 4096)
+    assert snap.sram_free_bytes() == 128
+    snap.sram_free_bytes()
+}`,
       },
       {
         id: "mem-is-sram-high",
         name: "MemorySnapshot.is_sram_high",
         shortDescZh: "判断 SRAM 占比是否达到或超过告警阈值",
         shortDescEn: "Returns true if sram_percent() >= threshold_percent",
-        signature: "pub fn MemorySnapshot.is_sram_high(m: MemorySnapshot, threshold_percent: u64) -> bool",
+        signature: `pub fn MemorySnapshot.is_sram_high(
+    m: MemorySnapshot,
+    threshold_percent: u64,
+) -> bool`,
         summaryZh: "判定当前内存快照是否触发高内存告警。",
         summaryEn: "Evaluates whether SRAM utilization has reached or exceeded threshold_percent.",
         params: [
@@ -342,15 +415,21 @@ assert snap.sram_free_bytes() == 128`,
           { name: "threshold_percent", type: "u64", passing: "read", constraint: "0..=100 (%)", descZh: "阈值百分比。", descEn: "Threshold percentage." },
         ],
         returns: { type: "bool", descZh: "达到或超过阈值返回 true。", descEn: "true when sram_percent() >= threshold_percent." },
-        example: `let snap = tinyblood.monitor.BoardTarget.ArduinoUno.make_memory(1640, 8192)
-assert snap.is_sram_high(80)`,
+        example: `pub fn check_uno_pressure() -> bool {
+    let snap = tinyblood.monitor.BoardTarget.ArduinoUno.make_memory(1640, 8192)
+    assert snap.is_sram_high(80)
+    snap.is_sram_high(80)
+}`,
       },
       {
         id: "mem-diff-from",
         name: "MemorySnapshot.diff_from",
         shortDescZh: "计算当前快照相对基准快照的有符号内存变化量",
         shortDescEn: "Computes signed SRAM and Flash byte deltas from a baseline snapshot",
-        signature: "pub fn MemorySnapshot.diff_from(current: MemorySnapshot, previous: MemorySnapshot) -> MemoryDelta",
+        signature: `pub fn MemorySnapshot.diff_from(
+    current: MemorySnapshot,
+    previous: MemorySnapshot,
+) -> MemoryDelta`,
         summaryZh: "用 current 减去 previous 得到有符号 i64 差值：正数代表新分配内存，负数代表释放内存。",
         summaryEn: "Subtracts previous from current into signed i64 deltas: positive indicates allocation growth, negative indicates freed memory.",
         params: [
@@ -358,10 +437,13 @@ assert snap.is_sram_high(80)`,
           { name: "previous", type: "MemorySnapshot", passing: "read", descZh: "上一时刻基准快照。", descEn: "Baseline previous snapshot." },
         ],
         returns: { type: "MemoryDelta", descZh: "含 sram_delta_bytes 和 flash_delta_bytes 的差值结构。", descEn: "MemoryDelta containing signed SRAM and Flash byte changes." },
-        example: `let prev = tinyblood.monitor.BoardTarget.Esp8266.make_memory(30208, 327680)
-let curr = tinyblood.monitor.BoardTarget.Esp8266.make_memory(28672, 327680)
-let delta = curr.diff_from(prev)
-assert delta.sram_delta_bytes == -1536`,
+        example: `pub fn compute_freed_bytes() -> i64 {
+    let prev = tinyblood.monitor.BoardTarget.Esp8266.make_memory(30208, 327680)
+    let curr = tinyblood.monitor.BoardTarget.Esp8266.make_memory(28672, 327680)
+    let delta = curr.diff_from(prev)
+    assert delta.sram_delta_bytes == -1536
+    delta.sram_delta_bytes
+}`,
       },
     ],
   },
@@ -393,8 +475,12 @@ assert delta.sram_delta_bytes == -1536`,
         summaryEn: "Returns a MemoryDelta with both sram_delta_bytes and flash_delta_bytes set to 0.",
         params: [],
         returns: { type: "MemoryDelta", descZh: "零差值实例。", descEn: "Zeroed MemoryDelta." },
-        example: `let d = tinyblood.logger.MemoryDelta.zero()
-assert tinyblood.logger.format_signed_bytes(d.sram_delta_bytes) == "+0B"`,
+        example: `pub fn zero_delta_label() -> str {
+    let d = tinyblood.logger.MemoryDelta.zero()
+    tinyblood.logger.format_signed_bytes(d.sram_delta_bytes)
+}`,
+        exampleOutputZh: `"+0B"`,
+        exampleOutputEn: `"+0B"`,
       },
     ],
   },
@@ -434,7 +520,11 @@ assert tinyblood.logger.format_signed_bytes(d.sram_delta_bytes) == "+0B"`,
         summaryEn: "Converts the enum variant into the uppercase bracketed tag printed in log lines.",
         params: [{ name: "level", type: "LogLevel", passing: "read", descZh: "日志等级。", descEn: "Log level variant." }],
         returns: { type: "str", descZh: "\"TRACE\" | \"DEBUG\" | \"INFO\" | \"WARN\" | \"ERROR\" | \"FATAL\"。", descEn: "\"TRACE\" | \"DEBUG\" | \"INFO\" | \"WARN\" | \"ERROR\" | \"FATAL\"." },
-        example: `assert tinyblood.logger.LogLevel.Warn.tag() == "WARN"`,
+        example: `pub fn warn_tag_label() -> str {
+    let tag = tinyblood.logger.LogLevel.Warn.tag()
+    assert tag == "WARN"
+    tag
+}`,
       },
     ],
   },
@@ -463,7 +553,11 @@ assert tinyblood.logger.format_signed_bytes(d.sram_delta_bytes) == "+0B"`,
         name: "SourceLoc.new",
         shortDescZh: "从只读字符串借用克隆构造拥有所有权的 SourceLoc",
         shortDescEn: "Clones read-borrowed strings into an owned SourceLoc",
-        signature: "pub fn SourceLoc.new(firmware: str, file: str, line: u32) -> SourceLoc",
+        signature: `pub fn SourceLoc.new(
+    firmware: str,
+    file: str,
+    line: u32,
+) -> SourceLoc`,
         summaryZh: "安全克隆 firmware 与 file 并构造 SourceLoc，免去调用方手动 .clone()。",
         summaryEn: "Clones read-borrowed firmware and file strings into an owned SourceLoc so callers avoid manual .clone() calls.",
         params: [
@@ -472,7 +566,9 @@ assert tinyblood.logger.format_signed_bytes(d.sram_delta_bytes) == "+0B"`,
           { name: "line", type: "u32", passing: "read", constraint: "1-based", descZh: "行号。", descEn: "Line number." },
         ],
         returns: { type: "SourceLoc", descZh: "拥有所有权的源码坐标结构体。", descEn: "Owned SourceLoc struct." },
-        example: `let src = tinyblood.logger.SourceLoc.new("esp-cam", "frame.blood", 64)`,
+        example: `pub fn make_camera_loc() -> tinyblood.logger.SourceLoc {
+    tinyblood.logger.SourceLoc.new("esp-cam", "frame.blood", 64)
+}`,
       },
     ],
   },
@@ -557,8 +653,8 @@ pub struct MemoryReport {
     InvalidPin,
     BusFault,
 }`,
-    summaryZh: "硬件与内存诊断故障分类枚举，决定 format_line_diagnostic() 使用的标题文案与度量单位（V vs B/KB/MB）。",
-    summaryEn: "Hardware and capacity fault taxonomy controlling diagnostic headers and metric units (V vs B/KB/MB) in format_line_diagnostic().",
+    summaryZh: "硬件与内存诊断故障分类枚举，决定 format_line_diagnostic() 使用的标题文案、警告说明与度量单位（V vs B/KB/MB）。",
+    summaryEn: "Hardware and capacity fault taxonomy controlling diagnostic headers, safety notices, and metric units (V vs B/KB/MB) in format_line_diagnostic().",
     variants: [
       { name: ".FlashOverflow", descZh: "固件镜像超过目标板 Flash 上限（例如 20 MB 写入 4 MB ESP32）。", descEn: "Firmware image exceeds board Flash capacity (e.g. 20 MB on 4 MB ESP32)." },
       { name: ".SramOverflow", descZh: "运行内存占用超过目标板 SRAM 上限（例如 4 KB 写入 2 KB Uno）。", descEn: "Runtime SRAM footprint exceeds board SRAM capacity." },
@@ -671,16 +767,20 @@ pub struct MemoryReport {
       descZh: "合规返回 .None；Flash 超限返回 .Some(.FlashOverflow)；SRAM 超限返回 .Some(.SramOverflow)。",
       descEn: "Returns .None when within budget, else .Some(LineDiagnostic) with .FlashOverflow or .SramOverflow.",
     },
-    example: `let spec = tinyblood.monitor.BoardTarget.Esp32.spec()
-let src = tinyblood.logger.SourceLoc.new("vision", "model.blood", 12)
-let diag = tinyblood.logger.check_memory_budget(
-    spec.name, spec.sram_bytes, spec.flash_bytes,
-    65536, 20971520, src, "include_bin(\"model_20mb.bin\")",
-)
-if diag is .Some(d) {
-    assert d.kind == .FlashOverflow
-    assert d.excess_bytes == 16777216
+    example: `pub fn verify_20mb_overflow() -> u64 {
+    let spec = tinyblood.monitor.BoardTarget.Esp32.spec()
+    let src = tinyblood.logger.SourceLoc.new("vision", "model.blood", 12)
+    let diag = tinyblood.logger.check_memory_budget(
+        spec.name, spec.sram_bytes, spec.flash_bytes,
+        65536, 20971520, src, "load_model_20mb()",
+    )
+    match diag {
+        .Some(d) => d.excess_bytes,
+        .None => 0,
+    }
 }`,
+    exampleOutputZh: `16777216`,
+    exampleOutputEn: `16777216`,
     seeAlso: [{ id: "logger-format-line-diagnostic", label: "format_line_diagnostic" }],
   },
   {
@@ -710,9 +810,11 @@ if diag is .Some(d) {
       descZh: "voltage_mv <= max_voltage_mv 返回 .None；超压返回 .Some(FaultKind.OverVoltage)。",
       descEn: "Returns .None if safe, or .Some(LineDiagnostic) with kind .OverVoltage.",
     },
-    example: `let src = tinyblood.logger.SourceLoc.new("adc-node", "adc.blood", 40)
-let alert = tinyblood.logger.check_pin_voltage("GPIO5", 4950, 3300, src, "adc.read(GPIO5)")
-assert alert.is_some()`,
+    example: `pub fn check_adc_voltage() -> bool {
+    let src = tinyblood.logger.SourceLoc.new("adc-node", "adc.blood", 40)
+    let alert = tinyblood.logger.check_pin_voltage("GPIO5", 4950, 3300, src, "adc.read(GPIO5)")
+    alert.is_some()
+}`,
     seeAlso: [{ id: "monitor-session", label: "MonitorSession.record_pin_telemetry" }],
   },
   {
@@ -721,9 +823,12 @@ assert alert.is_some()`,
     name: "format_line_diagnostic",
     kind: "fn",
     sourceFile: "logger/diagnostic.blood",
-    declaration: "pub fn format_line_diagnostic(locale: tinyblood.i18n.Locale, diag: LineDiagnostic) -> str",
-    summaryZh: "将 LineDiagnostic 渲染为编译器风格的 6 行源码定位诊断块，带自动对齐的 ^^^^ 下划线、精确数值与硬件危险警示。",
-    summaryEn: "Formats a LineDiagnostic into a 6-line compiler-style diagnostic with auto-sized ^^^^ carets, localized metrics, and hardware safety warning.",
+    declaration: `pub fn format_line_diagnostic(
+    locale: tinyblood.i18n.Locale,
+    diag: LineDiagnostic,
+) -> str`,
+    summaryZh: "将 LineDiagnostic 渲染为编译器风格的 6 行源码定位诊断块，带自动对齐的 ^^^^ 下划线、精确数值与对应故障类型的硬件警示。",
+    summaryEn: "Formats a LineDiagnostic into a 6-line compiler-style diagnostic with auto-sized ^^^^ carets, localized metrics, and fault-specific hardware safety warnings.",
     params: [
       { name: "locale", type: "tinyblood.i18n.Locale", passing: "read", constraint: ".Zh | .En", descZh: "输出语言。", descEn: "Output locale." },
       { name: "diag", type: "LineDiagnostic", passing: "read", descZh: "待渲染的诊断结构体。", descEn: "Diagnostic to render." },
@@ -731,22 +836,29 @@ assert alert.is_some()`,
     returns: {
       type: "str",
       descZh: "6 行可视化诊断文本：标题行、firmware -> file:line、源码行、^^^^ 指向行、实际占用/上限/超出量行、危险警告行。",
-      descEn: "6-line formatted diagnostic block with header, file:line pointer, source snippet, carets, usage metrics, and danger warning.",
+      descEn: "6-line formatted diagnostic block with header, file:line pointer, source snippet, carets, usage metrics, and fault-specific safety warning.",
     },
-    example: `if diag is .Some(d) {
-    let text = tinyblood.logger.format_line_diagnostic(.Zh, d)
-    std.sys.Stdio.write_out("\${text}\\n")?
+    example: `pub fn render_overflow_diagnostic() -> str {
+    let spec = tinyblood.monitor.BoardTarget.Esp32.spec()
+    let src = tinyblood.logger.SourceLoc.new("vision", "model.blood", 12)
+    match tinyblood.logger.check_memory_budget(
+        spec.name, spec.sram_bytes, spec.flash_bytes,
+        65536, 20971520, src, "load_model_20mb()",
+    ) {
+        .Some(d) => tinyblood.logger.format_line_diagnostic(.Zh, d),
+        .None => "ok",
+    }
 }`,
     exampleOutputZh: `!!! 致命错误：闪存容量溢出（设备无法承载该固件）
 出错源码定位: vision -> model.blood:12
-  12 | include_bin("model_20mb.bin")
-     | ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^
+  12 | load_model_20mb()
+     | ^^^^^^^^^^^^^^^^^
 实际占用 / 设备上限: 20.00 MB / 4.00 MB | 超出容量: +16.00 MB
 警告：强行烧录将导致设备内存耗尽、无法正常运行甚至硬件异常，已阻止写入`,
     exampleOutputEn: `!!! FATAL: Flash Memory Overflow (firmware exceeds device capacity)
 Exact Fault Location: vision -> model.blood:12
-  12 | include_bin("model_20mb.bin")
-     | ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^
+  12 | load_model_20mb()
+     | ^^^^^^^^^^^^^^^^^
 Required / Device Limit: 20.00 MB / 4.00 MB | Overflow Excess: +16.00 MB
 WARNING: Flashing this image will exhaust device memory and fail on hardware; upload aborted`,
   },
@@ -775,8 +887,22 @@ WARNING: Flashing this image will exhaust device memory and fail on hardware; up
       descZh: "完整的多行 ASCII 表格字符串；任何 voltage_mv > max_voltage_mv 的行自动标注过压告警。",
       descEn: "Aligned multi-line ASCII table automatically flagging over-voltage rows.",
     },
-    example: `let table = tinyblood.logger.render_hardware_table(.En, "ESP32-C3", 3300, session.pin_rows)
-std.sys.Stdio.write_out("\${table}\\n")?`,
+    example: `pub fn render_custom_pin_table() -> str {
+    let rows: Vec<tinyblood.logger.HardwarePinRow> = []
+    rows.push(tinyblood.logger.HardwarePinRow {
+        pin_label: "GPIO2",
+        pio_channel: "PIO0/SM0",
+        pid: 101,
+        mode: "PWM",
+        voltage_mv: 3280,
+        max_voltage_mv: 3300,
+        current_ma: 18,
+        signal_state: "DUTY 75%",
+        sram_bytes: 128,
+        source: tinyblood.logger.SourceLoc.new("motor", "motor.blood", 27),
+    })
+    tinyblood.logger.render_hardware_table(.En, "ESP32-C3", 3300, rows)
+}`,
   },
   {
     id: "logger-format-voltage-v",
@@ -795,8 +921,10 @@ std.sys.Stdio.write_out("\${table}\\n")?`,
       descZh: "形如 \"3.30V\"、\"5.00V\"、\"0.05V\" 的字符串。",
       descEn: "Formatted voltage string such as \"3.30V\", \"5.00V\", or \"0.05V\".",
     },
-    example: `assert tinyblood.logger.format_voltage_v(3300) == "3.30V"
-assert tinyblood.logger.format_voltage_v(5050) == "5.05V"`,
+    example: `pub fn verify_voltage_formatting() {
+    assert tinyblood.logger.format_voltage_v(3300) == "3.30V"
+    assert tinyblood.logger.format_voltage_v(5050) == "5.05V"
+}`,
   },
   {
     id: "logger-format-size-human",
@@ -815,8 +943,10 @@ assert tinyblood.logger.format_voltage_v(5050) == "5.05V"`,
       descZh: ">= 1048576 返回 \"X.XX MB\"；>= 1024 返回 \"X.XX KB\"；其余返回 \"N B\"。",
       descEn: "\"X.XX MB\" for >= 1 MiB, \"X.XX KB\" for >= 1 KiB, otherwise \"N B\".",
     },
-    example: `assert tinyblood.logger.format_size_human(512) == "512 B"
-assert tinyblood.logger.format_size_human(4194304) == "4.00 MB"`,
+    example: `pub fn verify_size_formatting() {
+    assert tinyblood.logger.format_size_human(512) == "512 B"
+    assert tinyblood.logger.format_size_human(4194304) == "4.00 MB"
+}`,
   },
   {
     id: "logger-format-signed-bytes",
@@ -835,7 +965,9 @@ assert tinyblood.logger.format_size_human(4194304) == "4.00 MB"`,
       descZh: "delta >= 0 返回 \"+{delta}B\"；delta < 0 返回 \"{delta}B\"。",
       descEn: "\"+{delta}B\" for delta >= 0, or \"{delta}B\" for negative deltas.",
     },
-    example: `assert tinyblood.logger.format_signed_bytes(384) == "+384B"
-assert tinyblood.logger.format_signed_bytes(-1536) == "-1536B"`,
+    example: `pub fn verify_signed_formatting() {
+    assert tinyblood.logger.format_signed_bytes(384) == "+384B"
+    assert tinyblood.logger.format_signed_bytes(-1536) == "-1536B"
+}`,
   },
 ];

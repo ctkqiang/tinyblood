@@ -77,6 +77,10 @@ export default function App() {
 
   useEffect(() => {
     document.documentElement.lang = locale === "zh" ? "zh-CN" : "en";
+    document.title =
+      locale === "zh"
+        ? "TinyBlood 文档 — 嵌入式 Blood 固件包与 API 参考"
+        : "TinyBlood Docs — Embedded Blood Firmware Package & API Reference";
   }, [locale]);
 
   return (
