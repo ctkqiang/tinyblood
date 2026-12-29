@@ -1,0 +1,40 @@
+{
+  "meta": {
+    "os": "Darwin 25.6.0 (arm64)",
+    "cpu": "Apple M2",
+    "cores": 8,
+    "seed": 1337,
+    "warmup": 1,
+    "samples": 5,
+    "divisor": 1
+  },
+  "versions": {
+    "blood": "blood 0.0.25 (store vintage #e480e909)",
+    "c": "Apple clang version 17.0.0 (clang-1700.3.19.1)",
+    "python": "Python 3.10.6"
+  },
+  "equivalence_verified": true,
+  "results": {
+    "blood": {
+      "board_spec_lookup": { "median_ns_per_op": 12.72, "checksum": 23029522999 },
+      "budget_guard_check": { "median_ns_per_op": 101.91, "checksum": 78754008766 },
+      "logger_record_format": { "median_ns_per_op": 347.07, "checksum": 1361570 },
+      "hardware_table_render": { "median_ns_per_op": 3767.15, "checksum": 2094000 },
+      "session_event_pipeline": { "median_ns_per_op": 373.9, "checksum": 6463467 }
+    },
+    "c": {
+      "board_spec_lookup": { "median_ns_per_op": 20.64, "checksum": 23029522999 },
+      "budget_guard_check": { "median_ns_per_op": 187.16, "checksum": 78754008766 },
+      "logger_record_format": { "median_ns_per_op": 411.9, "checksum": 1361570 },
+      "hardware_table_render": { "median_ns_per_op": 2353.5, "checksum": 2094000 },
+      "session_event_pipeline": { "median_ns_per_op": 392.67, "checksum": 6463467 }
+    },
+    "python": {
+      "board_spec_lookup": { "median_ns_per_op": 729.66, "checksum": 23029522999 },
+      "budget_guard_check": { "median_ns_per_op": 948.95, "checksum": 78754008766 },
+      "logger_record_format": { "median_ns_per_op": 1617.08, "checksum": 1361570 },
+      "hardware_table_render": { "median_ns_per_op": 35275.08, "checksum": 2094000 },
+      "session_event_pipeline": { "median_ns_per_op": 2625.92, "checksum": 6463467 }
+    }
+  }
+}

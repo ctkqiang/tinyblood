@@ -6,6 +6,7 @@ export interface DemoFirmwareEntry {
   path: string;
   fileName: string;
   binaryFileName: string;
+  imageKind: "merged" | "app";
   flashAddress: number;
   titleZh: string;
   titleEn: string;
@@ -24,6 +25,8 @@ export interface ReleaseAssetMatch {
   downloadUrl: string;
   sizeBytes: number;
   tag: string;
+  sha256?: string;
+  flashAddress?: number;
 }
 
 const RAW_DEMO_MODULES = import.meta.glob("../../../demo/*.blood", {
@@ -211,7 +214,8 @@ export const DEMO_FIRMWARES: DemoFirmwareEntry[] = Object.entries(RAW_DEMO_MODUL
       path: `/demo/${fileName}`,
       fileName,
       binaryFileName: `${id}.bin`,
-      flashAddress: 0x0,
+      imageKind: board.badge === "STM32" ? "app" : "merged",
+      flashAddress: board.badge === "STM32" ? 0x08000000 : board.badge === "Raspberry Pi" ? 0x10000000 : 0x0,
       titleZh: meta.titleZh,
       titleEn: meta.titleEn,
       descZh: meta.descZh,
@@ -251,12 +255,16 @@ export async function fetchReleaseFirmwareAssets(): Promise<{
     const data = (await res.json()) as GithubReleaseWithAssets;
     const tag = typeof data.tag_name === "string" ? data.tag_name : null;
     const map: Record<string, ReleaseAssetMatch> = {};
+    let manifestUrl: string | null = null;
     if (Array.isArray(data.assets) && tag) {
       for (const asset of data.assets) {
         if (
           typeof asset.name === "string" &&
           typeof asset.browser_download_url === "string"
         ) {
+          if (asset.name === "demos-manifest.json") {
+            manifestUrl = asset.browser_download_url;
+          }
           map[asset.name] = {
             name: asset.name,
             downloadUrl: asset.browser_download_url,
@@ -264,6 +272,31 @@ export async function fetchReleaseFirmwareAssets(): Promise<{
             tag,
           };
         }
+      }
+    }
+    if (manifestUrl) {
+      try {
+        const mRes = await fetch(manifestUrl);
+        if (mRes.ok) {
+          const manifest = (await mRes.json()) as {
+            demos?: Array<{ binary?: string; sha256?: string | null; flash_address?: string }>;
+          };
+          for (const entry of manifest.demos ?? []) {
+            if (entry.binary && map[entry.binary]) {
+              if (typeof entry.sha256 === "string" && entry.sha256.length === 64) {
+                map[entry.binary].sha256 = entry.sha256.toLowerCase();
+              }
+              if (typeof entry.flash_address === "string") {
+                const parsed = Number.parseInt(entry.flash_address, 16);
+                if (!Number.isNaN(parsed)) {
+                  map[entry.binary].flashAddress = parsed;
+                }
+              }
+            }
+          }
+        }
+      } catch {
+        return { tag, assets: map };
       }
     }
     return { tag, assets: map };

@@ -14,10 +14,10 @@
       "snippet": "priv fn read_command_line() -> Option<str> needs { std.sys.Stdio } fails { std.sys.IoError, std.Malformed } {"
     },
     {
-      "fingerprint": "d04878834f02ae04",
+      "fingerprint": "f4db0eeb769a41b2",
       "file": "main.blood",
       "rule": "blood_capability_needs",
-      "snippet": "priv fn run_session(cfg: CliConfig) -> () needs { std.sys.Stdio, std.sys.Clock, tinyblood.monitor.Uploader, tinyblood.monitor.SerialPort } fails { std.sys.IoError, std.Malformed } {"
+      "snippet": "priv fn run_session(cfg: CliConfig) -> () needs { std.sys.Stdio, std.sys.Clock, std.sys.Fs, tinyblood.monitor.Uploader, tinyblood.monitor.SerialPort } fails { std.sys.IoError, std.Malformed } {"
     },
     {
       "fingerprint": "f1f8bd7b8ed14579",
@@ -848,6 +848,12 @@
       "snippet": "pub layer HostSerialPort: SerialPort needs { std.sys.Fs, std.sys.Env } {"
     },
     {
+      "fingerprint": "17f0190abb33b196",
+      "file": "monitor/session.blood",
+      "rule": "blood_capability_needs",
+      "snippet": ") -> ArtifactSizes needs { std.sys.Fs } fails { MonitorError } {"
+    },
+    {
       "fingerprint": "80c736886add6047",
       "file": "monitor/session.blood",
       "rule": "blood_capability_needs",
@@ -918,6 +924,12 @@
       "file": "test/tinyblood_tests.blood",
       "rule": "blood_capability_provide",
       "snippet": "provide { std.sys.Host, tinyblood.monitor.HostUploader, tinyblood.monitor.HostSerialPort } {"
+    },
+    {
+      "fingerprint": "a6ac0711ec0d0753",
+      "file": "test/tinyblood_tests.blood",
+      "rule": "blood_capability_provide",
+      "snippet": "provide { std.sys.Clock.Fixed } {"
     }
   ]
 }

@@ -10,6 +10,8 @@ ARGS=(
   --locale "${BENCH_LOCALE}"
   --seed "${BENCH_SEED}"
   --json "${BENCH_JSON}"
+  --baseline benchmark/baseline.json
+  --checksum-only
 )
 if [ "${BENCH_QUICK}" = "true" ]; then
   ARGS+=(--quick)

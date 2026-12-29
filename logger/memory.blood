@@ -28,20 +28,51 @@ pub fn MemorySnapshot.new(
     }
 }
 
-pub fn MemorySnapshot.sram_percent(m: MemorySnapshot) -> u64 {
-    if m.sram_total_bytes == 0 {
-        0
+priv fn safe_percent(used: u64, total: u64) -> u64 {
+    if total == 0 {
+        return 0
+    }
+    let q = used / total
+    let r = used % total
+    let max_mul: u64 = 184467440737095516
+    let frac = if r <= max_mul {
+        (r * 100) / total
     } else {
-        (m.sram_used_bytes * 100) / m.sram_total_bytes
+        let div = total / 100
+        if div == 0 { 0 } else { r / div }
+    }
+    if q > max_mul {
+        18446744073709551615
+    } else {
+        (q * 100) + frac
     }
 }
 
-pub fn MemorySnapshot.flash_percent(m: MemorySnapshot) -> u64 {
-    if m.flash_total_bytes == 0 {
-        0
+priv fn safe_delta(current: u64, previous: u64) -> i64 {
+    let max_i64: u64 = 9223372036854775807
+    if current >= previous {
+        let diff = current - previous
+        if diff > max_i64 {
+            9223372036854775807
+        } else {
+            diff.to_i64()
+        }
     } else {
-        (m.flash_used_bytes * 100) / m.flash_total_bytes
+        let diff = previous - current
+        if diff > max_i64 {
+            -9223372036854775807 - 1
+        } else {
+            0 - diff.to_i64()
+        }
     }
+}
+
+pub fn MemorySnapshot.sram_percent(m: MemorySnapshot) -> u64 {
+    safe_percent(m.sram_used_bytes, m.sram_total_bytes)
+}
+
+pub fn MemorySnapshot.flash_percent(m: MemorySnapshot) -> u64 {
+    safe_percent(m.flash_used_bytes, m.flash_total_bytes)
 }
 
 pub fn MemorySnapshot.sram_free_bytes(m: MemorySnapshot) -> u64 {
@@ -57,11 +88,9 @@ pub fn MemorySnapshot.is_sram_high(m: MemorySnapshot, threshold_percent: u64) ->
 }
 
 pub fn MemorySnapshot.diff_from(current: MemorySnapshot, previous: MemorySnapshot) -> MemoryDelta {
-    let sram_delta = current.sram_used_bytes.to_i64() - previous.sram_used_bytes.to_i64()
-    let flash_delta = current.flash_used_bytes.to_i64() - previous.flash_used_bytes.to_i64()
     MemoryDelta {
-        sram_delta_bytes: sram_delta,
-        flash_delta_bytes: flash_delta,
+        sram_delta_bytes: safe_delta(current.sram_used_bytes, previous.sram_used_bytes),
+        flash_delta_bytes: safe_delta(current.flash_used_bytes, previous.flash_used_bytes),
     }
 }
 

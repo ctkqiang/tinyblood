@@ -65,6 +65,16 @@ const DEMO_FAMILIES: Array<"All" | BoardFamily> = [
   "AVR",
 ];
 
+async function computeSha256Hex(bytes: Uint8Array): Promise<string | null> {
+  if (typeof crypto === "undefined" || !crypto.subtle) return null;
+  const copy = new Uint8Array(bytes.byteLength);
+  copy.set(bytes);
+  const digest = await crypto.subtle.digest("SHA-256", copy.buffer);
+  return Array.from(new Uint8Array(digest))
+    .map((b) => b.toString(16).padStart(2, "0"))
+    .join("");
+}
+
 export function WebSerialFlasher({ locale }: WebSerialFlasherProps) {
   const webSerialAvailable = useMemo(() => isWebSerialSupported(), []);
   const [familyFilter, setFamilyFilter] = useState<"All" | BoardFamily>("All");
@@ -396,6 +406,31 @@ export function WebSerialFlasher({ locale }: WebSerialFlasherProps) {
       return;
     }
 
+    const digestHex = await computeSha256Hex(firmwareBytes);
+    if (!localBinary && matchedReleaseAsset?.sha256) {
+      if (!digestHex || digestHex !== matchedReleaseAsset.sha256) {
+        appendLog(
+          locale === "zh"
+            ? `固件 SHA-256 校验失败，已中止烧录（期望 ${matchedReleaseAsset.sha256.slice(0, 12)}...，实际 ${digestHex ? digestHex.slice(0, 12) : "unavailable"}...）。`
+            : `Firmware SHA-256 verification failed; flashing aborted (expected ${matchedReleaseAsset.sha256.slice(0, 12)}..., got ${digestHex ? digestHex.slice(0, 12) : "unavailable"}...).`
+        );
+        setStatusKind("error");
+        return;
+      }
+      appendLog(
+        locale === "zh"
+          ? `SHA-256 完整性校验通过 (${digestHex.slice(0, 16)}...)`
+          : `SHA-256 integrity verified (${digestHex.slice(0, 16)}...)`
+      );
+    } else if (digestHex) {
+      appendLog(`SHA-256: ${digestHex.slice(0, 16)}...`);
+    }
+
+    const effectiveFlashAddress =
+      !localBinary && matchedReleaseAsset?.flashAddress !== undefined
+        ? matchedReleaseAsset.flashAddress
+        : selectedDemo.flashAddress;
+
     const targetPort = port ?? (await handlePickDevice());
     if (!targetPort) return;
 
@@ -407,15 +442,15 @@ export function WebSerialFlasher({ locale }: WebSerialFlasherProps) {
       await stopMonitorStream(targetPort);
       appendLog(
         locale === "zh"
-          ? `正在通过 esptool-js 连接 ${selectedBoard.name} 引导程序并写入 ${formatBytesHuman(firmwareBytes.byteLength)} @ 0x${selectedDemo.flashAddress.toString(16)}...`
-          : `Connecting to ${selectedBoard.name} ROM bootloader via esptool-js (${formatBytesHuman(firmwareBytes.byteLength)} @ 0x${selectedDemo.flashAddress.toString(16)})...`
+          ? `正在通过 esptool-js 连接 ${selectedBoard.name} 引导程序并写入 ${formatBytesHuman(firmwareBytes.byteLength)} @ 0x${effectiveFlashAddress.toString(16)} (${selectedDemo.imageKind})...`
+          : `Connecting to ${selectedBoard.name} ROM bootloader via esptool-js (${formatBytesHuman(firmwareBytes.byteLength)} @ 0x${effectiveFlashAddress.toString(16)}, ${selectedDemo.imageKind})...`
       );
 
       const chipName = await flashEspFirmware({
         port: targetPort,
         baudrate: baudRate,
         firmware: firmwareBytes,
-        address: selectedDemo.flashAddress,
+        address: effectiveFlashAddress,
         eraseAll,
         onLog: appendLog,
         onProgress: (pct) => setProgress(pct),

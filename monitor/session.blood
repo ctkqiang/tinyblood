@@ -97,6 +97,116 @@ pub struct StagedImage {
     pub source_code: str,
 }
 
+@derive(Eq, Show)
+pub struct ArtifactSizes {
+    pub sram_bytes: u64,
+    pub flash_bytes: u64,
+    pub format: str,
+}
+
+priv fn read_u16_le(raw: Vec<u8>, off: u64) -> u64 {
+    raw[off].to_u64() + (raw[off + 1].to_u64() * 256)
+}
+
+priv fn read_u32_le(raw: Vec<u8>, off: u64) -> u64 {
+    raw[off].to_u64()
+        + (raw[off + 1].to_u64() * 256)
+        + (raw[off + 2].to_u64() * 65536)
+        + (raw[off + 3].to_u64() * 16777216)
+}
+
+priv fn read_u64_le(raw: Vec<u8>, off: u64) -> u64 {
+    read_u32_le(raw, off) + (read_u32_le(raw, off + 4) * 4294967296)
+}
+
+pub fn inspect_artifact_bytes(raw: Vec<u8>) -> ArtifactSizes {
+    let n = raw.len()
+    let is_elf = n >= 52 && raw[0] == 127 && raw[1] == 69 && raw[2] == 76 && raw[3] == 70 && raw[5] == 1
+    if !is_elf {
+        return ArtifactSizes {
+            sram_bytes: 0,
+            flash_bytes: n,
+            format: "bin",
+        }
+    }
+    let ei_class = raw[4]
+    let flash_total: u64 = 0
+    let sram_total: u64 = 0
+    if ei_class == 1 && n >= 52 {
+        let shoff = read_u32_le(raw, 32)
+        let shentsize = read_u16_le(raw, 46)
+        let shnum = read_u16_le(raw, 48)
+        if shentsize >= 40 && shoff <= n {
+            let idx: u64 = 0
+            while idx < shnum {
+                let base = shoff + (idx * shentsize)
+                if base + 40 <= n {
+                    let sh_type = read_u32_le(raw, base + 4)
+                    let sh_flags = read_u32_le(raw, base + 8)
+                    let sh_size = read_u32_le(raw, base + 20)
+                    let is_alloc = (sh_flags / 2) % 2 == 1
+                    let is_write = sh_flags % 2 == 1
+                    if is_alloc && sh_size > 0 {
+                        if sh_type == 8 {
+                            sram_total = sram_total + sh_size
+                        } else if is_write {
+                            flash_total = flash_total + sh_size
+                            sram_total = sram_total + sh_size
+                        } else {
+                            flash_total = flash_total + sh_size
+                        }
+                    }
+                }
+                idx = idx + 1
+            }
+        }
+        return ArtifactSizes {
+            sram_bytes: sram_total,
+            flash_bytes: flash_total,
+            format: "elf32",
+        }
+    }
+    if ei_class == 2 && n >= 64 {
+        let shoff = read_u64_le(raw, 40)
+        let shentsize = read_u16_le(raw, 58)
+        let shnum = read_u16_le(raw, 60)
+        if shentsize >= 64 && shoff <= n {
+            let idx: u64 = 0
+            while idx < shnum {
+                let base = shoff + (idx * shentsize)
+                if base + 64 <= n {
+                    let sh_type = read_u32_le(raw, base + 4)
+                    let sh_flags = read_u64_le(raw, base + 8)
+                    let sh_size = read_u64_le(raw, base + 32)
+                    let is_alloc = (sh_flags / 2) % 2 == 1
+                    let is_write = sh_flags % 2 == 1
+                    if is_alloc && sh_size > 0 {
+                        if sh_type == 8 {
+                            sram_total = sram_total + sh_size
+                        } else if is_write {
+                            flash_total = flash_total + sh_size
+                            sram_total = sram_total + sh_size
+                        } else {
+                            flash_total = flash_total + sh_size
+                        }
+                    }
+                }
+                idx = idx + 1
+            }
+        }
+        return ArtifactSizes {
+            sram_bytes: sram_total,
+            flash_bytes: flash_total,
+            format: "elf64",
+        }
+    }
+    ArtifactSizes {
+        sram_bytes: 0,
+        flash_bytes: n,
+        format: "bin",
+    }
+}
+
 pub struct MonitorSession {
     pub firmware: str,
     pub board: BoardTarget,
@@ -110,6 +220,7 @@ pub struct MonitorSession {
     pub running: bool,
     pub paused: bool,
     pub min_log_level: tinyblood.logger.LogLevel,
+    pub max_events: u64,
 }
 
 pub fn MonitorSession.new(firmware: str, board: BoardTarget, port: str) -> MonitorSession {
@@ -136,7 +247,43 @@ pub fn MonitorSession.new(firmware: str, board: BoardTarget, port: str) -> Monit
         running: true,
         paused: false,
         min_log_level: .Trace,
+        max_events: 8192,
     }
+}
+
+priv fn push_bounded_event(mut session: MonitorSession, ev: MonitorEvent) {
+    session.events.push(ev.clone())
+    if session.max_events > 0 && session.events.len() > session.max_events {
+        let start = session.events.len() - session.max_events
+        session.events = session.events.slice(start, session.events.len())
+    }
+}
+
+pub fn MonitorSession.set_max_events(mut session: MonitorSession, max_events: u64) {
+    session.max_events = max_events
+    if max_events > 0 && session.events.len() > max_events {
+        let start = session.events.len() - max_events
+        session.events = session.events.slice(start, session.events.len())
+    }
+}
+
+pub fn MonitorSession.stage_image_from_file(
+    mut session: MonitorSession,
+    artifact_path: str,
+    file: str,
+    line: u32,
+    source_code: str,
+) -> ArtifactSizes needs { std.sys.Fs } fails { MonitorError } {
+    let raw = try {
+        std.sys.Fs.read(artifact_path)?
+    } catch {
+        std.sys.IoError { .. } => {
+            fail MonitorError.UploadRejected { reason: "cannot read firmware artifact: ${artifact_path}" }
+        },
+    }
+    let sizes = inspect_artifact_bytes(raw)
+    session.stage_image(sizes.sram_bytes, sizes.flash_bytes, file, line, source_code)
+    sizes
 }
 
 pub fn MonitorSession.locale(session: MonitorSession) -> tinyblood.i18n.Locale {
@@ -267,7 +414,13 @@ pub fn MonitorSession.poll_serial(
             match opt_line {
                 .None => .None,
                 .Some(raw) => {
-                    session.events.push(MonitorEvent.SerialLineReceived { raw: raw.clone() })
+                    let bounded = if raw.len() > 1024 {
+                        let cut = raw.floor_char_boundary(1024)
+                        raw[0..cut].clone()
+                    } else {
+                        raw
+                    }
+                    push_bounded_event(mut session, MonitorEvent.SerialLineReceived { raw: bounded.clone() })
                     let spec = session.board.spec()
                     let sram_est = match session.staged {
                         .Some(img) => img.sram_bytes,
@@ -277,7 +430,7 @@ pub fn MonitorSession.poll_serial(
                         .Some(img) => img.flash_bytes,
                         .None => spec.flash_bytes / 10,
                     }
-                    let formatted = session.ingest_line(.Info, "serial.uart", 1, sram_est, flash_est, raw)
+                    let formatted = session.ingest_line(.Info, "serial.uart", 1, sram_est, flash_est, bounded)
                     .Some(formatted)
                 },
             }
@@ -329,6 +482,20 @@ pub fn MonitorSession.record_pin_telemetry(
 ) -> Option<str> {
     let spec = session.board.spec()
     let source = tinyblood.logger.SourceLoc.new(session.firmware, file, line)
+    if tinyblood.logger.check_pin_valid(
+        spec.name,
+        pin_label,
+        mode,
+        source,
+        source_code,
+    ) is .Some(inv_diag) {
+        push_bounded_event(mut session, MonitorEvent.FaultDetected {
+            kind: inv_diag.kind,
+            file: file.clone(),
+            line,
+        })
+        return .Some(tinyblood.logger.format_line_diagnostic(session.logger.locale, inv_diag))
+    }
     let row = tinyblood.logger.HardwarePinRow {
         pin_label: pin_label.clone(),
         pio_channel: pio_channel.clone(),
@@ -437,13 +604,32 @@ pub fn MonitorSession.ingest_line(
     let mem = session.board.make_memory(sram_used_bytes, flash_used_bytes)
     let source = tinyblood.logger.SourceLoc.new(session.firmware, file, line)
     let entry = session.logger.record(now_ms, level, source, mem, message)
-    session.events.push(MonitorEvent.SerialLineLogged {
+    push_bounded_event(mut session, MonitorEvent.SerialLineLogged {
         seq: entry.seq,
         line,
         sram_used_bytes,
         flash_used_bytes,
     })
-    session.logger.format_entry(entry)
+    let formatted = session.logger.format_entry(entry)
+    let spec = session.board.spec()
+    if tinyblood.logger.check_memory_budget(
+        spec.name,
+        spec.sram_bytes,
+        spec.flash_bytes,
+        sram_used_bytes,
+        flash_used_bytes,
+        source,
+        message,
+    ) is .Some(diag) {
+        push_bounded_event(mut session, MonitorEvent.FaultDetected {
+            kind: diag.kind,
+            file: file.clone(),
+            line,
+        })
+        let diag_text = tinyblood.logger.format_line_diagnostic(session.logger.locale, diag)
+        return "${formatted}\n${diag_text}"
+    }
+    formatted
 }
 
 pub fn MonitorSession.trigger_upload(

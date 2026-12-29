@@ -2,6 +2,7 @@ namespace tinyblood
 
 pub struct CliConfig {
     pub firmware: str,
+    pub image_path: str,
     pub board: tinyblood.monitor.BoardTarget,
     pub port: str,
     pub baud: u32,
@@ -13,6 +14,7 @@ pub struct CliConfig {
 
 pub fn parse_cli_args(args: Vec<str>) -> CliConfig {
     let firmware = "esp32-controller"
+    let image_path = ""
     let board = tinyblood.monitor.BoardTarget.Esp32C3
     let port = "/dev/cu.usbmodem101"
     let baud: u32 = 0
@@ -42,6 +44,9 @@ pub fn parse_cli_args(args: Vec<str>) -> CliConfig {
         } else if arg == "--firmware" && (i + 1) < n {
             i = i + 1
             firmware = args[i].clone()
+        } else if arg == "--image" && (i + 1) < n {
+            i = i + 1
+            image_path = args[i].clone()
         } else if arg == "--baud" && (i + 1) < n {
             i = i + 1
             let parsed_baud = try { std.num.parse_u64(args[i])? } catch {
@@ -65,6 +70,7 @@ pub fn parse_cli_args(args: Vec<str>) -> CliConfig {
 
     CliConfig {
         firmware,
+        image_path,
         board,
         port,
         baud,
@@ -77,8 +83,8 @@ pub fn parse_cli_args(args: Vec<str>) -> CliConfig {
 
 priv fn cli_help_text(locale: tinyblood.i18n.Locale) -> str {
     match locale {
-        .Zh => "TinyBlood 嵌入式串口监视器与硬件遥测工具链\n用法: tinyblood [选项]\n\n选项:\n  --board <slug>       目标开发板（如 esp32, esp32-c3, esp8266, uno, pico, stm32f103, teensy41, attiny85）\n  --port <device>      串口设备路径（默认 /dev/cu.usbmodem101）\n  --firmware <name>    固件名称（默认 esp32-controller）\n  --baud <rate>        自定义波特率（默认使用开发板标准波特率）\n  --locale <zh|en>     界面语言（默认 zh）\n  --hardware           使用真实主机串口与烧录适配器（默认使用安全模拟层）\n  -V, --version        显示版本号\n  -h, --help           显示此帮助信息",
-        .En => "TinyBlood Embedded Serial Monitor & Hardware Telemetry Toolchain\nUsage: tinyblood [options]\n\nOptions:\n  --board <slug>       Target board (e.g. esp32, esp32-c3, esp8266, uno, pico, stm32f103, teensy41, attiny85)\n  --port <device>      Serial device path (default: /dev/cu.usbmodem101)\n  --firmware <name>    Firmware name (default: esp32-controller)\n  --baud <rate>        Custom baud rate (default: board spec default_baud)\n  --locale <zh|en>     Display locale (default: zh)\n  --hardware           Use real host serial and uploader adapter layers (default: simulator layers)\n  -V, --version        Show version\n  -h, --help           Show this help message",
+        .Zh => "TinyBlood 嵌入式串口监视器与硬件遥测工具链\n用法: tinyblood [选项]\n\n选项:\n  --board <slug>       目标开发板（如 esp32, esp32-c3, esp8266, uno, pico, stm32f103, teensy41, attiny85）\n  --port <device>      串口设备路径（默认 /dev/cu.usbmodem101）\n  --firmware <name>    固件名称（默认 esp32-controller）\n  --image <elf|bin>    自动解析真实 ELF/BIN 固件的 Flash 与 SRAM 占用并载入容量守卫\n  --baud <rate>        自定义波特率（默认使用开发板标准波特率）\n  --locale <zh|en>     界面语言（默认 zh）\n  --hardware           使用真实主机串口与烧录适配器（默认使用安全模拟层）\n  -V, --version        显示版本号\n  -h, --help           显示此帮助信息",
+        .En => "TinyBlood Embedded Serial Monitor & Hardware Telemetry Toolchain\nUsage: tinyblood [options]\n\nOptions:\n  --board <slug>       Target board (e.g. esp32, esp32-c3, esp8266, uno, pico, stm32f103, teensy41, attiny85)\n  --port <device>      Serial device path (default: /dev/cu.usbmodem101)\n  --firmware <name>    Firmware name (default: esp32-controller)\n  --image <elf|bin>    Auto-inspect real ELF/BIN Flash & SRAM section sizes for pre-flash guards\n  --baud <rate>        Custom baud rate (default: board spec default_baud)\n  --locale <zh|en>     Display locale (default: zh)\n  --hardware           Use real host serial and uploader adapter layers (default: simulator layers)\n  -V, --version        Show version\n  -h, --help           Show this help message",
     }
 }
 
@@ -97,24 +103,43 @@ priv fn read_command_line() -> Option<str> needs { std.sys.Stdio } fails { std.s
     }
 }
 
-priv fn run_session(cfg: CliConfig) -> () needs { std.sys.Stdio, std.sys.Clock, tinyblood.monitor.Uploader, tinyblood.monitor.SerialPort } fails { std.sys.IoError, std.Malformed } {
+priv fn run_session(cfg: CliConfig) -> () needs { std.sys.Stdio, std.sys.Clock, std.sys.Fs, tinyblood.monitor.Uploader, tinyblood.monitor.SerialPort } fails { std.sys.IoError, std.Malformed } {
     let session = tinyblood.monitor.MonitorSession.new(
         cfg.firmware,
         cfg.board,
         cfg.port,
     )
     session.logger.set_locale(cfg.locale)
+    session.logger.set_max_entries(4096)
+    session.set_max_events(8192)
     if cfg.baud > 0 {
         session.set_baud(cfg.baud)
     }
     let spec = cfg.board.spec()
-    session.stage_image(
-        spec.sram_bytes / 10,
-        spec.flash_bytes / 12,
-        "motor.blood",
-        27,
-        "pwm.write(GPIO2, 75)",
-    )
+    if !cfg.image_path.is_empty() {
+        let stage_res = try session.stage_image_from_file(
+            cfg.image_path,
+            cfg.image_path,
+            1,
+            "elf_artifact(${cfg.image_path})",
+        )
+        match stage_res {
+            .Ok(sizes) => {
+                write_line("[artifact:${sizes.format}] ${cfg.image_path} -> SRAM ${sizes.sram_bytes}B | Flash ${sizes.flash_bytes}B")?
+            },
+            .Err(err) => {
+                write_line("[artifact:error] ${std.text.show(err)}")?
+            },
+        }
+    } else {
+        session.stage_image(
+            spec.sram_bytes / 10,
+            spec.flash_bytes / 12,
+            "motor.blood",
+            27,
+            "pwm.write(GPIO2, 75)",
+        )
+    }
     write_line(session.banner())?
     let safe_current = if spec.max_current_ma > 2 { spec.max_current_ma / 2 } else { 1 }
     let _ = session.record_pin_telemetry(

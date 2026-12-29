@@ -101,6 +101,7 @@ pub struct MemoryReport {
 pub struct FirmwareLogger {
     pub locale: tinyblood.i18n.Locale,
     pub high_sram_threshold_percent: u64,
+    pub max_entries: u64,
     pub entries: Vec<LogEntry>,
     priv next_seq: u64,
     priv last_memory: Option<MemorySnapshot>,
@@ -110,6 +111,7 @@ pub fn FirmwareLogger.new(locale: tinyblood.i18n.Locale) -> FirmwareLogger {
     FirmwareLogger {
         locale,
         high_sram_threshold_percent: 80,
+        max_entries: 4096,
         entries: [],
         next_seq: 1,
         last_memory: .None,
@@ -122,6 +124,14 @@ pub fn FirmwareLogger.default() -> FirmwareLogger {
 
 pub fn FirmwareLogger.set_threshold(mut logger: FirmwareLogger, threshold_percent: u64) {
     logger.high_sram_threshold_percent = threshold_percent
+}
+
+pub fn FirmwareLogger.set_max_entries(mut logger: FirmwareLogger, max_entries: u64) {
+    logger.max_entries = max_entries
+    if max_entries > 0 && logger.entries.len() > max_entries {
+        let start = logger.entries.len() - max_entries
+        logger.entries = logger.entries.slice(start, logger.entries.len())
+    }
 }
 
 pub fn FirmwareLogger.set_locale(mut logger: FirmwareLogger, locale: tinyblood.i18n.Locale) {
@@ -155,6 +165,10 @@ pub fn FirmwareLogger.record(
     logger.next_seq = logger.next_seq + 1
     logger.last_memory = .Some(memory)
     logger.entries.push(entry.clone())
+    if logger.max_entries > 0 && logger.entries.len() > logger.max_entries {
+        let start = logger.entries.len() - logger.max_entries
+        logger.entries = logger.entries.slice(start, logger.entries.len())
+    }
     entry
 }
 

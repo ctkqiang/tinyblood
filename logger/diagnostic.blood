@@ -187,6 +187,42 @@ pub fn check_pin_current(
     }
 }
 
+pub fn check_pin_valid(
+    board_name: str,
+    pin_label: str,
+    mode: str,
+    source: SourceLoc,
+    source_code: str,
+) -> Option<LineDiagnostic> {
+    let trimmed = pin_label.trim()
+    if trimmed.is_empty() {
+        return .Some(LineDiagnostic {
+            kind: .InvalidPin,
+            source: source.clone(),
+            source_code: source_code.clone(),
+            detail: "${board_name} empty pin label",
+            used_bytes: 0,
+            limit_bytes: 1,
+            excess_bytes: 1,
+        })
+    }
+    let m = mode.trim()
+    let is_output = m == "OUTPUT" || m == "GPIO_OUT" || m == "PWM" || m == "TX"
+    let is_esp32_input_only = trimmed == "GPIO34" || trimmed == "GPIO35" || trimmed == "GPIO36" || trimmed == "GPIO39" || trimmed == "IO34" || trimmed == "IO35" || trimmed == "IO36" || trimmed == "IO39"
+    if board_name == "ESP32" && is_output && is_esp32_input_only {
+        return .Some(LineDiagnostic {
+            kind: .InvalidPin,
+            source: source.clone(),
+            source_code: source_code.clone(),
+            detail: "ESP32 ${trimmed} is input-only and cannot drive ${m}",
+            used_bytes: 1,
+            limit_bytes: 0,
+            excess_bytes: 1,
+        })
+    }
+    .None
+}
+
 pub fn check_pin_conflict(
     existing: HardwarePinRow,
     incoming_mode: str,
@@ -234,6 +270,7 @@ pub fn format_line_diagnostic(locale: tinyblood.i18n.Locale, diag: LineDiagnosti
         .OverVoltage => "${usage_label}: ${format_voltage_v(diag.used_bytes.to_u32())} / ${format_voltage_v(diag.limit_bytes.to_u32())} | ${excess_label}: +${format_voltage_v(diag.excess_bytes.to_u32())}",
         .OverCurrent => "${usage_label}: ${diag.used_bytes}mA / ${diag.limit_bytes}mA | ${excess_label}: +${diag.excess_bytes}mA",
         .PinConflict => "${usage_label}: ${diag.detail}",
+        .InvalidPin => "${usage_label}: ${diag.detail}",
         _ => "${usage_label}: ${format_size_human(diag.used_bytes)} / ${format_size_human(diag.limit_bytes)} | ${excess_label}: +${format_size_human(diag.excess_bytes)}",
     }
     let carets = build_carets(diag.source_code.len())

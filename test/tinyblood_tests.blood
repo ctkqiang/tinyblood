@@ -357,3 +357,114 @@ test "host uploader and host serial reject nonexistent device path safely" {
         assert step.output.contains("port unavailable")
     }
 }
+
+test "memory percent and delta math resist u64 overflow at extreme bounds" {
+    let huge: u64 = 18446744073709551000
+    let half: u64 = 9223372036854775500
+    let snap = tinyblood.logger.MemorySnapshot.new(half, huge, huge, huge)
+    assert snap.sram_percent() == 50
+    assert snap.flash_percent() == 100
+
+    let prev = tinyblood.logger.MemorySnapshot.new(0, huge, 0, huge)
+    let delta = snap.diff_from(prev)
+    assert delta.sram_delta_bytes == 9223372036854775500
+    assert delta.flash_delta_bytes == 9223372036854775807
+}
+
+test "ring buffer caps logger entries and session events without leaking" {
+    provide { std.sys.Clock.Fixed, tinyblood.monitor.SimUploader } {
+        let session = tinyblood.monitor.MonitorSession.new("ring-fw", .ArduinoUno, "/dev/cu.sim")
+        session.logger.set_max_entries(3)
+        session.set_max_events(4)
+        for i in 0..8 {
+            let line_no = (i + 1).to_u32()
+            let _ = session.ingest_line(.Info, "loop.blood", line_no, 512, 4096, "tick ${i}")
+        }
+        assert session.logger.entries.len() == 3
+        assert session.logger.entries[0].message == "tick 5"
+        assert session.logger.entries[2].message == "tick 7"
+        assert session.events.len() == 4
+    }
+}
+
+test "ingest_line flags live runtime sram overflow and invalid esp32 input-only pin" {
+    provide { std.sys.Clock.Fixed } {
+        let session = tinyblood.monitor.MonitorSession.new("guard-fw", .Esp32, "/dev/cu.usbserial")
+        let out = session.ingest_line(.Warn, "heap.blood", 77, 600000, 100000, "malloc burst")
+        assert out.contains("SRAM 溢出")
+        assert out.contains("heap.blood:77")
+
+        let inv_empty = session.record_pin_telemetry(
+            "   ",
+            "GPIO",
+            1,
+            "OUTPUT",
+            3300,
+            5,
+            "HIGH",
+            16,
+            "pins.blood",
+            10,
+            "gpio.write(\"\", 1)",
+        )
+        assert inv_empty is .Some(_)
+
+        let inv_esp32 = session.record_pin_telemetry(
+            "GPIO34",
+            "GPIO",
+            2,
+            "OUTPUT",
+            3300,
+            5,
+            "HIGH",
+            16,
+            "pins.blood",
+            18,
+            "gpio.write(GPIO34, 1)",
+        )
+        assert inv_esp32 is .Some(_)
+        let .Some(msg) = inv_esp32 else {
+            assert false
+            return
+        }
+        assert msg.contains("ESP32 GPIO34 is input-only")
+    }
+}
+
+test "artifact inspector parses real elf32 section sizes and raw bin fallback" {
+    let raw_bin: Vec<u8> = [1, 2, 3, 4, 5, 6]
+    let bin_sizes = tinyblood.monitor.inspect_artifact_bytes(raw_bin)
+    assert bin_sizes.format == "bin"
+    assert bin_sizes.flash_bytes == 6
+    assert bin_sizes.sram_bytes == 0
+
+    let elf: Vec<u8> = Vec.filled(172, 0)
+    elf[0] = 127
+    elf[1] = 69
+    elf[2] = 76
+    elf[3] = 70
+    elf[4] = 1
+    elf[5] = 1
+    elf[32] = 52
+    elf[46] = 40
+    elf[48] = 3
+
+    elf[56] = 1
+    elf[60] = 6
+    elf[72] = 0
+    elf[73] = 4
+
+    elf[96] = 1
+    elf[100] = 3
+    elf[112] = 128
+
+    elf[136] = 8
+    elf[140] = 3
+    elf[152] = 0
+    elf[153] = 1
+
+    let elf_sizes = tinyblood.monitor.inspect_artifact_bytes(elf)
+    assert elf_sizes.format == "elf32"
+    assert elf_sizes.flash_bytes == 1152
+    assert elf_sizes.sram_bytes == 384
+}

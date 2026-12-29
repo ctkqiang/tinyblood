@@ -279,6 +279,9 @@ def main() -> None:
     parser.add_argument("--quick", action="store_true", help="Run all engines with 1/4 iterations and 3 samples")
     parser.add_argument("--locale", choices=("zh", "en"), default="zh", help="Output language (default: zh)")
     parser.add_argument("--json", dest="json_out", help="Write full JSON report to path or '-' for stdout")
+    parser.add_argument("--baseline", help="Optional baseline JSON path for checksum and regression gating")
+    parser.add_argument("--max-regression-pct", type=float, default=35.0, help="Max allowed median ns/op regression vs baseline")
+    parser.add_argument("--checksum-only", action="store_true", help="Only enforce baseline checksum parity without timing gate")
     args = parser.parse_args()
 
     wanted = [part.strip().lower() for part in args.only.split(",") if part.strip()]
@@ -334,6 +337,40 @@ def main() -> None:
         Path(args.json_out).write_text(json.dumps(payload, indent=2) + "\n", encoding="utf-8")
 
     print(render_table(results, compile_ms, versions, meta, args.locale))
+
+    if args.baseline:
+        base_data = json.loads(Path(args.baseline).read_text(encoding="utf-8"))
+        base_results = base_data.get("results", {})
+        base_divisor = base_data.get("meta", {}).get("divisor", 1)
+        checksum_errors: list[str] = []
+        regression_errors: list[str] = []
+        for eng, cases in results.items():
+            base_eng = base_results.get(eng, {})
+            for case, metrics in cases.items():
+                if case not in base_eng:
+                    continue
+                b_metric = base_eng[case]
+                if base_divisor == divisor and metrics["checksum"] != b_metric["checksum"]:
+                    checksum_errors.append(
+                        f"{eng}.{case}: checksum {metrics['checksum']} != baseline {b_metric['checksum']}"
+                    )
+                if not args.checksum_only and b_metric["median_ns_per_op"] > 0:
+                    delta_pct = (
+                        (metrics["median_ns_per_op"] - b_metric["median_ns_per_op"])
+                        / b_metric["median_ns_per_op"]
+                        * 100.0
+                    )
+                    if delta_pct > args.max_regression_pct:
+                        regression_errors.append(
+                            f"{eng}.{case}: {metrics['median_ns_per_op']}ns vs baseline {b_metric['median_ns_per_op']}ns (+{delta_pct:.1f}% > +{args.max_regression_pct:.1f}%)"
+                        )
+        if checksum_errors:
+            sys.stderr.write("BASELINE CHECKSUM MISMATCH:\n" + "\n".join(f"  - {e}" for e in checksum_errors) + "\n")
+            sys.exit(3)
+        if regression_errors:
+            sys.stderr.write("BENCHMARK REGRESSION DETECTED:\n" + "\n".join(f"  - {e}" for e in regression_errors) + "\n")
+            sys.exit(4)
+        print(f"BASELINE_GATE_OK baseline={args.baseline} checksum_only={args.checksum_only}")
 
 
 if __name__ == "__main__":
