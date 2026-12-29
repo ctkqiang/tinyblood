@@ -25,7 +25,23 @@ class PinRow:
     current_ma: int
     signal_state: str
     sram_bytes: int
-    source: str
+    source_file: str
+    source_line: int
+
+
+@dataclass
+class LogEntry:
+    seq: int
+    timestamp_ms: int
+    sram_used: int
+    sram_total: int
+    flash_used: int
+    flash_total: int
+    sram_delta: int
+    flash_delta: int
+    file: str
+    line: int
+    message: str
 
 
 BOARDS = (
@@ -52,14 +68,26 @@ BOARDS = (
 )
 
 
-def emit_metric(name: str, iters: int, elapsed_ns: int, checksum: int) -> None:
-    print(f"BENCH\t{name}\t{iters}\t{elapsed_ns}\t{checksum}")
+def next_rand(state: int) -> int:
+    return ((state * 1103515245) + 12345) % 2147483648
+
+
+def utf8_len(text: str) -> int:
+    return len(text.encode("utf-8"))
 
 
 def format_voltage_v(mv: int) -> str:
-    volts = mv // 1000
-    centi = (mv % 1000) // 10
-    return f"{volts}.{centi:02d}V"
+    return f"{mv // 1000}.{(mv % 1000) // 10:02d}V"
+
+
+def format_size_human(n: int) -> str:
+    mb = 1048576
+    kb = 1024
+    if n >= mb:
+        return f"{n // mb}.{((n % mb) * 100) // mb:02d} MB"
+    if n >= kb:
+        return f"{n // kb}.{((n % kb) * 100) // kb:02d} KB"
+    return f"{n} B"
 
 
 def display_width(value: str) -> int:
@@ -71,132 +99,271 @@ def pad_right(value: str, width: int) -> str:
     return value if missing <= 0 else value + (" " * missing)
 
 
-def bench_board_spec_lookup(iters: int) -> None:
-    start = time.perf_counter_ns()
+def run_board_spec_lookup(iters: int, seed: int) -> int:
+    rng = seed % 2147483648
     acc = 0
-    for i in range(iters):
-        b = BOARDS[i % 20]
-        sram_used = b.sram_bytes // 2
-        flash_used = b.flash_bytes // 4
-        acc += (sram_used * 100) // b.sram_bytes
-        acc += (flash_used * 100) // b.flash_bytes
-        acc += b.logic_voltage_mv
-    emit_metric("board_spec_lookup", iters, time.perf_counter_ns() - start, acc)
+    for _ in range(iters):
+        rng = next_rand(rng)
+        b = BOARDS[rng % 20]
+        rng = next_rand(rng)
+        sram_used = (rng % b.sram_bytes) + 1
+        rng = next_rand(rng)
+        flash_used = (rng % b.flash_bytes) + 1
+        sram_pct = (sram_used * 100) // b.sram_bytes
+        flash_pct = (flash_used * 100) // b.flash_bytes
+        sram_free = 0 if sram_used >= b.sram_bytes else b.sram_bytes - sram_used
+        acc += sram_pct + flash_pct + sram_free + b.logic_voltage_mv + utf8_len(b.name)
+    return acc
 
 
-def bench_budget_guard_check(iters: int) -> None:
+def run_budget_guard_check(iters: int, seed: int) -> int:
     b = BOARDS[7]
-    start = time.perf_counter_ns()
+    rng = seed % 2147483648
     acc = 0
-    for i in range(iters):
-        flash_used = 20971520 if (i % 4 == 0) else 524288
+    for _ in range(iters):
+        rng = next_rand(rng)
+        mode = rng % 4
+        sram_used = (b.sram_bytes + 4096 + (rng % 8192)) if mode == 1 else (32768 + (rng % 65536))
+        flash_used = (b.flash_bytes + 1048576 + (rng % 4194304)) if mode == 0 else (262144 + (rng % 524288))
         if flash_used > b.flash_bytes:
-            acc += flash_used - b.flash_bytes
-        elif 65536 > b.sram_bytes:
-            acc += 65536 - b.sram_bytes
-        mv = 4950 if (i % 5 == 0) else 3280
+            excess = flash_used - b.flash_bytes
+            detail = f"{b.name} flash {format_size_human(flash_used)} > {format_size_human(b.flash_bytes)}"
+            acc += excess + utf8_len(detail)
+        elif sram_used > b.sram_bytes:
+            excess = sram_used - b.sram_bytes
+            detail = f"{b.name} sram {format_size_human(sram_used)} > {format_size_human(b.sram_bytes)}"
+            acc += excess + utf8_len(detail)
+        rng = next_rand(rng)
+        mv = (3400 + (rng % 1800)) if (rng % 5 == 0) else (1200 + (rng % 2000))
         if mv > b.logic_voltage_mv:
-            acc += mv - b.logic_voltage_mv
-    emit_metric("budget_guard_check", iters, time.perf_counter_ns() - start, acc)
+            excess = mv - b.logic_voltage_mv
+            detail = f"GPIO5 {format_voltage_v(mv)} > max {format_voltage_v(b.logic_voltage_mv)}"
+            acc += excess + utf8_len(detail)
+    return acc
 
 
-def bench_logger_record_format(iters: int) -> None:
+def run_logger_record_format(iters: int, seed: int) -> int:
     b = BOARDS[11]
+    entries: list[LogEntry] = []
     prev_sram = None
     prev_flash = None
     seq = 1
-    start = time.perf_counter_ns()
+    rng = seed % 2147483648
     acc = 0
     for i in range(iters):
-        used = 24576 + ((i % 64) * 512)
+        rng = next_rand(rng)
+        used = 24576 + (rng % 49152)
         flash = 327680
         ds = used if prev_sram is None else used - prev_sram
         df = flash if prev_flash is None else flash - prev_flash
-        sp = (used * 100) // b.sram_bytes
-        fp = (flash * 100) // b.flash_bytes
-        warn = " [HIGH-MEM]" if sp >= 80 else ""
-        line = (
-            f"[#{seq} {i * 4}ms][INFO][esp8266-scan wifi.blood:24]"
-            f"[RAM {used}/{b.sram_bytes}B ({sp}%) {ds:+d}B | "
-            f"FLASH {flash}/{b.flash_bytes}B ({fp}%) {df:+d}B]{warn} ap beacon frame"
-        )
-        acc += len(line)
+        entry = LogEntry(seq, i * 4, used, b.sram_bytes, flash, b.flash_bytes, ds, df, "wifi.blood", 24, "ap beacon frame")
+        entries.append(entry)
         seq += 1
         prev_sram = used
         prev_flash = flash
+        sp = (used * 100) // b.sram_bytes
+        fp = (flash * 100) // b.flash_bytes
+        warn = " [高内存告警]" if sp >= 80 else ""
+        line = (
+            f"[#{entry.seq} {entry.timestamp_ms}ms][INFO][esp8266-scan {entry.file}:{entry.line}]"
+            f"[内存 {used}/{b.sram_bytes}B ({sp}%) {ds:+d}B | "
+            f"闪存 {flash}/{b.flash_bytes}B ({fp}%) {df:+d}B]{warn} {entry.message}"
+        )
+        acc += utf8_len(line)
         if i % 256 == 255:
+            entries.clear()
             prev_sram = None
             prev_flash = None
-    emit_metric("logger_record_format", iters, time.perf_counter_ns() - start, acc)
+    return acc
 
 
-def bench_hardware_table_render(iters: int) -> None:
+def run_hardware_table_render(iters: int, seed: int) -> int:
     rows = (
-        PinRow("GPIO2", "PIO0/SM0", 101, "PWM", 3280, 3300, 18, "DUTY 75%", 128, "motor.blood:27"),
-        PinRow("GPIO4", "ADC1/CH4", 102, "ADC", 1650, 3300, 2, "RAW 2048", 64, "sensor.blood:14"),
-        PinRow("GPIO5", "ADC1/CH5", 103, "ADC", 4950, 3300, 22, "SPIKE", 64, "power.blood:88"),
-        PinRow("GPIO12", "SPI2_MOSI", 104, "SPI", 3300, 3300, 11, "8MHz TX", 256, "flash.blood:51"),
-        PinRow("GPIO21", "I2C0_SDA", 105, "I2C", 3290, 3300, 4, "400kHz", 96, "imu.blood:33"),
-        PinRow("TX0", "UART0_TX", 106, "UART", 3300, 3300, 6, "115200", 512, "serial.blood:19"),
+        PinRow("GPIO2", "PIO0/SM0", 101, "PWM", 3280, 3300, 18, "DUTY 75%", 128, "motor.blood", 27),
+        PinRow("GPIO4", "ADC1/CH4", 102, "ADC", 1650, 3300, 2, "RAW 2048", 64, "sensor.blood", 14),
+        PinRow("GPIO5", "ADC1/CH5", 103, "ADC", 4950, 3300, 22, "SPIKE", 64, "power.blood", 88),
+        PinRow("GPIO12", "SPI2_MOSI", 104, "SPI", 3300, 3300, 11, "8MHz TX", 256, "flash.blood", 51),
+        PinRow("GPIO21", "I2C0_SDA", 105, "I2C", 3290, 3300, 4, "400kHz", 96, "imu.blood", 33),
+        PinRow("TX0", "UART0_TX", 106, "UART", 3300, 3300, 6, "115200", 512, "serial.blood", 19),
     )
-    start = time.perf_counter_ns()
+    rng = seed % 2147483648
     acc = 0
-    for i in range(iters):
-        zh = i % 2 == 0
+    for _ in range(iters):
+        rng = next_rand(rng)
+        zh = rng % 2 == 0
         title = "硬件实时遥测表视图" if zh else "Hardware Live Telemetry Table View"
-        parts = [f"=== {title} [ESP32-C3 @ 3.30V] ===\n"]
+        parts = [
+            f"=== {title} [ESP32-C3 @ 3.30V] ===\n",
+            (
+                f"| {pad_right('引脚' if zh else 'PIN', 8)} | "
+                f"{pad_right('PIO/外设' if zh else 'PIO/PERIPH', 11)} | "
+                f"{pad_right('PID', 6)} | "
+                f"{pad_right('模式' if zh else 'MODE', 8)} | "
+                f"{pad_right('电压' if zh else 'VOLTAGE', 8)} | "
+                f"{pad_right('电流' if zh else 'CURRENT', 8)} | "
+                f"{pad_right('信号' if zh else 'SIGNAL', 10)} | "
+                f"{pad_right('内存' if zh else 'RAM', 8)} | "
+                f"{pad_right('源码位置' if zh else 'SOURCE', 18)} | "
+                f"{'状态' if zh else 'STATUS'} |\n"
+            ),
+            "|----------|-------------|--------|----------|----------|----------|------------|----------|--------------------|----------|\n",
+        ]
         for r in rows:
             status = ("过压危险" if zh else "OVER-V!") if r.voltage_mv > r.max_voltage_mv else ("正常" if zh else "OK")
+            src_s = f"{r.source_file}:{r.source_line}"
             parts.append(
                 f"| {pad_right(r.pin_label, 8)} | {pad_right(r.pio_channel, 11)} | "
                 f"{pad_right(str(r.pid), 6)} | {pad_right(r.mode, 8)} | "
                 f"{pad_right(format_voltage_v(r.voltage_mv), 8)} | {pad_right(f'{r.current_ma}mA', 8)} | "
                 f"{pad_right(r.signal_state, 10)} | {pad_right(f'{r.sram_bytes}B', 8)} | "
-                f"{pad_right(r.source, 18)} | {status} |\n"
+                f"{pad_right(src_s, 18)} | {status} |\n"
             )
-        acc += len("".join(parts))
-    emit_metric("hardware_table_render", iters, time.perf_counter_ns() - start, acc)
+        acc += utf8_len("".join(parts))
+    return acc
 
 
-def bench_session_event_pipeline(iters: int) -> None:
+def format_over_voltage_diag_zh(mv: int, max_mv: int) -> str:
+    return (
+        "!!! 硬件告警：引脚电压超过芯片耐压上限\n"
+        "出错源码定位: bench-node -> motor.blood:27\n"
+        "  27 | pwm.write(GPIO2, 75)\n"
+        "     | ^^^^^^^^^^^^^^^^^^^^\n"
+        f"实际占用 / 设备上限: {format_voltage_v(mv)} / {format_voltage_v(max_mv)} | 超出容量: +{format_voltage_v(mv - max_mv)}\n"
+        "警告：引脚电压超过芯片逻辑耐压上限，可能永久损坏 MCU 引脚，请立即检查接线与电平转换"
+    )
+
+
+def run_session_event_pipeline(iters: int, seed: int) -> int:
     b = BOARDS[8]
-    pin = PinRow("GPIO2", "PIO0/SM0", 101, "PWM", 3280, 3300, 18, "DUTY 75%", 128, "motor.blood:27")
+    pin_rows: list[PinRow] = []
+    entries: list[LogEntry] = []
+    events: list[tuple[int, int, int]] = [(1, 1, b.default_baud)]
     revision = 1
     seq = 1
-    peak_sram = 0
     prev_sram = None
-    start = time.perf_counter_ns()
-    acc = 0
+    prev_flash = None
+    rng = seed % 2147483648
+    faults = 0
+    reports = 0
+
     for i in range(iters):
-        pin.voltage_mv = 3100 + (i % 200)
-        sram = 40960 + ((i % 32) * 64)
-        if sram > peak_sram:
-            peak_sram = sram
+        rng = next_rand(rng)
+        mv = 4500 if (rng % 32 == 0) else (3100 + (rng % 200))
+        row = PinRow("GPIO2", "PIO0/SM0", 101, "PWM", mv, b.logic_voltage_mv, 18, "DUTY 75%", 128, "motor.blood", 27)
+        replaced = False
+        for idx, existing in enumerate(pin_rows):
+            if existing.pin_label == row.pin_label:
+                pin_rows[idx] = row
+                replaced = True
+        if not replaced:
+            pin_rows.append(row)
+        events.append((3, 101, mv))
+        if mv > b.logic_voltage_mv:
+            events.append((4, 27, mv - b.logic_voltage_mv))
+            faults += utf8_len(format_over_voltage_diag_zh(mv, b.logic_voltage_mv))
+
+        rng = next_rand(rng)
+        sram = 40960 + (rng % 16384)
+        flash = 312400
+        now_ms = time.perf_counter_ns() // 1_000_000
         ds = sram if prev_sram is None else sram - prev_sram
-        line = f"[#{seq}][INFO][bench-node motor.blood:27][RAM {sram}/{b.sram_bytes}B {ds:+d}B] tick ok"
-        acc += len(line)
+        df = flash if prev_flash is None else flash - prev_flash
+        entry = LogEntry(seq, now_ms, sram, b.sram_bytes, flash, b.flash_bytes, ds, df, "motor.blood", 27, "tick ok")
+        entries.append(entry)
         seq += 1
         prev_sram = sram
+        prev_flash = flash
+        events.append((2, entry.seq, sram))
+        line = (
+            f"[#{entry.seq} {now_ms}ms][INFO][bench-node motor.blood:27]"
+            f"[内存 {sram}/{b.sram_bytes}B ({(sram * 100) // b.sram_bytes}%) {ds:+d}B | "
+            f"闪存 {flash}/{b.flash_bytes}B ({(flash * 100) // b.flash_bytes}%) {df:+d}B] tick ok"
+        )
+        if not line:
+            faults += 1
+
         if i % 64 == 63:
-            revision += 1
-            acc += len(f"Hot reload completed (#{revision}, 85ms)")
+            next_rev = revision + 1
+            events.append((6, next_rev, 0))
+            r_sram = (b.sram_bytes // 8) + (next_rev * 16)
+            r_flash = (b.flash_bytes // 10) + (next_rev * 64)
+            revision = next_rev
+            events.append((7, revision, 85))
+            r_ms = time.perf_counter_ns() // 1_000_000
+            r_ds = r_sram - prev_sram
+            r_df = r_flash - prev_flash
+            re = LogEntry(seq, r_ms, r_sram, b.sram_bytes, r_flash, b.flash_bytes, r_ds, r_df, "uploader.blood", 1, "reload")
+            entries.append(re)
+            seq += 1
+            prev_sram = r_sram
+            prev_flash = r_flash
+            events.append((2, re.seq, r_sram))
+            out = (
+                "正在执行热重载，同步固件更新到设备...\n"
+                f"[#{re.seq} {r_ms}ms][INFO][bench-node uploader.blood:1]"
+                f"[内存 {r_sram}/{b.sram_bytes}B ({(r_sram * 100) // b.sram_bytes}%) {r_ds:+d}B | "
+                f"闪存 {r_flash}/{b.flash_bytes}B ({(r_flash * 100) // b.flash_bytes}%) {r_df:+d}B] "
+                f"热重载完成 (#{revision}, 85ms)"
+            )
+            if out:
+                reports += 1
         elif i % 64 == 31:
-            acc += len(f"Peak RAM: {peak_sram}/{b.sram_bytes}B")
-        if i % 256 == 255:
-            prev_sram = None
+            events.append((11, 0, 0))
             peak_sram = 0
-    emit_metric("session_event_pipeline", iters, time.perf_counter_ns() - start, acc)
+            peak_flash = 0
+            best_score = -1
+            hot = None
+            for e in entries:
+                if e.sram_used > peak_sram:
+                    peak_sram = e.sram_used
+                if e.flash_used > peak_flash:
+                    peak_flash = e.flash_used
+                sc = e.sram_delta if e.sram_delta > 0 else 0
+                if sc > best_score:
+                    best_score = sc
+                    hot = e
+            hot_str = f"bench-node {hot.file}:{hot.line} ({hot.sram_delta:+d}B, {hot.sram_used}B)" if hot else "-"
+            rep = (
+                "=== 固件内存占用分析报告 ===\n"
+                f"日志总行数: {len(entries)}\n"
+                f"峰值内存: {peak_sram}/{b.sram_bytes}B ({(peak_sram * 100) // b.sram_bytes}%)\n"
+                f"峰值闪存: {peak_flash}/{b.flash_bytes}B ({(peak_flash * 100) // b.flash_bytes}%)\n"
+                f"最高内存消耗代码行: {hot_str}"
+            )
+            reports += utf8_len(rep)
+
+        if i % 256 == 255:
+            entries.clear()
+            prev_sram = None
+            prev_flash = None
+            events.append((12, 0, 0))
+
+    return (len(events) * 1000) + (revision * 100) + faults + reports
+
+
+def measure_case(name: str, iters: int, seed: int, warmup: int, samples: int, fn) -> None:
+    for _ in range(warmup):
+        fn(iters, seed)
+    for s in range(samples):
+        start = time.perf_counter_ns()
+        checksum = fn(iters, seed)
+        elapsed = time.perf_counter_ns() - start
+        print(f"SAMPLE\t{name}\t{s}\t{iters}\t{elapsed}\t{checksum}")
 
 
 def main() -> None:
-    scale = float(sys.argv[1]) if len(sys.argv) > 1 else 1.0
-    if scale <= 0:
-        scale = 1.0
-    bench_board_spec_lookup(max(1, int(200000 * scale)))
-    bench_budget_guard_check(max(1, int(100000 * scale)))
-    bench_logger_record_format(max(1, int(10000 * scale)))
-    bench_hardware_table_render(max(1, int(2000 * scale)))
-    bench_session_event_pipeline(max(1, int(3000 * scale)))
+    seed = int(sys.argv[1]) if len(sys.argv) > 1 else 1337
+    warmup = int(sys.argv[2]) if len(sys.argv) > 2 else 1
+    samples = int(sys.argv[3]) if len(sys.argv) > 3 else 5
+    divisor = int(sys.argv[4]) if len(sys.argv) > 4 else 1
+    if divisor <= 0:
+        divisor = 1
+
+    measure_case("board_spec_lookup", 200000 // divisor, seed, warmup, samples, run_board_spec_lookup)
+    measure_case("budget_guard_check", 50000 // divisor, seed, warmup, samples, run_budget_guard_check)
+    measure_case("logger_record_format", 10000 // divisor, seed, warmup, samples, run_logger_record_format)
+    measure_case("hardware_table_render", 2000 // divisor, seed, warmup, samples, run_hardware_table_render)
+    measure_case("session_event_pipeline", 3000 // divisor, seed, warmup, samples, run_session_event_pipeline)
 
 
 if __name__ == "__main__":

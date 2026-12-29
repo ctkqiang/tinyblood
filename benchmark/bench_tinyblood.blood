@@ -1,5 +1,29 @@
 namespace tinyblood.benchmark
 
+priv fn parse_u64_or(raw: Option<str>, fallback: u64) -> u64 {
+    match raw {
+        .None => fallback,
+        .Some(text) => {
+            if text.is_empty() {
+                return fallback
+            }
+            let val: u64 = 0
+            for i in 0..text.len() {
+                let b = text.byte(i)
+                if b < 48 || b > 57 {
+                    return fallback
+                }
+                val = (val * 10) + (b - 48).to_u64()
+            }
+            val
+        },
+    }
+}
+
+priv fn next_rand(state: u64) -> u64 {
+    ((state * 1103515245) + 12345) % 2147483648
+}
+
 priv fn board_by_index(idx: u64) -> tinyblood.monitor.BoardTarget {
     let slot = idx % 20
     if slot == 0 {
@@ -45,55 +69,68 @@ priv fn board_by_index(idx: u64) -> tinyblood.monitor.BoardTarget {
     }
 }
 
-priv fn emit_metric(
+priv fn emit_sample(
     name: str,
+    sample_idx: u64,
     iters: u64,
     elapsed_ns: u64,
     checksum: u64,
 ) -> () needs { std.sys.Stdio } fails { std.sys.IoError } {
-    std.sys.Stdio.write_out("BENCH\t${name}\t${iters}\t${elapsed_ns}\t${checksum}\n")?
+    std.sys.Stdio.write_out("SAMPLE\t${name}\t${sample_idx}\t${iters}\t${elapsed_ns}\t${checksum}\n")?
 }
 
-priv fn bench_board_spec_lookup(iters: u64) -> () needs { std.sys.Clock, std.sys.Stdio } fails { std.sys.IoError } {
-    let start = std.sys.Clock.now()
+priv fn run_board_spec_lookup(iters: u64, seed: u64) -> u64 {
+    let rng = seed % 2147483648
     let acc: u64 = 0
-    for i in 0..iters {
-        let board = board_by_index(i)
+    for _ in 0..iters {
+        rng = next_rand(rng)
+        let board = board_by_index(rng)
         let spec = board.spec()
-        let snap = board.make_memory(spec.sram_bytes / 2, spec.flash_bytes / 4)
-        acc = acc + snap.sram_percent() + snap.flash_percent() + spec.logic_voltage_mv.to_u64()
+        rng = next_rand(rng)
+        let sram_used = (rng % spec.sram_bytes) + 1
+        rng = next_rand(rng)
+        let flash_used = (rng % spec.flash_bytes) + 1
+        let snap = board.make_memory(sram_used, flash_used)
+        acc = acc + snap.sram_percent() + snap.flash_percent() + snap.sram_free_bytes() + spec.logic_voltage_mv.to_u64() + spec.name.len()
     }
-    let elapsed = std.sys.Clock.now() - start
-    emit_metric("board_spec_lookup", iters, elapsed, acc)?
+    acc
 }
 
-priv fn bench_budget_guard_check(iters: u64) -> () needs { std.sys.Clock, std.sys.Stdio } fails { std.sys.IoError } {
+priv fn run_budget_guard_check(iters: u64, seed: u64) -> u64 {
     let spec = tinyblood.monitor.BoardTarget.Esp32.spec()
     let src_mem = tinyblood.logger.SourceLoc.new("bench-fw", "weights.blood", 42)
     let src_pin = tinyblood.logger.SourceLoc.new("bench-fw", "power.blood", 88)
-    let start = std.sys.Clock.now()
+    let rng = seed % 2147483648
     let acc: u64 = 0
-    for i in 0..iters {
-        let flash_used = if i % 4 == 0 {
-            20971520
+    for _ in 0..iters {
+        rng = next_rand(rng)
+        let mode = rng % 4
+        let sram_used: u64 = if mode == 1 {
+            spec.sram_bytes + 4096 + (rng % 8192)
         } else {
-            524288
+            32768 + (rng % 65536)
+        }
+        let flash_used: u64 = if mode == 0 {
+            spec.flash_bytes + 1048576 + (rng % 4194304)
+        } else {
+            262144 + (rng % 524288)
         }
         if tinyblood.logger.check_memory_budget(
             spec.name,
             spec.sram_bytes,
             spec.flash_bytes,
-            65536,
+            sram_used,
             flash_used,
             src_mem,
             "load_blob()",
         ) is .Some(diag) {
-            acc = acc + diag.excess_bytes
+            acc = acc + diag.excess_bytes + diag.detail.len()
         }
-        let mv: u32 = if i % 5 == 0 {
-            4950
+        rng = next_rand(rng)
+        let mv: u32 = if rng % 5 == 0 {
+            3400 + (rng % 1800).to_u32()
         } else {
-            3280
+            1200 + (rng % 2000).to_u32()
         }
         if tinyblood.logger.check_pin_voltage(
             "GPIO5",
@@ -102,20 +139,20 @@ priv fn bench_budget_guard_check(iters: u64) -> () needs { std.sys.Clock, std.sy
             src_pin,
             "adc.read(GPIO5)",
         ) is .Some(vdiag) {
-            acc = acc + vdiag.excess_bytes
+            acc = acc + vdiag.excess_bytes + vdiag.detail.len()
         }
     }
-    let elapsed = std.sys.Clock.now() - start
-    emit_metric("budget_guard_check", iters, elapsed, acc)?
+    acc
 }
 
-priv fn bench_logger_record_format(iters: u64) -> () needs { std.sys.Clock, std.sys.Stdio } fails { std.sys.IoError } {
+priv fn run_logger_record_format(iters: u64, seed: u64) -> u64 {
     let logger = tinyblood.logger.FirmwareLogger.default()
     let src = tinyblood.logger.SourceLoc.new("esp8266-scan", "wifi.blood", 24)
-    let start = std.sys.Clock.now()
+    let rng = seed % 2147483648
     let acc: u64 = 0
     for i in 0..iters {
-        let used = 24576 + ((i % 64) * 512)
+        rng = next_rand(rng)
+        let used = 24576 + (rng % 49152)
         let snap = tinyblood.monitor.BoardTarget.Esp8266.make_memory(used, 327680)
         let entry = logger.record(i * 4, .Info, src, snap, "ap beacon frame")
         let formatted = logger.format_entry(entry)
@@ -124,11 +161,10 @@ priv fn bench_logger_record_format(iters: u64) -> () needs { std.sys.Clock, std.
             logger.clear()
         }
     }
-    let elapsed = std.sys.Clock.now() - start
-    emit_metric("logger_record_format", iters, elapsed, acc)?
+    acc
 }
 
-priv fn bench_hardware_table_render(iters: u64) -> () needs { std.sys.Clock, std.sys.Stdio } fails { std.sys.IoError } {
+priv fn build_bench_rows() -> Vec<tinyblood.logger.HardwarePinRow> {
     let rows: Vec<tinyblood.logger.HardwarePinRow> = []
     rows.push(tinyblood.logger.HardwarePinRow {
         pin_label: "GPIO2",
@@ -202,11 +238,16 @@ priv fn bench_hardware_table_render(iters: u64) -> () needs { std.sys.Clock, std
         sram_bytes: 512,
         source: tinyblood.logger.SourceLoc.new("ctrl", "serial.blood", 19),
     })
+    rows
+}
 
-    let start = std.sys.Clock.now()
+priv fn run_hardware_table_render(iters: u64, seed: u64) -> u64 {
+    let rows = build_bench_rows()
+    let rng = seed % 2147483648
     let acc: u64 = 0
-    for i in 0..iters {
-        let loc = if i % 2 == 0 {
+    for _ in 0..iters {
+        rng = next_rand(rng)
+        let loc = if rng % 2 == 0 {
             tinyblood.i18n.Locale.Zh
         } else {
             tinyblood.i18n.Locale.En
@@ -214,22 +255,27 @@ priv fn bench_hardware_table_render(iters: u64) -> () needs { std.sys.Clock, std
         let tbl = tinyblood.logger.render_hardware_table(loc, "ESP32-C3", 3300, rows)
         acc = acc + tbl.len()
     }
-    let elapsed = std.sys.Clock.now() - start
-    emit_metric("hardware_table_render", iters, elapsed, acc)?
+    acc
 }
 
-priv fn bench_session_event_pipeline(iters: u64) -> () needs { std.sys.Clock, std.sys.Stdio, tinyblood.monitor.Uploader } fails { std.sys.IoError } {
+priv fn run_session_event_pipeline(iters: u64, seed: u64) -> u64 needs { std.sys.Clock, tinyblood.monitor.Uploader } {
     let session = tinyblood.monitor.MonitorSession.new(
         "bench-node",
         .Esp32C3,
         "/dev/cu.usbmodem101",
     )
     session.stage_image(41264, 312400, "motor.blood", 27, "pwm.write(GPIO2, 75)")
-    let start = std.sys.Clock.now()
-    let acc: u64 = 0
+    let rng = seed % 2147483648
+    let faults: u64 = 0
+    let reports: u64 = 0
     for i in 0..iters {
-        let mv: u32 = 3100 + ((i % 200).to_u32())
-        let _ = session.record_pin_telemetry(
+        rng = next_rand(rng)
+        let mv: u32 = if rng % 32 == 0 {
+            4500
+        } else {
+            3100 + (rng % 200).to_u32()
+        }
+        if session.record_pin_telemetry(
             "GPIO2",
             "PIO0/SM0",
             101,
@@ -241,37 +287,80 @@ priv fn bench_session_event_pipeline(iters: u64) -> () needs { std.sys.Clock, st
             "motor.blood",
             27,
             "pwm.write(GPIO2, 75)",
-        )
-        let line = session.ingest_line(
-            .Info,
-            "motor.blood",
-            27,
-            40960 + ((i % 32) * 64),
-            312400,
-            "tick ok",
-        )
-        acc = acc + line.len()
+        ) is .Some(alert) {
+            faults = faults + alert.len()
+        }
+        rng = next_rand(rng)
+        let sram = 40960 + (rng % 16384)
+        let line = session.ingest_line(.Info, "motor.blood", 27, sram, 312400, "tick ok")
+        if line.is_empty() {
+            faults = faults + 1
+        }
         if i % 64 == 63 {
             let step = session.handle_input("r")
-            acc = acc + step.output.len()
+            if !step.output.is_empty() {
+                reports = reports + 1
+            }
         } else if i % 64 == 31 {
             let step = session.handle_input("m")
-            acc = acc + step.output.len()
+            reports = reports + step.output.len()
         }
         if i % 256 == 255 {
             let _ = session.handle_input("c")
         }
     }
-    let elapsed = std.sys.Clock.now() - start
-    emit_metric("session_event_pipeline", iters, elapsed, acc)?
+    (session.events.len() * 1000) + (session.revision * 100) + faults + reports
+}
+
+priv fn measure_case(
+    name: str,
+    iters: u64,
+    seed: u64,
+    warmup: u64,
+    samples: u64,
+    kind: u64,
+) -> () needs { std.sys.Clock, std.sys.Stdio, tinyblood.monitor.Uploader } fails { std.sys.IoError } {
+    for _ in 0..warmup {
+        let _ = dispatch_case(kind, iters, seed)
+    }
+    for s in 0..samples {
+        let start = std.sys.Clock.now()
+        let checksum = dispatch_case(kind, iters, seed)
+        let elapsed = std.sys.Clock.now() - start
+        emit_sample(name, s, iters, elapsed, checksum)?
+    }
+}
+
+priv fn dispatch_case(kind: u64, iters: u64, seed: u64) -> u64 needs { std.sys.Clock, tinyblood.monitor.Uploader } {
+    if kind == 0 {
+        run_board_spec_lookup(iters, seed)
+    } else if kind == 1 {
+        run_budget_guard_check(iters, seed)
+    } else if kind == 2 {
+        run_logger_record_format(iters, seed)
+    } else if kind == 3 {
+        run_hardware_table_render(iters, seed)
+    } else {
+        run_session_event_pipeline(iters, seed)
+    }
 }
 
 pub fn main() fails { std.sys.IoError } {
     provide { std.sys.Host, tinyblood.monitor.SimUploader } {
-        bench_board_spec_lookup(200000)?
-        bench_budget_guard_check(100000)?
-        bench_logger_record_format(10000)?
-        bench_hardware_table_render(2000)?
-        bench_session_event_pipeline(3000)?
+        let seed = parse_u64_or(std.sys.Env.arg(0), 1337)
+        let warmup = parse_u64_or(std.sys.Env.arg(1), 1)
+        let samples = parse_u64_or(std.sys.Env.arg(2), 5)
+        let divisor_raw = parse_u64_or(std.sys.Env.arg(3), 1)
+        let divisor = if divisor_raw == 0 {
+            1
+        } else {
+            divisor_raw
+        }
+
+        measure_case("board_spec_lookup", 200000 / divisor, seed, warmup, samples, 0)?
+        measure_case("budget_guard_check", 50000 / divisor, seed, warmup, samples, 1)?
+        measure_case("logger_record_format", 10000 / divisor, seed, warmup, samples, 2)?
+        measure_case("hardware_table_render", 2000 / divisor, seed, warmup, samples, 3)?
+        measure_case("session_event_pipeline", 3000 / divisor, seed, warmup, samples, 4)?
     }
 }

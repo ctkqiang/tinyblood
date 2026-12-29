@@ -1,40 +1,39 @@
-# TinyBlood 性能基准套件 ｜ Benchmark Suite
+# TinyBlood 性能基准套件 ｜ Strict Benchmark Suite
 
 > 默认语言：**简体中文** ｜ Secondary: **English**
 
-轻量、零外部依赖的多语言基准测试套件，对比 **Blood (`--release`)**、**C11 (`-O2`)** 与 **Python 3** 在 TinyBlood 核心嵌入式工作负载上的真实延迟（`ns/op`）与吞吐表现。
+严格可复现、无假数据的多语言性能基准套件，对比 **Blood (`--release`)**、**C11 (`-O2`)** 与 **Python 3** 在 TinyBlood 核心嵌入式工作负载上的真实延迟与稳定性。
 
-A lightweight, zero-dependency multi-language benchmark suite comparing **Blood (`--release`)**, **C11 (`-O2`)**, and **Python 3** across TinyBlood's core embedded hot paths.
+A strict, reproducible, apples-to-apples benchmark suite comparing **Blood (`--release`)**, **C11 (`-O2`)**, and **Python 3** across TinyBlood's core embedded workloads.
+
+## 严格性保障 / Scientific Integrity Guarantees
+
+1. **禁止编译期常量折叠 / Anti-DCE & Runtime Seeded Inputs**：所有引擎通过命令行接收相同的运行时随机种子（`--seed`）与 32-bit LCG 序列驱动输入，且 C 端使用 `volatile` 汇出，杜绝 LLVM `-O2` 将循环折叠为常数。
+2. **跨语言精确 Checksum 等价校验 / Exact Cross-Language Checksum Verification**：5 项基准在 Blood、C、Python 中执行**完全一致的工作内容**（相同的结构体写入、UTF-8 中英文格式化、CJK 全角宽度对齐、事件流追加与热点扫描）。只要任意一项的 `iterations` 或 `checksum` 出现 1 位偏差，`run.py` 立即以退出码 `2` 中止。
+3. **预热与多轮统计 / Warmup & Multi-Sample Statistics**：每项基准先运行预热轮（默认 `--warmup 1`），再采集多轮独立样本（默认 `--samples 5`），输出 **中位数（Median）** 与 **变异系数（±CV%）**，并在报告和 JSON 中附带完整硬件、系统与编译器版本信息。
 
 ## 基准项目 / Benchmark Cases
 
 | Case | 中文说明 | English Description |
 |---|---|---|
-| `board_spec_lookup` | 遍历全部 20 款开发板规格并构造 `MemorySnapshot` | Look up all 20 `BoardTarget` profiles and compute memory percentages |
-| `budget_guard_check` | 烧录前 Flash/SRAM 容量守卫与引脚过压检查 | Pre-flash Flash/SRAM overflow and pin over-voltage validation |
-| `logger_record_format` | 逐行内存快照、字节增量计算与本地化日志格式化 | Per-line memory delta profiling and localized log formatting |
-| `hardware_table_render` | 6 引脚 10 列中英双语硬件工程师表渲染（含 CJK 宽度对齐） | 6-pin, 10-column bilingual hardware table rendering with CJK alignment |
-| `session_event_pipeline` | `MonitorSession` 引脚遥测更新、日志摄取与热重载/汇总事件流 | End-to-end `MonitorSession` telemetry upsert, logging, and hot-reload events |
+| `board_spec_lookup` | 运行时随机遍历 20 款开发板并计算 `MemorySnapshot` 占比与剩余内存 | Runtime-seeded lookup across all 20 `BoardTarget` specs and `MemorySnapshot` math |
+| `budget_guard_check` | 随机混合正常/超限流量，执行 Flash/SRAM 守卫与过压检测并构造诊断摘要 | Mixed valid/overflow Flash/SRAM & over-voltage checks with full diagnostic formatting |
+| `logger_record_format` | 动态写入 `LogEntry` 列表、计算内存差值并格式化 UTF-8 中英文日志行 | Dynamic `LogEntry` recording, signed deltas, and UTF-8 localized log formatting |
+| `hardware_table_render` | 随机交替 `zh`/`en` 渲染 6 引脚 10 列硬件表（含完整 UTF-8 CJK 显示宽度对齐） | Alternating `zh`/`en` 6-pin 10-column hardware table with true CJK display-width padding |
+| `session_event_pipeline` | 完整 `MonitorSession`：引脚去重更新、过压诊断、实时时钟日志、热重载事件与热点报告扫描 | Full `MonitorSession` pipeline: pin upsert, over-voltage alert, clocked logs, hot-reload, report scan |
 
-## 快速运行 / Quick Run
+## 运行方式 / Usage
 
 ```bash
-# 运行全部引擎（默认中文输出，约 1-2 秒）
+# 标准 5 轮采样（默认中文输出 + 跨语言等价校验）
 python3 benchmark/run.py
 
-# 英文输出 / English output
+# 英文报告 / English report
 python3 benchmark/run.py --locale en
 
-# 指定单个或多个引擎 / Run specific engines
-python3 benchmark/run.py --only blood,c
+# 快速模式（1/4 迭代数 + 3 轮采样，所有引擎同步缩放）
+python3 benchmark/run.py --quick
 
-# 导出 JSON 报告 / Export JSON report
-python3 benchmark/run.py --json /tmp/tinyblood-bench.json
+# 自定义随机种子与采样轮次，并导出完整 JSON（含每次采样、min/max/CV% 与主机信息）
+python3 benchmark/run.py --seed 2026 --warmup 2 --samples 7 --json /tmp/tinyblood-bench.json
 ```
-
-## 目录结构 / Layout
-
-- `bench_tinyblood.blood` — 调用真实 `tinyblood` 包接口的 Blood 基准（编译为 `--release` 原生二进制）
-- `bench_native.c` — 同等 5 项工作负载的 C11 (`-O2`) 原生基线
-- `bench_python.py` — 同等 5 项工作负载的纯标准库 Python 3 基线
-- `run.py` — 自动编译至临时目录、执行并输出对齐对比表的统一入口

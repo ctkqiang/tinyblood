@@ -17,17 +17,38 @@ typedef struct {
 } BoardSpec;
 
 typedef struct {
-    const char *pin_label;
-    const char *pio_channel;
+    char pin_label[16];
+    char pio_channel[24];
     uint32_t pid;
-    const char *mode;
+    char mode[12];
     uint32_t voltage_mv;
     uint32_t max_voltage_mv;
     uint32_t current_ma;
-    const char *signal_state;
+    char signal_state[16];
     uint64_t sram_bytes;
-    const char *source;
+    char source_file[24];
+    uint32_t source_line;
 } PinRow;
+
+typedef struct {
+    uint64_t seq;
+    uint64_t timestamp_ms;
+    uint64_t sram_used;
+    uint64_t sram_total;
+    uint64_t flash_used;
+    uint64_t flash_total;
+    int64_t sram_delta;
+    int64_t flash_delta;
+    uint32_t line;
+    char file[24];
+    char message[32];
+} LogEntry;
+
+typedef struct {
+    int kind;
+    uint64_t seq_or_rev;
+    uint64_t metric;
+} MonitorEvent;
 
 static const BoardSpec BOARDS[20] = {
     {"Arduino Uno", "avr", 2048, 32256, 5000, 40, 115200},
@@ -52,210 +73,531 @@ static const BoardSpec BOARDS[20] = {
     {"ATtiny85", "avr", 512, 8192, 5000, 40, 115200},
 };
 
+static volatile uint64_t BLACKHOLE = 0;
+
 static uint64_t now_ns(void) {
     struct timespec ts;
     clock_gettime(CLOCK_MONOTONIC, &ts);
     return (uint64_t)ts.tv_sec * 1000000000ULL + (uint64_t)ts.tv_nsec;
 }
 
-static void emit_metric(const char *name, uint64_t iters, uint64_t elapsed_ns, uint64_t checksum) {
-    printf("BENCH\t%s\t%llu\t%llu\t%llu\n",
-           name,
-           (unsigned long long)iters,
-           (unsigned long long)elapsed_ns,
-           (unsigned long long)checksum);
+static uint64_t next_rand(uint64_t state) {
+    return ((state * 1103515245ULL) + 12345ULL) % 2147483648ULL;
 }
 
-static void bench_board_spec_lookup(uint64_t iters) {
-    uint64_t start = now_ns();
+static size_t format_voltage_v(char *out, size_t cap, uint32_t mv) {
+    uint32_t volts = mv / 1000U;
+    uint32_t centi = (mv % 1000U) / 10U;
+    return (size_t)snprintf(out, cap, "%u.%02uV", volts, centi);
+}
+
+static size_t format_size_human(char *out, size_t cap, uint64_t bytes) {
+    const uint64_t mb = 1048576ULL;
+    const uint64_t kb = 1024ULL;
+    if (bytes >= mb) {
+        uint64_t whole = bytes / mb;
+        uint64_t frac = ((bytes % mb) * 100ULL) / mb;
+        return (size_t)snprintf(out, cap, "%llu.%02llu MB", (unsigned long long)whole, (unsigned long long)frac);
+    }
+    if (bytes >= kb) {
+        uint64_t whole = bytes / kb;
+        uint64_t frac = ((bytes % kb) * 100ULL) / kb;
+        return (size_t)snprintf(out, cap, "%llu.%02llu KB", (unsigned long long)whole, (unsigned long long)frac);
+    }
+    return (size_t)snprintf(out, cap, "%llu B", (unsigned long long)bytes);
+}
+
+static size_t utf8_display_width(const char *s) {
+    size_t w = 0;
+    const unsigned char *p = (const unsigned char *)s;
+    while (*p != 0) {
+        if (*p < 0x80) {
+            w += 1;
+            p += 1;
+        } else if ((*p & 0xE0) == 0xC0) {
+            w += 2;
+            p += 2;
+        } else if ((*p & 0xF0) == 0xE0) {
+            w += 2;
+            p += 3;
+        } else {
+            w += 2;
+            p += 4;
+        }
+    }
+    return w;
+}
+
+static size_t append_str(char *dst, size_t pos, const char *src) {
+    size_t n = strlen(src);
+    memcpy(dst + pos, src, n);
+    return pos + n;
+}
+
+static size_t append_padded(char *dst, size_t pos, const char *src, size_t width) {
+    pos = append_str(dst, pos, src);
+    size_t w = utf8_display_width(src);
+    while (w < width) {
+        dst[pos++] = ' ';
+        w++;
+    }
+    return pos;
+}
+
+static uint64_t run_board_spec_lookup(uint64_t iters, uint64_t seed) {
+    uint64_t rng = seed % 2147483648ULL;
     uint64_t acc = 0;
     for (uint64_t i = 0; i < iters; i++) {
-        const BoardSpec *b = &BOARDS[i % 20];
-        uint64_t sram_used = b->sram_bytes / 2;
-        uint64_t flash_used = b->flash_bytes / 4;
-        uint64_t sram_pct = (sram_used * 100) / b->sram_bytes;
-        uint64_t flash_pct = (flash_used * 100) / b->flash_bytes;
-        acc += sram_pct + flash_pct + b->logic_voltage_mv;
+        rng = next_rand(rng);
+        const BoardSpec *b = &BOARDS[rng % 20];
+        rng = next_rand(rng);
+        uint64_t sram_used = (rng % b->sram_bytes) + 1;
+        rng = next_rand(rng);
+        uint64_t flash_used = (rng % b->flash_bytes) + 1;
+        uint64_t sram_pct = (sram_used * 100ULL) / b->sram_bytes;
+        uint64_t flash_pct = (flash_used * 100ULL) / b->flash_bytes;
+        uint64_t sram_free = (sram_used >= b->sram_bytes) ? 0ULL : (b->sram_bytes - sram_used);
+        acc += sram_pct + flash_pct + sram_free + b->logic_voltage_mv + strlen(b->name);
     }
-    emit_metric("board_spec_lookup", iters, now_ns() - start, acc);
+    BLACKHOLE = acc;
+    return acc;
 }
 
-static void bench_budget_guard_check(uint64_t iters) {
+static uint64_t run_budget_guard_check(uint64_t iters, uint64_t seed) {
     const BoardSpec *b = &BOARDS[7];
-    uint64_t start = now_ns();
+    uint64_t rng = seed % 2147483648ULL;
     uint64_t acc = 0;
+    char used_buf[32];
+    char lim_buf[32];
+    char detail[128];
+
     for (uint64_t i = 0; i < iters; i++) {
-        uint64_t flash_used = (i % 4 == 0) ? 20971520ULL : 524288ULL;
+        rng = next_rand(rng);
+        uint64_t mode = rng % 4;
+        uint64_t sram_used = (mode == 1) ? (b->sram_bytes + 4096ULL + (rng % 8192ULL)) : (32768ULL + (rng % 65536ULL));
+        uint64_t flash_used = (mode == 0) ? (b->flash_bytes + 1048576ULL + (rng % 4194304ULL)) : (262144ULL + (rng % 524288ULL));
         if (flash_used > b->flash_bytes) {
-            acc += flash_used - b->flash_bytes;
-        } else if (65536ULL > b->sram_bytes) {
-            acc += 65536ULL - b->sram_bytes;
+            uint64_t excess = flash_used - b->flash_bytes;
+            format_size_human(used_buf, sizeof(used_buf), flash_used);
+            format_size_human(lim_buf, sizeof(lim_buf), b->flash_bytes);
+            int dlen = snprintf(detail, sizeof(detail), "%s flash %s > %s", b->name, used_buf, lim_buf);
+            acc += excess + (uint64_t)dlen;
+        } else if (sram_used > b->sram_bytes) {
+            uint64_t excess = sram_used - b->sram_bytes;
+            format_size_human(used_buf, sizeof(used_buf), sram_used);
+            format_size_human(lim_buf, sizeof(lim_buf), b->sram_bytes);
+            int dlen = snprintf(detail, sizeof(detail), "%s sram %s > %s", b->name, used_buf, lim_buf);
+            acc += excess + (uint64_t)dlen;
         }
-        uint32_t mv = (i % 5 == 0) ? 4950U : 3280U;
+        rng = next_rand(rng);
+        uint32_t mv = (rng % 5 == 0) ? (3400U + (uint32_t)(rng % 1800ULL)) : (1200U + (uint32_t)(rng % 2000ULL));
         if (mv > b->logic_voltage_mv) {
-            acc += (uint64_t)(mv - b->logic_voltage_mv);
+            uint64_t excess = (uint64_t)(mv - b->logic_voltage_mv);
+            format_voltage_v(used_buf, sizeof(used_buf), mv);
+            format_voltage_v(lim_buf, sizeof(lim_buf), b->logic_voltage_mv);
+            int dlen = snprintf(detail, sizeof(detail), "GPIO5 %s > max %s", used_buf, lim_buf);
+            acc += excess + (uint64_t)dlen;
         }
     }
-    emit_metric("budget_guard_check", iters, now_ns() - start, acc);
+    BLACKHOLE = acc;
+    return acc;
 }
 
-static void bench_logger_record_format(uint64_t iters) {
+static uint64_t run_logger_record_format(uint64_t iters, uint64_t seed) {
     const BoardSpec *b = &BOARDS[11];
-    char line_buf[256];
+    LogEntry *entries = (LogEntry *)malloc(sizeof(LogEntry) * 260);
+    size_t count = 0;
     uint64_t prev_sram = 0;
     uint64_t prev_flash = 0;
     int has_prev = 0;
     uint64_t seq = 1;
-    uint64_t start = now_ns();
+    uint64_t rng = seed % 2147483648ULL;
     uint64_t acc = 0;
+    char line_buf[320];
 
     for (uint64_t i = 0; i < iters; i++) {
-        uint64_t used = 24576ULL + ((i % 64) * 512ULL);
+        rng = next_rand(rng);
+        uint64_t used = 24576ULL + (rng % 49152ULL);
         uint64_t flash = 327680ULL;
         int64_t ds = has_prev ? (int64_t)used - (int64_t)prev_sram : (int64_t)used;
         int64_t df = has_prev ? (int64_t)flash - (int64_t)prev_flash : (int64_t)flash;
-        uint64_t sp = (used * 100) / b->sram_bytes;
-        uint64_t fp = (flash * 100) / b->flash_bytes;
+
+        LogEntry *e = &entries[count++];
+        e->seq = seq++;
+        e->timestamp_ms = i * 4ULL;
+        e->sram_used = used;
+        e->sram_total = b->sram_bytes;
+        e->flash_used = flash;
+        e->flash_total = b->flash_bytes;
+        e->sram_delta = ds;
+        e->flash_delta = df;
+        e->line = 24;
+        strcpy(e->file, "wifi.blood");
+        strcpy(e->message, "ap beacon frame");
+
+        uint64_t sp = (e->sram_used * 100ULL) / e->sram_total;
+        uint64_t fp = (e->flash_used * 100ULL) / e->flash_total;
         int n = snprintf(
             line_buf,
             sizeof(line_buf),
-            "[#%llu %llums][INFO][esp8266-scan wifi.blood:24][RAM %llu/%lluB (%llu%%) %+lldB | FLASH %llu/%lluB (%llu%%) %+lldB]%s ap beacon frame",
-            (unsigned long long)seq++,
-            (unsigned long long)(i * 4),
-            (unsigned long long)used,
-            (unsigned long long)b->sram_bytes,
+            "[#%llu %llums][INFO][esp8266-scan %s:%u][内存 %llu/%lluB (%llu%%) %+lldB | 闪存 %llu/%lluB (%llu%%) %+lldB]%s %s",
+            (unsigned long long)e->seq,
+            (unsigned long long)e->timestamp_ms,
+            e->file,
+            e->line,
+            (unsigned long long)e->sram_used,
+            (unsigned long long)e->sram_total,
             (unsigned long long)sp,
-            (long long)ds,
-            (unsigned long long)flash,
-            (unsigned long long)b->flash_bytes,
+            (long long)e->sram_delta,
+            (unsigned long long)e->flash_used,
+            (unsigned long long)e->flash_total,
             (unsigned long long)fp,
-            (long long)df,
-            sp >= 80 ? " [HIGH-MEM]" : ""
+            (long long)e->flash_delta,
+            sp >= 80 ? " [高内存告警]" : "",
+            e->message
         );
-        if (n > 0) {
-            acc += (uint64_t)n;
-        }
+        acc += (uint64_t)n;
         prev_sram = used;
         prev_flash = flash;
         has_prev = 1;
         if (i % 256 == 255) {
+            count = 0;
             has_prev = 0;
         }
     }
-    emit_metric("logger_record_format", iters, now_ns() - start, acc);
+    free(entries);
+    BLACKHOLE = acc;
+    return acc;
 }
 
-static void bench_hardware_table_render(uint64_t iters) {
+static uint64_t run_hardware_table_render(uint64_t iters, uint64_t seed) {
     const PinRow rows[6] = {
-        {"GPIO2", "PIO0/SM0", 101, "PWM", 3280, 3300, 18, "DUTY 75%", 128, "motor.blood:27"},
-        {"GPIO4", "ADC1/CH4", 102, "ADC", 1650, 3300, 2, "RAW 2048", 64, "sensor.blood:14"},
-        {"GPIO5", "ADC1/CH5", 103, "ADC", 4950, 3300, 22, "SPIKE", 64, "power.blood:88"},
-        {"GPIO12", "SPI2_MOSI", 104, "SPI", 3300, 3300, 11, "8MHz TX", 256, "flash.blood:51"},
-        {"GPIO21", "I2C0_SDA", 105, "I2C", 3290, 3300, 4, "400kHz", 96, "imu.blood:33"},
-        {"TX0", "UART0_TX", 106, "UART", 3300, 3300, 6, "115200", 512, "serial.blood:19"},
+        {"GPIO2", "PIO0/SM0", 101, "PWM", 3280, 3300, 18, "DUTY 75%", 128, "motor.blood", 27},
+        {"GPIO4", "ADC1/CH4", 102, "ADC", 1650, 3300, 2, "RAW 2048", 64, "sensor.blood", 14},
+        {"GPIO5", "ADC1/CH5", 103, "ADC", 4950, 3300, 22, "SPIKE", 64, "power.blood", 88},
+        {"GPIO12", "SPI2_MOSI", 104, "SPI", 3300, 3300, 11, "8MHz TX", 256, "flash.blood", 51},
+        {"GPIO21", "I2C0_SDA", 105, "I2C", 3290, 3300, 4, "400kHz", 96, "imu.blood", 33},
+        {"TX0", "UART0_TX", 106, "UART", 3300, 3300, 6, "115200", 512, "serial.blood", 19},
     };
-    char buf[2048];
-    uint64_t start = now_ns();
+    char buf[4096];
+    char pid_s[16], volt_s[16], curr_s[16], mem_s[24], src_s[40];
+    uint64_t rng = seed % 2147483648ULL;
     uint64_t acc = 0;
 
     for (uint64_t i = 0; i < iters; i++) {
+        rng = next_rand(rng);
+        int zh = (rng % 2 == 0);
         size_t pos = 0;
-        int zh = (i % 2 == 0);
-        pos += (size_t)snprintf(
-            buf + pos,
-            sizeof(buf) - pos,
-            "=== %s [ESP32-C3 @ 3.30V] ===\n",
-            zh ? "Hardware Table ZH" : "Hardware Live Telemetry Table View"
-        );
+        pos = append_str(buf, pos, "=== ");
+        pos = append_str(buf, pos, zh ? "硬件实时遥测表视图" : "Hardware Live Telemetry Table View");
+        pos = append_str(buf, pos, " [ESP32-C3 @ 3.30V] ===\n| ");
+        pos = append_padded(buf, pos, zh ? "引脚" : "PIN", 8);
+        pos = append_str(buf, pos, " | ");
+        pos = append_padded(buf, pos, zh ? "PIO/外设" : "PIO/PERIPH", 11);
+        pos = append_str(buf, pos, " | ");
+        pos = append_padded(buf, pos, "PID", 6);
+        pos = append_str(buf, pos, " | ");
+        pos = append_padded(buf, pos, zh ? "模式" : "MODE", 8);
+        pos = append_str(buf, pos, " | ");
+        pos = append_padded(buf, pos, zh ? "电压" : "VOLTAGE", 8);
+        pos = append_str(buf, pos, " | ");
+        pos = append_padded(buf, pos, zh ? "电流" : "CURRENT", 8);
+        pos = append_str(buf, pos, " | ");
+        pos = append_padded(buf, pos, zh ? "信号" : "SIGNAL", 10);
+        pos = append_str(buf, pos, " | ");
+        pos = append_padded(buf, pos, zh ? "内存" : "RAM", 8);
+        pos = append_str(buf, pos, " | ");
+        pos = append_padded(buf, pos, zh ? "源码位置" : "SOURCE", 18);
+        pos = append_str(buf, pos, " | ");
+        pos = append_str(buf, pos, zh ? "状态" : "STATUS");
+        pos = append_str(buf, pos, " |\n|----------|-------------|--------|----------|----------|----------|------------|----------|--------------------|----------|\n");
+
         for (int r = 0; r < 6; r++) {
             const PinRow *p = &rows[r];
-            pos += (size_t)snprintf(
-                buf + pos,
-                sizeof(buf) - pos,
-                "| %-8s | %-11s | %-6u | %-8s | %u.%02uV    | %umA      | %-10s | %lluB    | %-18s | %s |\n",
-                p->pin_label,
-                p->pio_channel,
-                p->pid,
-                p->mode,
-                p->voltage_mv / 1000,
-                (p->voltage_mv % 1000) / 10,
-                p->current_ma,
-                p->signal_state,
-                (unsigned long long)p->sram_bytes,
-                p->source,
-                p->voltage_mv > p->max_voltage_mv ? "OVER-V!" : "OK"
-            );
+            snprintf(pid_s, sizeof(pid_s), "%u", p->pid);
+            format_voltage_v(volt_s, sizeof(volt_s), p->voltage_mv);
+            snprintf(curr_s, sizeof(curr_s), "%umA", p->current_ma);
+            snprintf(mem_s, sizeof(mem_s), "%lluB", (unsigned long long)p->sram_bytes);
+            snprintf(src_s, sizeof(src_s), "%s:%u", p->source_file, p->source_line);
+            const char *status = (p->voltage_mv > p->max_voltage_mv)
+                ? (zh ? "过压危险" : "OVER-V!")
+                : (zh ? "正常" : "OK");
+            pos = append_str(buf, pos, "| ");
+            pos = append_padded(buf, pos, p->pin_label, 8);
+            pos = append_str(buf, pos, " | ");
+            pos = append_padded(buf, pos, p->pio_channel, 11);
+            pos = append_str(buf, pos, " | ");
+            pos = append_padded(buf, pos, pid_s, 6);
+            pos = append_str(buf, pos, " | ");
+            pos = append_padded(buf, pos, p->mode, 8);
+            pos = append_str(buf, pos, " | ");
+            pos = append_padded(buf, pos, volt_s, 8);
+            pos = append_str(buf, pos, " | ");
+            pos = append_padded(buf, pos, curr_s, 8);
+            pos = append_str(buf, pos, " | ");
+            pos = append_padded(buf, pos, p->signal_state, 10);
+            pos = append_str(buf, pos, " | ");
+            pos = append_padded(buf, pos, mem_s, 8);
+            pos = append_str(buf, pos, " | ");
+            pos = append_padded(buf, pos, src_s, 18);
+            pos = append_str(buf, pos, " | ");
+            pos = append_str(buf, pos, status);
+            pos = append_str(buf, pos, " |\n");
         }
+        buf[pos] = '\0';
         acc += (uint64_t)pos;
     }
-    emit_metric("hardware_table_render", iters, now_ns() - start, acc);
+    BLACKHOLE = acc;
+    return acc;
 }
 
-static void bench_session_event_pipeline(uint64_t iters) {
+static size_t format_over_voltage_diag_zh(char *out, size_t cap, uint32_t mv, uint32_t max_mv) {
+    char v_used[16], v_max[16], v_exc[16];
+    format_voltage_v(v_used, sizeof(v_used), mv);
+    format_voltage_v(v_max, sizeof(v_max), max_mv);
+    format_voltage_v(v_exc, sizeof(v_exc), mv - max_mv);
+    return (size_t)snprintf(
+        out,
+        cap,
+        "!!! 硬件告警：引脚电压超过芯片耐压上限\n"
+        "出错源码定位: bench-node -> motor.blood:27\n"
+        "  27 | pwm.write(GPIO2, 75)\n"
+        "     | ^^^^^^^^^^^^^^^^^^^^\n"
+        "实际占用 / 设备上限: %s / %s | 超出容量: +%s\n"
+        "警告：引脚电压超过芯片逻辑耐压上限，可能永久损坏 MCU 引脚，请立即检查接线与电平转换",
+        v_used,
+        v_max,
+        v_exc
+    );
+}
+
+static uint64_t run_session_event_pipeline(uint64_t iters, uint64_t seed) {
     const BoardSpec *b = &BOARDS[8];
-    PinRow pin = {"GPIO2", "PIO0/SM0", 101, "PWM", 3280, 3300, 18, "DUTY 75%", 128, "motor.blood:27"};
-    char buf[256];
+    PinRow pin_rows[8];
+    size_t pin_count = 0;
+    LogEntry *entries = (LogEntry *)malloc(sizeof(LogEntry) * 320);
+    size_t entry_count = 0;
+    size_t event_cap = (size_t)(iters * 4 + 256);
+    MonitorEvent *events = (MonitorEvent *)malloc(sizeof(MonitorEvent) * event_cap);
+    size_t event_count = 0;
+
+    events[event_count++] = (MonitorEvent){1, 1, b->default_baud};
+
     uint64_t revision = 1;
     uint64_t seq = 1;
-    uint64_t peak_sram = 0;
     uint64_t prev_sram = 0;
+    uint64_t prev_flash = 0;
     int has_prev = 0;
-    uint64_t start = now_ns();
-    uint64_t acc = 0;
+    uint64_t rng = seed % 2147483648ULL;
+    uint64_t faults = 0;
+    uint64_t reports = 0;
+    char buf[512];
 
     for (uint64_t i = 0; i < iters; i++) {
-        pin.voltage_mv = 3100U + (uint32_t)(i % 200);
-        uint64_t sram = 40960ULL + ((i % 32) * 64ULL);
-        if (sram > peak_sram) {
-            peak_sram = sram;
+        rng = next_rand(rng);
+        uint32_t mv = (rng % 32 == 0) ? 4500U : (3100U + (uint32_t)(rng % 200ULL));
+
+        PinRow row = {"GPIO2", "PIO0/SM0", 101, "PWM", mv, b->logic_voltage_mv, 18, "DUTY 75%", 128, "motor.blood", 27};
+        int replaced = 0;
+        for (size_t p = 0; p < pin_count; p++) {
+            if (strcmp(pin_rows[p].pin_label, row.pin_label) == 0) {
+                pin_rows[p] = row;
+                replaced = 1;
+            }
         }
+        if (!replaced) {
+            pin_rows[pin_count++] = row;
+        }
+        events[event_count++] = (MonitorEvent){3, 101, mv};
+        if (mv > b->logic_voltage_mv) {
+            events[event_count++] = (MonitorEvent){4, 27, mv - b->logic_voltage_mv};
+            faults += (uint64_t)format_over_voltage_diag_zh(buf, sizeof(buf), mv, b->logic_voltage_mv);
+        }
+
+        rng = next_rand(rng);
+        uint64_t sram = 40960ULL + (rng % 16384ULL);
+        uint64_t flash = 312400ULL;
+        uint64_t now_ms = now_ns() / 1000000ULL;
         int64_t ds = has_prev ? (int64_t)sram - (int64_t)prev_sram : (int64_t)sram;
+        int64_t df = has_prev ? (int64_t)flash - (int64_t)prev_flash : (int64_t)flash;
+        LogEntry *e = &entries[entry_count++];
+        e->seq = seq++;
+        e->timestamp_ms = now_ms;
+        e->sram_used = sram;
+        e->sram_total = b->sram_bytes;
+        e->flash_used = flash;
+        e->flash_total = b->flash_bytes;
+        e->sram_delta = ds;
+        e->flash_delta = df;
+        e->line = 27;
+        strcpy(e->file, "motor.blood");
+        strcpy(e->message, "tick ok");
+        prev_sram = sram;
+        prev_flash = flash;
+        has_prev = 1;
+        events[event_count++] = (MonitorEvent){2, e->seq, sram};
         int n = snprintf(
             buf,
             sizeof(buf),
-            "[#%llu][INFO][bench-node motor.blood:27][RAM %llu/%lluB %+lldB] tick ok",
-            (unsigned long long)seq++,
+            "[#%llu %llums][INFO][bench-node motor.blood:27][内存 %llu/%lluB (%llu%%) %+lldB | 闪存 %llu/%lluB (%llu%%) %+lldB] tick ok",
+            (unsigned long long)e->seq,
+            (unsigned long long)e->timestamp_ms,
             (unsigned long long)sram,
             (unsigned long long)b->sram_bytes,
-            (long long)ds
+            (unsigned long long)((sram * 100ULL) / b->sram_bytes),
+            (long long)ds,
+            (unsigned long long)flash,
+            (unsigned long long)b->flash_bytes,
+            (unsigned long long)((flash * 100ULL) / b->flash_bytes),
+            (long long)df
         );
-        if (n > 0) {
-            acc += (uint64_t)n;
+        if (n <= 0) {
+            faults++;
         }
-        prev_sram = sram;
-        has_prev = 1;
+
         if (i % 64 == 63) {
-            revision++;
-            int rn = snprintf(buf, sizeof(buf), "Hot reload completed (#%llu, 85ms)", (unsigned long long)revision);
+            uint64_t next_rev = revision + 1;
+            events[event_count++] = (MonitorEvent){6, next_rev, 0};
+            uint64_t r_sram = (b->sram_bytes / 8ULL) + (next_rev * 16ULL);
+            uint64_t r_flash = (b->flash_bytes / 10ULL) + (next_rev * 64ULL);
+            revision = next_rev;
+            events[event_count++] = (MonitorEvent){7, revision, 85};
+            uint64_t r_ms = now_ns() / 1000000ULL;
+            int64_t r_ds = (int64_t)r_sram - (int64_t)prev_sram;
+            int64_t r_df = (int64_t)r_flash - (int64_t)prev_flash;
+            LogEntry *re = &entries[entry_count++];
+            re->seq = seq++;
+            re->timestamp_ms = r_ms;
+            re->sram_used = r_sram;
+            re->sram_total = b->sram_bytes;
+            re->flash_used = r_flash;
+            re->flash_total = b->flash_bytes;
+            re->sram_delta = r_ds;
+            re->flash_delta = r_df;
+            re->line = 1;
+            strcpy(re->file, "uploader.blood");
+            strcpy(re->message, "reload");
+            prev_sram = r_sram;
+            prev_flash = r_flash;
+            events[event_count++] = (MonitorEvent){2, re->seq, r_sram};
+            int rn = snprintf(
+                buf,
+                sizeof(buf),
+                "正在执行热重载，同步固件更新到设备...\n[#%llu %llums][INFO][bench-node uploader.blood:1][内存 %llu/%lluB (%llu%%) %+lldB | 闪存 %llu/%lluB (%llu%%) %+lldB] 热重载完成 (#%llu, 85ms)",
+                (unsigned long long)re->seq,
+                (unsigned long long)r_ms,
+                (unsigned long long)r_sram,
+                (unsigned long long)b->sram_bytes,
+                (unsigned long long)((r_sram * 100ULL) / b->sram_bytes),
+                (long long)r_ds,
+                (unsigned long long)r_flash,
+                (unsigned long long)b->flash_bytes,
+                (unsigned long long)((r_flash * 100ULL) / b->flash_bytes),
+                (long long)r_df,
+                (unsigned long long)revision
+            );
             if (rn > 0) {
-                acc += (uint64_t)rn;
+                reports++;
             }
         } else if (i % 64 == 31) {
-            int mn = snprintf(buf, sizeof(buf), "Peak RAM: %llu/%lluB", (unsigned long long)peak_sram, (unsigned long long)b->sram_bytes);
-            if (mn > 0) {
-                acc += (uint64_t)mn;
+            events[event_count++] = (MonitorEvent){11, 0, 0};
+            uint64_t peak_sram = 0;
+            uint64_t peak_flash = 0;
+            int64_t best_score = -1;
+            const LogEntry *hot = NULL;
+            for (size_t k = 0; k < entry_count; k++) {
+                if (entries[k].sram_used > peak_sram) peak_sram = entries[k].sram_used;
+                if (entries[k].flash_used > peak_flash) peak_flash = entries[k].flash_used;
+                int64_t sc = entries[k].sram_delta > 0 ? entries[k].sram_delta : 0;
+                if (sc > best_score) {
+                    best_score = sc;
+                    hot = &entries[k];
+                }
             }
+            char hot_buf[128];
+            if (hot != NULL) {
+                snprintf(
+                    hot_buf,
+                    sizeof(hot_buf),
+                    "bench-node %s:%u (%+lldB, %lluB)",
+                    hot->file,
+                    hot->line,
+                    (long long)hot->sram_delta,
+                    (unsigned long long)hot->sram_used
+                );
+            } else {
+                strcpy(hot_buf, "-");
+            }
+            int mn = snprintf(
+                buf,
+                sizeof(buf),
+                "=== 固件内存占用分析报告 ===\n"
+                "日志总行数: %zu\n"
+                "峰值内存: %llu/%lluB (%llu%%)\n"
+                "峰值闪存: %llu/%lluB (%llu%%)\n"
+                "最高内存消耗代码行: %s",
+                entry_count,
+                (unsigned long long)peak_sram,
+                (unsigned long long)b->sram_bytes,
+                (unsigned long long)((peak_sram * 100ULL) / b->sram_bytes),
+                (unsigned long long)peak_flash,
+                (unsigned long long)b->flash_bytes,
+                (unsigned long long)((peak_flash * 100ULL) / b->flash_bytes),
+                hot_buf
+            );
+            reports += (uint64_t)mn;
         }
+
         if (i % 256 == 255) {
+            entry_count = 0;
             has_prev = 0;
-            peak_sram = 0;
+            events[event_count++] = (MonitorEvent){12, 0, 0};
         }
     }
-    emit_metric("session_event_pipeline", iters, now_ns() - start, acc);
+
+    uint64_t checksum = ((uint64_t)event_count * 1000ULL) + (revision * 100ULL) + faults + reports;
+    free(entries);
+    free(events);
+    BLACKHOLE = checksum;
+    return checksum;
+}
+
+static uint64_t dispatch_case(int kind, uint64_t iters, uint64_t seed) {
+    if (kind == 0) return run_board_spec_lookup(iters, seed);
+    if (kind == 1) return run_budget_guard_check(iters, seed);
+    if (kind == 2) return run_logger_record_format(iters, seed);
+    if (kind == 3) return run_hardware_table_render(iters, seed);
+    return run_session_event_pipeline(iters, seed);
+}
+
+static void measure_case(const char *name, uint64_t iters, uint64_t seed, uint64_t warmup, uint64_t samples, int kind) {
+    for (uint64_t w = 0; w < warmup; w++) {
+        BLACKHOLE ^= dispatch_case(kind, iters, seed);
+    }
+    for (uint64_t s = 0; s < samples; s++) {
+        uint64_t start = now_ns();
+        uint64_t checksum = dispatch_case(kind, iters, seed);
+        uint64_t elapsed = now_ns() - start;
+        printf("SAMPLE\t%s\t%llu\t%llu\t%llu\t%llu\n",
+               name,
+               (unsigned long long)s,
+               (unsigned long long)iters,
+               (unsigned long long)elapsed,
+               (unsigned long long)checksum);
+    }
 }
 
 int main(int argc, char **argv) {
-    double scale = 1.0;
-    if (argc > 1) {
-        scale = strtod(argv[1], NULL);
-        if (scale <= 0.0) {
-            scale = 1.0;
-        }
-    }
-    bench_board_spec_lookup((uint64_t)(200000.0 * scale));
-    bench_budget_guard_check((uint64_t)(100000.0 * scale));
-    bench_logger_record_format((uint64_t)(10000.0 * scale));
-    bench_hardware_table_render((uint64_t)(2000.0 * scale));
-    bench_session_event_pipeline((uint64_t)(3000.0 * scale));
+    uint64_t seed = (argc > 1) ? strtoull(argv[1], NULL, 10) : 1337ULL;
+    uint64_t warmup = (argc > 2) ? strtoull(argv[2], NULL, 10) : 1ULL;
+    uint64_t samples = (argc > 3) ? strtoull(argv[3], NULL, 10) : 5ULL;
+    uint64_t divisor = (argc > 4) ? strtoull(argv[4], NULL, 10) : 1ULL;
+    if (divisor == 0) divisor = 1;
+
+    measure_case("board_spec_lookup", 200000ULL / divisor, seed, warmup, samples, 0);
+    measure_case("budget_guard_check", 50000ULL / divisor, seed, warmup, samples, 1);
+    measure_case("logger_record_format", 10000ULL / divisor, seed, warmup, samples, 2);
+    measure_case("hardware_table_render", 2000ULL / divisor, seed, warmup, samples, 3);
+    measure_case("session_event_pipeline", 3000ULL / divisor, seed, warmup, samples, 4);
     return 0;
 }
