@@ -1,0 +1,110 @@
+{
+  "target": "aarch64-unknown-none-elf",
+  "compiler_baseline": "Apple clang version 17.0.0 (clang-1700.3.19.1)",
+  "expected_symbols": [
+    "tb_check_flash_budget",
+    "tb_check_sram_budget",
+    "tb_is_high_memory",
+    "tb_check_pin_overvoltage",
+    "tb_memory_delta",
+    "tb_board_flash_limit",
+    "tb_crc16_ccitt"
+  ],
+  "forbidden_calls": [
+    "memcpy",
+    "memset",
+    "memmove",
+    "malloc",
+    "free",
+    "printf",
+    "abort"
+  ],
+  "functions": {
+    "tb_check_flash_budget": {
+      "instruction_count": 3,
+      "max_instruction_budget": 15,
+      "mnemonics": [
+        "cmp",
+        "cset",
+        "ret"
+      ]
+    },
+    "tb_check_sram_budget": {
+      "instruction_count": 3,
+      "max_instruction_budget": 15,
+      "mnemonics": [
+        "cmp",
+        "cset",
+        "ret"
+      ]
+    },
+    "tb_is_high_memory": {
+      "instruction_count": 10,
+      "max_instruction_budget": 22,
+      "mnemonics": [
+        "b.hs",
+        "cmp",
+        "cset",
+        "mov",
+        "mul",
+        "ret",
+        "udiv"
+      ]
+    },
+    "tb_check_pin_overvoltage": {
+      "instruction_count": 3,
+      "max_instruction_budget": 15,
+      "mnemonics": [
+        "cmp",
+        "cset",
+        "ret"
+      ]
+    },
+    "tb_memory_delta": {
+      "instruction_count": 11,
+      "max_instruction_budget": 23,
+      "mnemonics": [
+        "b.hs",
+        "cmp",
+        "csel",
+        "csneg",
+        "mov",
+        "ret",
+        "sub",
+        "subs"
+      ]
+    },
+    "tb_board_flash_limit": {
+      "instruction_count": 8,
+      "max_instruction_budget": 20,
+      "mnemonics": [
+        "add",
+        "adrp",
+        "b.hi",
+        "cmp",
+        "ldr",
+        "mov",
+        "ret"
+      ]
+    },
+    "tb_crc16_ccitt": {
+      "instruction_count": 71,
+      "max_instruction_budget": 106,
+      "mnemonics": [
+        ".section",
+        ".xword",
+        "b.ne",
+        "cbz",
+        "cmp",
+        "csel",
+        "eor",
+        "ldrb",
+        "lsl",
+        "mov",
+        "ret",
+        "subs",
+        "sxth"
+      ]
+    }
+  }
+}

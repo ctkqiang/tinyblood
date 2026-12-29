@@ -1,0 +1,124 @@
+{
+  "target": "x86_64-unknown-none-elf",
+  "compiler_baseline": "Apple clang version 17.0.0 (clang-1700.3.19.1)",
+  "expected_symbols": [
+    "tb_check_flash_budget",
+    "tb_check_sram_budget",
+    "tb_is_high_memory",
+    "tb_check_pin_overvoltage",
+    "tb_memory_delta",
+    "tb_board_flash_limit",
+    "tb_crc16_ccitt"
+  ],
+  "forbidden_calls": [
+    "memcpy",
+    "memset",
+    "memmove",
+    "malloc",
+    "free",
+    "printf",
+    "abort"
+  ],
+  "functions": {
+    "tb_check_flash_budget": {
+      "instruction_count": 4,
+      "max_instruction_budget": 16,
+      "mnemonics": [
+        "cmpq",
+        "retq",
+        "seta",
+        "xorl"
+      ]
+    },
+    "tb_check_sram_budget": {
+      "instruction_count": 4,
+      "max_instruction_budget": 16,
+      "mnemonics": [
+        "cmpq",
+        "retq",
+        "seta",
+        "xorl"
+      ]
+    },
+    "tb_is_high_memory": {
+      "instruction_count": 20,
+      "max_instruction_budget": 32,
+      "mnemonics": [
+        "cmpq",
+        "divl",
+        "divq",
+        "imulq",
+        "jae",
+        "je",
+        "jmp",
+        "movl",
+        "movq",
+        "orq",
+        "retq",
+        "setae",
+        "shrq",
+        "xorl"
+      ]
+    },
+    "tb_check_pin_overvoltage": {
+      "instruction_count": 4,
+      "max_instruction_budget": 16,
+      "mnemonics": [
+        "cmpl",
+        "retq",
+        "seta",
+        "xorl"
+      ]
+    },
+    "tb_memory_delta": {
+      "instruction_count": 14,
+      "max_instruction_budget": 26,
+      "mnemonics": [
+        "cmovbq",
+        "cmovnsq",
+        "cmpq",
+        "jae",
+        "movabsq",
+        "movq",
+        "negq",
+        "retq",
+        "subq",
+        "testq"
+      ]
+    },
+    "tb_board_flash_limit": {
+      "instruction_count": 7,
+      "max_instruction_budget": 19,
+      "mnemonics": [
+        "cmpl",
+        "ja",
+        "movl",
+        "movq",
+        "retq",
+        "xorl"
+      ]
+    },
+    "tb_crc16_ccitt": {
+      "instruction_count": 81,
+      "max_instruction_budget": 121,
+      "mnemonics": [
+        ".quad",
+        ".section",
+        "addl",
+        "cmovnsl",
+        "cmpq",
+        "incq",
+        "je",
+        "jne",
+        "movl",
+        "movw",
+        "movzbl",
+        "retq",
+        "shll",
+        "testq",
+        "testw",
+        "xorl"
+      ]
+    }
+  }
+}

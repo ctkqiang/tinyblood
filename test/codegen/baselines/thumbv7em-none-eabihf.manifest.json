@@ -1,0 +1,145 @@
+{
+  "target": "thumbv7em-none-eabihf",
+  "compiler_baseline": "Apple clang version 17.0.0 (clang-1700.3.19.1)",
+  "expected_symbols": [
+    "tb_check_flash_budget",
+    "tb_check_sram_budget",
+    "tb_is_high_memory",
+    "tb_check_pin_overvoltage",
+    "tb_memory_delta",
+    "tb_board_flash_limit",
+    "tb_crc16_ccitt"
+  ],
+  "forbidden_calls": [
+    "memcpy",
+    "memset",
+    "memmove",
+    "malloc",
+    "free",
+    "printf",
+    "abort"
+  ],
+  "functions": {
+    "tb_check_flash_budget": {
+      "instruction_count": 6,
+      "max_instruction_budget": 18,
+      "mnemonics": [
+        "bx",
+        "it",
+        "mov.w",
+        "movlo",
+        "sbcs.w",
+        "subs"
+      ]
+    },
+    "tb_check_sram_budget": {
+      "instruction_count": 6,
+      "max_instruction_budget": 18,
+      "mnemonics": [
+        "bx",
+        "it",
+        "mov.w",
+        "movlo",
+        "sbcs.w",
+        "subs"
+      ]
+    },
+    "tb_is_high_memory": {
+      "instruction_count": 17,
+      "max_instruction_budget": 29,
+      "mnemonics": [
+        "bl",
+        "bxhs",
+        "it",
+        "itt",
+        "ldrd",
+        "mla",
+        "mov.w",
+        "movhs",
+        "pop",
+        "push",
+        "sbcs.w",
+        "subs",
+        "subs.w",
+        "umull"
+      ]
+    },
+    "tb_check_pin_overvoltage": {
+      "instruction_count": 6,
+      "max_instruction_budget": 18,
+      "mnemonics": [
+        "bx",
+        "cmp",
+        "it",
+        "mov",
+        "movhi",
+        "movs"
+      ]
+    },
+    "tb_memory_delta": {
+      "instruction_count": 20,
+      "max_instruction_budget": 32,
+      "mnemonics": [
+        "bhs",
+        "bx",
+        "cmp",
+        "cmp.w",
+        "itt",
+        "mov.w",
+        "movle.w",
+        "movmi",
+        "movmi.w",
+        "mvnle",
+        "rsbs",
+        "sbc.w",
+        "sbcs",
+        "sbcs.w",
+        "subs",
+        "subs.w"
+      ]
+    },
+    "tb_board_flash_limit": {
+      "instruction_count": 51,
+      "max_instruction_budget": 76,
+      "mnemonics": [
+        ".byte",
+        "bhi",
+        "bx",
+        "cmp",
+        "mov",
+        "mov.w",
+        "movs",
+        "tbb"
+      ]
+    },
+    "tb_crc16_ccitt": {
+      "instruction_count": 153,
+      "max_instruction_budget": 229,
+      "mnemonics": [
+        ".section",
+        "add.w",
+        "adds",
+        "b",
+        "beq",
+        "beq.w",
+        "bic",
+        "bne",
+        "bx",
+        "cmp",
+        "eor.w",
+        "eormi.w",
+        "it",
+        "ldrb",
+        "lsls",
+        "movs",
+        "movw",
+        "mvn",
+        "pop.w",
+        "push",
+        "rsb.w",
+        "sxth",
+        "uxth"
+      ]
+    }
+  }
+}
