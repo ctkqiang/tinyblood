@@ -41,10 +41,14 @@ export interface ComparisonRow {
 
 export interface FaqItem {
   id: string;
+  badgeZh?: string;
+  badgeEn?: string;
   qZh: string;
   qEn: string;
   aZh: string;
   aEn: string;
+  pointsZh?: string[];
+  pointsEn?: string[];
 }
 
 export const HERO_METRICS: MetricHighlight[] = [
@@ -224,6 +228,27 @@ export const COMPARISON_ROWS: ComparisonRow[] = [
 
 export const FAQ_ITEMS: FaqItem[] = [
   {
+    id: "faq-ftlc",
+    badgeZh: "近期高频 · 架构决策",
+    badgeEn: "Recent · Architecture",
+    qZh: "为什么 TinyBlood 目前不集成 FTLC（Faster Than Light Compiler）？",
+    qEn: "Why doesn't TinyBlood integrate FTLC (Faster Than Light Compiler)?",
+    aZh: "社区近期经常问到 TinyBlood 是否会接入 FTLC（rysana-os/ftlc）。我们严格核对过 FTLC 的架构与目标平台：基于零膨胀与工程诚实原则，在 FTLC 真正支持裸机微控制器之前，TinyBlood 核心不会强行集成它。",
+    aEn: "Developers frequently ask whether TinyBlood will integrate FTLC (rysana-os/ftlc). After auditing FTLC's compiler model and target backends, we intentionally keep it out of TinyBlood's firmware core to uphold zero bloat and engineering honesty until upstream adds bare-metal MCU support.",
+    pointsZh: [
+      "抽象层不同：TinyBlood 是面向 Blood 语言的嵌入式固件开发包，由 blood 工具链编译；FTLC 是独立的 C23/C++23 编译器，无法编译 .blood 源码，也不是 Blood 的后端。",
+      "缺少裸机 MCU 目标后端：TinyBlood 面向 AVR、Xtensa、RISC-V 32 与 ARM Cortex-M 共 20 款开发板；FTLC 目前仅面向宿主机与 WASI（x86-64 Linux、实验性 ARM64 与 WASI），缺乏微控制器代码生成、自定义 .ld 链接脚本控制与 ISR 中断 ABI 支持。",
+      "封闭式编译模型不兼容厂商 SDK：FTLC 刻意不支持链接预编译静态库（.a），而 ESP-IDF（Wi-Fi/BLE PHY 二进制库）、Arduino Core、STM32 HAL 与 Pico SDK 均强依赖厂商 .a 静态库与 newlib-nano。",
+      "拒绝虚假适配：强行包装一个无法真正烧录微控制器的宿主机编译器只会引入无效代码与误导性承诺；未来若上游 FTLC 正式支持裸机 MCU 后端与链接脚本，我们会重新评估接入。",
+    ],
+    pointsEn: [
+      "Wrong abstraction layer: TinyBlood is an embedded firmware package written in Blood and compiled by the blood toolchain. FTLC is a standalone C23/C++23 compiler—it cannot compile .blood code and is not a Blood compiler backend.",
+      "Zero bare-metal MCU backends: TinyBlood targets 20 microcontrollers across AVR, Xtensa, RISC-V 32, and ARM Cortex-M. FTLC currently targets host and WASI environments only (x86-64 Linux, experimental ARM64, x64 Windows, WASI) with no MCU codegen, custom .ld linker-script layouts, or interrupt/ISR ABI support.",
+      "Closed-world linking breaks vendor SDKs: FTLC intentionally rejects prebuilt static archives (.a) in favor of whole-program source builds with its own runtime. Real ESP-IDF (Wi-Fi/BLE PHY blobs), Arduino Core, STM32 HAL, and Pico SDK builds depend on vendor .a archives and newlib-nano.",
+      "Zero-bloat honesty: Bolting on an experimental host-only compiler just because it is trending would add maintenance overhead and mislead hardware engineers. We will revisit integration only if upstream FTLC adds freestanding bare-metal MCU targets and linker-script support.",
+    ],
+  },
+  {
     id: "faq-what-is-tinyblood",
     qZh: "TinyBlood 是什么？它和 TinyGo、Arduino IDE 或 PlatformIO 有什么区别？",
     qEn: "What is TinyBlood, and how does it differ from TinyGo, Arduino IDE, or PlatformIO?",
@@ -304,10 +329,10 @@ export const MARKETING_COPY: Record<
     colArduino: "Arduino IDE",
     colMicroPython: "MicroPython",
     colPlatformIO: "PlatformIO",
-    faqEyebrow: "常见问题解答 (FAQ)",
-    faqTitle: "关于 TinyBlood、硬件支持与开发流程的高频问题",
+    faqEyebrow: "常见问题与近期问答 (FAQ)",
+    faqTitle: "近期高频问答与架构设计说明",
     faqSubtitle:
-      "快速了解 TinyBlood 的零配置体验、20 款开发板防护机制、WebSerial 烧录与 AI Agent Skills 集成。",
+      "涵盖社区近期热议的技术决策（如为何暂不集成 FTLC）、零配置上手、20 款开发板防护机制、WebSerial 烧录与 AI Agent Skills。",
     heroImageCaption: "面向 Arduino、ESP32/ESP8266、RP2040 与 STM32 的统一 Blood 嵌入式工具链",
     heroImageBadge: "实时串口遥测 · 3.3V/5V 防护",
     footerRepo: "GitHub 仓库",
@@ -328,10 +353,10 @@ export const MARKETING_COPY: Record<
     colArduino: "Arduino IDE",
     colMicroPython: "MicroPython",
     colPlatformIO: "PlatformIO",
-    faqEyebrow: "DEVELOPER FAQ",
-    faqTitle: "Frequently Asked Questions About TinyBlood",
+    faqEyebrow: "RECENT & DEVELOPER FAQ",
+    faqTitle: "Recent Questions & Engineering Decisions",
     faqSubtitle:
-      "Straight answers on zero-LLVM setup, 20 built-in board profiles, electrical and memory guards, WebSerial flashing, and AI Agent Skills.",
+      "Direct technical answers to recent community questions—including why TinyBlood does not integrate FTLC—alongside zero-LLVM setup, 20 board profiles, safety guards, WebSerial flashing, and AI Agent Skills.",
     heroImageCaption: "Unified Blood embedded workflow across Arduino, ESP32/ESP8266, RP2040, and STM32",
     heroImageBadge: "Live Serial Telemetry · 3.3V/5V Guards",
     footerRepo: "GitHub Repo",

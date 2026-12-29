@@ -1,9 +1,11 @@
-import { useState } from "react";
+import { useEffect, useState } from "react";
 import {
   ArrowRight,
+  Check,
   CheckCircle2,
   ChevronDown,
   HelpCircle,
+  Link2,
   ShieldCheck,
   Sparkles,
 } from "lucide-react";
@@ -170,7 +172,42 @@ export function FeatureShowcaseSection({ locale }: MarketingProps) {
 
 export function FaqSection({ locale }: MarketingProps) {
   const m = MARKETING_COPY[locale];
-  const [openId, setOpenId] = useState<string>(FAQ_ITEMS[0].id);
+  const [openId, setOpenId] = useState<string>(() => {
+    if (typeof window !== "undefined") {
+      const hashId = window.location.hash.replace(/^#/, "");
+      if (FAQ_ITEMS.some((item) => item.id === hashId)) {
+        return hashId;
+      }
+    }
+    return FAQ_ITEMS[0].id;
+  });
+  const [copiedId, setCopiedId] = useState<string>("");
+
+  useEffect(() => {
+    if (typeof window === "undefined") return;
+    const syncHash = () => {
+      const hashId = window.location.hash.replace(/^#/, "");
+      if (FAQ_ITEMS.some((item) => item.id === hashId)) {
+        setOpenId(hashId);
+      }
+    };
+    window.addEventListener("hashchange", syncHash);
+    return () => window.removeEventListener("hashchange", syncHash);
+  }, []);
+
+  const handleCopyAnchor = async (id: string) => {
+    if (typeof window === "undefined") return;
+    const url = `${window.location.origin}${window.location.pathname}#${id}`;
+    try {
+      await navigator.clipboard.writeText(url);
+      setCopiedId(id);
+      window.setTimeout(() => {
+        setCopiedId((prev) => (prev === id ? "" : prev));
+      }, 1800);
+    } catch {
+      window.location.hash = id;
+    }
+  };
 
   return (
     <section id="faq" className="border-t border-border/70 py-16">
@@ -191,27 +228,91 @@ export function FaqSection({ locale }: MarketingProps) {
         <div className="divide-y divide-border/80 rounded-2xl border border-border/80 bg-card shadow-sm">
           {FAQ_ITEMS.map((item) => {
             const isOpen = openId === item.id;
+            const badge = locale === "zh" ? item.badgeZh : item.badgeEn;
+            const points = locale === "zh" ? item.pointsZh : item.pointsEn;
             return (
-              <div key={item.id} className="px-5 py-4 sm:px-6">
-                <button
-                  type="button"
-                  aria-expanded={isOpen}
-                  onClick={() => setOpenId(isOpen ? "" : item.id)}
-                  className="flex w-full items-center justify-between gap-4 text-left cursor-pointer"
-                >
-                  <h3 className="text-sm font-semibold text-foreground sm:text-base">
-                    {locale === "zh" ? item.qZh : item.qEn}
-                  </h3>
-                  <ChevronDown
-                    className={`size-4 shrink-0 text-muted-foreground transition-transform duration-150 ${
-                      isOpen ? "rotate-180 text-primary" : ""
-                    }`}
-                  />
-                </button>
+              <div
+                key={item.id}
+                id={item.id}
+                className="scroll-mt-24 px-5 py-4 sm:px-6"
+              >
+                <div className="flex items-start justify-between gap-3">
+                  <button
+                    type="button"
+                    aria-expanded={isOpen}
+                    onClick={() => setOpenId(isOpen ? "" : item.id)}
+                    className="flex flex-1 flex-col items-start gap-1.5 text-left cursor-pointer"
+                  >
+                    {badge && (
+                      <Badge
+                        variant="outline"
+                        className="border-primary/40 bg-primary/10 px-2 py-0.5 text-[11px] font-medium text-primary"
+                      >
+                        {badge}
+                      </Badge>
+                    )}
+                    <h3 className="text-sm font-semibold text-foreground sm:text-base">
+                      {locale === "zh" ? item.qZh : item.qEn}
+                    </h3>
+                  </button>
+                  <div className="flex items-center gap-1 pt-0.5">
+                    <button
+                      type="button"
+                      onClick={() => void handleCopyAnchor(item.id)}
+                      aria-label={
+                        locale === "zh" ? "复制该问答直链" : "Copy direct link to this FAQ"
+                      }
+                      title={
+                        locale === "zh" ? "复制该问答直链" : "Copy direct link"
+                      }
+                      className="rounded-md p-1.5 text-muted-foreground transition-colors hover:bg-muted hover:text-foreground cursor-pointer"
+                    >
+                      {copiedId === item.id ? (
+                        <Check className="size-3.5 text-emerald-500" />
+                      ) : (
+                        <Link2 className="size-3.5" />
+                      )}
+                    </button>
+                    <button
+                      type="button"
+                      aria-expanded={isOpen}
+                      aria-label={
+                        locale === "zh"
+                          ? isOpen
+                            ? "收起回答"
+                            : "展开回答"
+                          : isOpen
+                            ? "Collapse answer"
+                            : "Expand answer"
+                      }
+                      onClick={() => setOpenId(isOpen ? "" : item.id)}
+                      className="rounded-md p-1.5 text-muted-foreground transition-colors hover:bg-muted hover:text-foreground cursor-pointer"
+                    >
+                      <ChevronDown
+                        className={`size-4 shrink-0 transition-transform duration-150 ${
+                          isOpen ? "rotate-180 text-primary" : ""
+                        }`}
+                      />
+                    </button>
+                  </div>
+                </div>
                 {isOpen && (
-                  <p className="mt-3 text-sm leading-relaxed text-muted-foreground">
-                    {locale === "zh" ? item.aZh : item.aEn}
-                  </p>
+                  <div className="mt-3 space-y-3 text-sm leading-relaxed text-muted-foreground">
+                    <p>{locale === "zh" ? item.aZh : item.aEn}</p>
+                    {points && points.length > 0 && (
+                      <ul className="space-y-2 rounded-xl border border-border/70 bg-muted/30 p-3.5 sm:p-4">
+                        {points.map((point) => (
+                          <li
+                            key={point}
+                            className="flex items-start gap-2.5 text-xs leading-relaxed text-foreground/90 sm:text-sm"
+                          >
+                            <span className="mt-2 size-1.5 shrink-0 rounded-full bg-primary" />
+                            <span>{point}</span>
+                          </li>
+                        ))}
+                      </ul>
+                    )}
+                  </div>
                 )}
               </div>
             );

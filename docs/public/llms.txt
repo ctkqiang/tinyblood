@@ -37,3 +37,7 @@ blood check && blood test && blood lint
 - `tinyblood.monitor`: `BoardTarget`, `BoardSpec`, `MonitorSession`, `MonitorEvent`, `MonitorCommand`, `StepOutcome`, `Uploader`, `SimUploader`, `SerialPort`, `SimSerialPort`, `UploadMode`, `UploadOutcome`, `UploadError`, `FirmwareImage`, `board_spec`.
 - `tinyblood.logger`: `FirmwareLogger`, `MemorySnapshot`, `MemoryDelta`, `LogEntry`, `LogLevel`, `SourceLoc`, `MemoryReport`, `PinTelemetry`, `LineDiagnostic`, `FaultKind`, `BudgetCheck`, `check_memory_budget`, `format_line_diagnostic`, `format_hardware_table`, `format_bytes_human`, `format_voltage_v`.
 - `tinyblood.i18n`: `Locale`, `MessageKey`, `default_locale`, `toggle_locale`, `locale_code`, `text`.
+
+## Architecture FAQ
+
+- **Why doesn't TinyBlood integrate FTLC (`rysana-os/ftlc`)?**: TinyBlood is a Blood embedded firmware package targeting 20 microcontrollers (AVR, Xtensa, RISC-V 32, ARM Cortex-M). FTLC is a standalone C23/C++23 host/WASI compiler that cannot compile `.blood` code, lacks bare-metal MCU backends and custom `.ld` linker-script/ISR support, and rejects prebuilt `.a` vendor SDK archives (ESP-IDF Wi-Fi/BLE PHY, Arduino Core, STM32 HAL, Pico SDK). TinyBlood avoids fake integrations and will revisit only if upstream FTLC adds freestanding MCU targets.

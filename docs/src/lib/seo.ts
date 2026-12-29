@@ -184,14 +184,20 @@ export function buildStructuredDataGraph(locale: Locale): Record<string, unknown
         "@type": "FAQPage",
         "@id": `${SITE_ORIGIN}/#faq`,
         inLanguage: langTag,
-        mainEntity: FAQ_ITEMS.map((item) => ({
-          "@type": "Question",
-          name: locale === "zh" ? item.qZh : item.qEn,
-          acceptedAnswer: {
-            "@type": "Answer",
-            text: locale === "zh" ? item.aZh : item.aEn,
-          },
-        })),
+        mainEntity: FAQ_ITEMS.map((item) => {
+          const base = locale === "zh" ? item.aZh : item.aEn;
+          const points = locale === "zh" ? item.pointsZh : item.pointsEn;
+          const fullAnswer =
+            points && points.length > 0 ? `${base} ${points.join(" ")}` : base;
+          return {
+            "@type": "Question",
+            name: locale === "zh" ? item.qZh : item.qEn,
+            acceptedAnswer: {
+              "@type": "Answer",
+              text: fullAnswer,
+            },
+          };
+        }),
       },
     ],
   };
