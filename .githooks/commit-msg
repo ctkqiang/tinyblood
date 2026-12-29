@@ -9,6 +9,15 @@ fi
 
 CLEAN_MSG="$(grep -v '^#' "$MSG_FILE" || true)"
 
+ENGLISH_VULGARITY='fuck|fucks|fucked|fucker|fuckers|fucking|motherfucker|motherfuckers|motherfucking|shit|shits|shitty|shitting|shithead|bullshit|bitch|bitches|bitchy|bitching|cunt|cunts|asshole|assholes|asshat|bastard|bastards|dick|dicks|dickhead|dickheads|cock|cocks|cocksucker|cocksuckers|pussy|pussies|whore|whores|slut|sluts|slutty|wanker|wankers|twat|twats|bollocks|retard|retards|retarded|faggot|faggots|nigger|niggers|nigga|niggas|penis|penises|vagina|vaginas|piss|pissed|pissing|crap|craps|crappy|douche|douches|douchebag|douchebags|damn|damned|damning|prick|pricks|arse|arses|arsehole|arseholes|jackass|jackasses|dumbass|dumbasses|smartass|smartasses'
+CHINESE_VULGARITY='操你妈|他妈的|傻逼|傻屄|婊子|贱人|混蛋|王八蛋|草泥马|卧槽|去你妈|日你妈|狗日的'
+
+if printf "%s\n" "$CLEAN_MSG" | grep -E -i -w "$ENGLISH_VULGARITY" >/dev/null 2>&1 || printf "%s\n" "$CLEAN_MSG" | grep -E "$CHINESE_VULGARITY" >/dev/null 2>&1; then
+    printf "\n[commit-msg] Commit rejected: commit message contains vulgar or offensive language. Please rewrite it professionally.\n" >&2
+    printf "[commit-msg] 提交被拒绝：提交信息包含粗俗或冒犯性用语，请使用专业措辞。\n" >&2
+    exit 1
+fi
+
 SUBJECT="$(printf "%s\n" "$CLEAN_MSG" | head -n 1 | sed 's/^[[:space:]]*//;s/[[:space:]]*$//')"
 SUBJECT_PLAIN="$(printf "%s" "$SUBJECT" | sed 's/^\[ai-assisted\][[:space:]]*//')"
 

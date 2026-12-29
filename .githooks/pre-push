@@ -1,0 +1,13 @@
+#!/usr/bin/env sh
+set -eu
+
+printf "[pre-push] Running check, lint, and unit tests via make verify...\n"
+make verify
+
+printf "[pre-push] Running optimized test suite via make test-release...\n"
+make test-release
+
+printf "[pre-push] Running benchmark suite via make bench...\n"
+make bench
+
+printf "[pre-push] All pre-push checks passed.\n"
