@@ -16,9 +16,13 @@ for path in (
     "benchmark/bench_python.py",
     "test/codegen/verify_codegen.py",
     "test/fuzz/run_fuzz.py",
+    "test/test_ci_automation.py",
     "ci/jobs/verify_lockfiles.py",
     "ci/jobs/audit_ffi_capabilities.py",
     "ci/jobs/verify_ci_mirror.py",
+    "ci/jobs/summarize_sarif.py",
+    "ci/jobs/biweekly_dev_to_main.py",
+    "ci/jobs/triage_issue.py",
 ):
     ast.parse(pathlib.Path(path).read_text(encoding="utf-8"), filename=path)
 PY

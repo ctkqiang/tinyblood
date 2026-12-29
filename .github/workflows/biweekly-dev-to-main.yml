@@ -1,0 +1,147 @@
+name: Bi-Weekly Friday Dev to Main MR
+
+on:
+  schedule:
+    - cron: "0 9 * * 5"
+  workflow_dispatch:
+    inputs:
+      force:
+        description: "Force run even on off-week"
+        required: false
+        type: boolean
+        default: false
+
+permissions:
+  contents: read
+  pull-requests: write
+  issues: write
+
+concurrency:
+  group: biweekly-dev-to-main
+  cancel-in-progress: false
+
+jobs:
+  sync-dev-to-main:
+    name: Open or Update Dev → Main PR
+    runs-on: ubuntu-latest
+    timeout-minutes: 10
+    steps:
+      - name: Checkout repository with full history
+        uses: actions/checkout@v4
+        with:
+          fetch-depth: 0
+
+      - name: Fetch main and dev branches
+        run: |
+          git fetch origin main:refs/remotes/origin/main || true
+          git fetch origin dev:refs/remotes/origin/dev || true
+
+      - name: Plan bi-weekly dev to main merge request
+        id: plan
+        env:
+          FORCE_SYNC: ${{ github.event_name == 'workflow_dispatch' && inputs.force || false }}
+        run: |
+          extra_args=""
+          if [ "${FORCE_SYNC}" = "true" ]; then
+            extra_args="--force"
+          fi
+          python3 ci/jobs/biweekly_dev_to_main.py \
+            --base-ref origin/main \
+            --head-ref origin/dev \
+            --source-branch dev \
+            --target-branch main \
+            --platform plan \
+            --json-out biweekly-plan.json \
+            ${extra_args}
+
+      - name: Create or update GitHub Pull Request
+        uses: actions/github-script@v7
+        with:
+          script: |
+            const fs = require("fs");
+            const plan = JSON.parse(fs.readFileSync("biweekly-plan.json", "utf8"));
+            if (plan.action !== "open_or_update") {
+              core.summary.addHeading("Bi-Weekly Dev → Main Sync (Bypassed)");
+              core.summary.addRaw(`Reason: \`${plan.reason}\` (ISO week \`${plan.iso_week}\`, commits ahead: \`${plan.commit_count}\`).`);
+              await core.summary.write();
+              core.info(`Bypassed bi-weekly sync: ${plan.reason}`);
+              return;
+            }
+
+            const { owner, repo } = context.repo;
+            const payload = plan.payload;
+            const maintainer = "ctkqiang";
+
+            const existingPrs = await github.rest.pulls.list({
+              owner,
+              repo,
+              state: "open",
+              head: `${owner}:${payload.source_branch}`,
+              base: payload.target_branch,
+            });
+
+            let prNumber;
+            let prUrl;
+            if (existingPrs.data.length > 0) {
+              const pr = existingPrs.data[0];
+              const updated = await github.rest.pulls.update({
+                owner,
+                repo,
+                pull_number: pr.number,
+                title: payload.title,
+                body: payload.body,
+              });
+              prNumber = updated.data.number;
+              prUrl = updated.data.html_url;
+            } else {
+              const created = await github.rest.pulls.create({
+                owner,
+                repo,
+                title: payload.title,
+                head: payload.source_branch,
+                base: payload.target_branch,
+                body: payload.body,
+              });
+              prNumber = created.data.number;
+              prUrl = created.data.html_url;
+            }
+
+            const existingRepoLabels = await github.paginate(github.rest.issues.listLabelsForRepo, {
+              owner,
+              repo,
+              per_page: 100,
+            });
+            const labelNames = new Set(existingRepoLabels.map((l) => l.name));
+            for (const label of payload.labels) {
+              if (!labelNames.has(label)) {
+                try {
+                  await github.rest.issues.createLabel({
+                    owner,
+                    repo,
+                    name: label,
+                    color: "1d76db",
+                    description: "Automated bi-weekly dev to main release train",
+                  });
+                } catch (_) {}
+              }
+            }
+
+            await github.rest.issues.addLabels({
+              owner,
+              repo,
+              issue_number: prNumber,
+              labels: payload.labels,
+            });
+
+            try {
+              await github.rest.issues.addAssignees({
+                owner,
+                repo,
+                issue_number: prNumber,
+                assignees: [maintainer],
+              });
+            } catch (_) {}
+
+            core.summary.addHeading("Bi-Weekly Dev → Main Sync Ready");
+            core.summary.addRaw(`PR #${prNumber}: ${prUrl} (${plan.commit_count} commits ahead)`);
+            await core.summary.write();

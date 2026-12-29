@@ -1,11 +1,13 @@
-name: CI (Develop Fast Gate)
+name: CI (Dev Fast Gate)
 
 on:
   push:
     branches:
+      - dev
       - develop
   pull_request:
     branches:
+      - dev
       - develop
     types:
       - opened

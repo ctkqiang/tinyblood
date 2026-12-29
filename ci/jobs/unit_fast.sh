@@ -3,6 +3,7 @@ set -euo pipefail
 
 COMPILER_BIN="${COMPILER_BIN:-clang}"
 python3 test/codegen/verify_codegen.py --cc "${COMPILER_BIN}" --oracle-only
+python3 test/test_ci_automation.py
 
 python3 - <<'PY'
 import glob, pathlib, sys
