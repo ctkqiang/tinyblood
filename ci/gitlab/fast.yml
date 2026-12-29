@@ -1,0 +1,63 @@
+.fast_rules:
+  rules:
+    - if: '$CI_PIPELINE_SOURCE == "merge_request_event"'
+    - if: '$CI_COMMIT_BRANCH == "develop" || $CI_COMMIT_BRANCH == "main"'
+
+verify-repo:
+  stage: fast
+  image: debian:bookworm-slim
+  extends: .fast_rules
+  before_script:
+    - apt-get update -qq && apt-get install -y -qq --no-install-recommends python3 gcc libc6-dev
+  script:
+    - ./ci/jobs/verify_repo.sh
+
+unit-fast:
+  stage: fast
+  image: debian:bookworm-slim
+  extends: .fast_rules
+  before_script:
+    - apt-get update -qq && apt-get install -y -qq --no-install-recommends python3 clang libc6-dev
+  script:
+    - ./ci/jobs/unit_fast.sh
+
+lockfile-sha-gate:
+  stage: security
+  image: python:3.12-slim
+  extends: .fast_rules
+  script:
+    - python3 ci/jobs/verify_lockfiles.py
+
+ffi-capability-gate:
+  stage: security
+  image: python:3.12-slim
+  extends: .fast_rules
+  before_script:
+    - apt-get update -qq && apt-get install -y -qq --no-install-recommends git
+  script:
+    - |
+      if [ "${CI_PIPELINE_SOURCE:-}" = "merge_request_event" ] && [ -n "${CI_MERGE_REQUEST_DIFF_BASE_SHA:-}" ]; then
+        git fetch --depth=1 origin "${CI_MERGE_REQUEST_DIFF_BASE_SHA}" || true
+        python3 ci/jobs/audit_ffi_capabilities.py \
+          --mode diff \
+          --base "${CI_MERGE_REQUEST_DIFF_BASE_SHA}" \
+          --head HEAD \
+          --labels "${CI_MERGE_REQUEST_LABELS:-}"
+      else
+        python3 ci/jobs/audit_ffi_capabilities.py --mode full
+      fi
+
+build-docs:
+  stage: fast
+  image: node:22-bookworm-slim
+  extends: .fast_rules
+  before_script:
+    - apt-get update -qq && apt-get install -y -qq --no-install-recommends python3
+  cache:
+    key:
+      files:
+        - docs/package-lock.json
+    paths:
+      - docs/node_modules/
+  script:
+    - ./ci/jobs/build_docs.sh
