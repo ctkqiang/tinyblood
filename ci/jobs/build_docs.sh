@@ -11,7 +11,7 @@ ARCHIVE_PATH="${ARCHIVE_PATH:-tinyblood-docs.tar.gz}"
   npm run build
 )
 
-for required in index.html robots.txt sitemap.xml llms.txt site.webmanifest images/og-card.png; do
+for required in index.html robots.txt sitemap.xml llms.txt site.webmanifest images/og-card.png images/og-card.jpg; do
   if [ ! -f "${DOCS_DIR}/dist/${required}" ]; then
     echo "Missing expected build artifact: ${DOCS_DIR}/dist/${required}" >&2
     exit 1

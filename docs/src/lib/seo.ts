@@ -3,7 +3,7 @@ import { FAQ_ITEMS } from "@/data/marketing";
 
 export const SITE_ORIGIN = "https://tinyblood-docs.pages.dev";
 export const REPO_URL = "https://github.com/ctkqiang/tinyblood";
-export const OG_IMAGE_URL = `${SITE_ORIGIN}/images/og-card.png`;
+export const OG_IMAGE_URL = `${SITE_ORIGIN}/images/og-card.jpg`;
 
 interface SeoLocaleMeta {
   title: string;
@@ -211,10 +211,15 @@ export function syncDocumentSeo(locale: Locale): void {
   upsertMeta("property", "og:locale", meta.ogLocale);
   upsertMeta("property", "og:locale:alternate", meta.ogLocaleAlternate);
   upsertMeta("property", "og:image", OG_IMAGE_URL);
+  upsertMeta("property", "og:image:url", OG_IMAGE_URL);
+  upsertMeta("property", "og:image:secure_url", OG_IMAGE_URL);
+  upsertMeta("property", "og:image:type", "image/jpeg");
   upsertMeta("property", "og:image:alt", meta.imageAlt);
+  upsertMeta("name", "twitter:url", meta.canonicalUrl);
   upsertMeta("name", "twitter:title", meta.title);
   upsertMeta("name", "twitter:description", meta.description);
   upsertMeta("name", "twitter:image", OG_IMAGE_URL);
+  upsertMeta("name", "twitter:image:src", OG_IMAGE_URL);
   upsertMeta("name", "twitter:image:alt", meta.imageAlt);
   upsertMeta("itemprop", "name", meta.title);
   upsertMeta("itemprop", "description", meta.description);
