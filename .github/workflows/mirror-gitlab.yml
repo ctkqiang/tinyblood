@@ -1,0 +1,66 @@
+name: Mirror to GitLab
+
+on:
+  push:
+    branches:
+      - main
+      - dev
+      - develop
+    tags:
+      - "v*.*.*"
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+concurrency:
+  group: mirror-gitlab-${{ github.ref }}
+  cancel-in-progress: false
+
+jobs:
+  push-to-gitlab:
+    name: Push GitHub Ref to GitLab
+    runs-on: ubuntu-latest
+    timeout-minutes: 10
+    steps:
+      - name: Checkout full git history
+        uses: actions/checkout@v4
+        with:
+          fetch-depth: 0
+
+      - name: Push ref to GitLab mirror
+        env:
+          GITLAB_PUSH_TOKEN: ${{ secrets.GITLAB_PUSH_TOKEN }}
+          GITLAB_REPO_URL: ${{ vars.GITLAB_REPO_URL || 'https://gitlab.com/ctkqiang/tinyblood.git' }}
+          GITLAB_USERNAME: ${{ vars.GITLAB_USERNAME || 'oauth2' }}
+          REF_TYPE: ${{ github.ref_type }}
+          REF_NAME: ${{ github.ref_name }}
+        run: |
+          set -euo pipefail
+
+          if [ -z "${GITLAB_PUSH_TOKEN}" ]; then
+            echo "Skipping GitLab mirror: GITLAB_PUSH_TOKEN secret is not configured." | tee -a "${GITHUB_STEP_SUMMARY}"
+            exit 0
+          fi
+
+          askpass="$(mktemp)"
+          trap 'rm -f "${askpass}"' EXIT
+          chmod 700 "${askpass}"
+          cat > "${askpass}" <<'EOF'
+          #!/bin/sh
+          case "$1" in
+            *Username*) printf '%s\n' "${GITLAB_USERNAME}" ;;
+            *) printf '%s\n' "${GITLAB_PUSH_TOKEN}" ;;
+          esac
+          EOF
+
+          export GIT_ASKPASS="${askpass}"
+          export GIT_TERMINAL_PROMPT=0
+
+          if [ "${REF_TYPE}" = "tag" ]; then
+            git push "${GITLAB_REPO_URL}" "refs/tags/${REF_NAME}:refs/tags/${REF_NAME}"
+            echo "Mirrored tag \`${REF_NAME}\` to GitLab (CI triggered)." >> "${GITHUB_STEP_SUMMARY}"
+          else
+            git push "${GITLAB_REPO_URL}" "HEAD:refs/heads/${REF_NAME}"
+            echo "Mirrored branch \`${REF_NAME}\` to GitLab (CI triggered)." >> "${GITHUB_STEP_SUMMARY}"
+          fi
