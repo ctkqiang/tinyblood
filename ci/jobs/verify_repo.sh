@@ -9,13 +9,18 @@ for script in ci/jobs/*.sh; do
   sh -n "${script}"
 done
 
-python3 -m py_compile \
-  benchmark/run.py \
-  benchmark/bench_python.py \
-  test/codegen/verify_codegen.py \
-  test/fuzz/run_fuzz.py \
-  ci/jobs/verify_lockfiles.py \
-  ci/jobs/audit_ffi_capabilities.py
+python3 - <<'PY'
+import ast, pathlib
+for path in (
+    "benchmark/run.py",
+    "benchmark/bench_python.py",
+    "test/codegen/verify_codegen.py",
+    "test/fuzz/run_fuzz.py",
+    "ci/jobs/verify_lockfiles.py",
+    "ci/jobs/audit_ffi_capabilities.py",
+):
+    ast.parse(pathlib.Path(path).read_text(encoding="utf-8"), filename=path)
+PY
 
 cc -O2 -std=c11 -Wall -Wextra -Werror benchmark/bench_native.c -o /tmp/tinyblood_bench_check
 rm -f /tmp/tinyblood_bench_check
