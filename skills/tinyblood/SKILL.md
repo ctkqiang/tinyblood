@@ -79,6 +79,8 @@ blood guide list
 | **Service / Layer DI** | 不存在 `dyn` trait 对象；通过 `service` / `layer` / `provide { ... }` 注入硬件或模拟实现。 | No `dyn` trait objects; inject hardware or test backends via `service`, `layer`, and `provide { ... }`. |
 | **Test Placement** | 任何文件名含 `test` 或 `tests` 的文件必须放在 `test/` 目录内。 | Any file whose name contains `test` or `tests` must reside inside `test/`. |
 | **Clean Source** | 所有 `.blood` 源码严格使用英文标识符与零注释，用户可见文本走 `tinyblood.i18n`（默认中文 `.Zh`，辅助英文 `.En`）。 | Keep `.blood` source code strictly in English with zero code comments; route user-facing text through `tinyblood.i18n` (`.Zh` default, `.En` secondary). |
+| **Thin C/FFI Seam** | 保持主机可验证的固件核心与极薄的 C/FFI 硬件边界，严格遵守零膨胀、零遥测与 GPL-3.0 兼容约束。 | Maintain the host-verified firmware core and a thin C/FFI hardware seam; enforce zero-bloat, zero-telemetry, and GPL-3.0 compatibility. |
+| **Flash/RAM & ISR Safety** | 严格尊重目标板 Flash/RAM 上限，禁止在中断处理函数（ISR）中执行阻塞操作，所有 FFI 与能力声明必须经过显式审查。 | Strictly respect target Flash and RAM limits, forbid blocking operations inside interrupt handlers (ISRs), and keep all FFI/capability calls explicitly verified. |
 
 ---
 
