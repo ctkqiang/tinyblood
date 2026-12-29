@@ -36,7 +36,7 @@ unit-fast:
   image: debian:bookworm-slim
   extends: .fast_rules
   before_script:
-    - apt-get update -qq && apt-get install -y -qq --no-install-recommends python3 clang libc6-dev
+    - apt-get update -qq && apt-get install -y -qq --no-install-recommends python3 clang libc6-dev git
   script:
     - ./ci/jobs/unit_fast.sh
 
