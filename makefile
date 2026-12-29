@@ -1,12 +1,14 @@
 BLOOD ?= blood
 NPM ?= npm
+PYTHON ?= python3
 DOCS_DIR := docs
 BIN := tinyblood
+BENCH_ARGS ?=
 LOCALE ?= $(if $(findstring zh,$(LANG)$(LC_ALL)),zh,en)
 IS_ZH := $(if $(findstring zh,$(LOCALE)),1,0)
 
 .DEFAULT_GOAL := help
-.PHONY: help check test test-release lint verify build run demo docs-install docs-dev docs-build docs-preview clean
+.PHONY: help check test test-release lint verify build run demo bench bench-quick docs-install docs-dev docs-build docs-preview clean
 
 ifeq ($(IS_ZH),1)
 help:
@@ -21,6 +23,8 @@ help:
 	@echo "  build          将 tinyblood.main 编译为 ./tinyblood"
 	@echo "  run            交互式运行默认入口"
 	@echo "  demo           运行 ESP8266 WiFi 扫描器示例"
+	@echo "  bench          运行多语言性能基准套件"
+	@echo "  bench-quick    以快速模式运行性能基准套件"
 	@echo ""
 	@echo "Docs:"
 	@echo "  docs-install   安装文档依赖"
@@ -45,6 +49,8 @@ help:
 	@echo "  build          Compile tinyblood.main to ./tinyblood"
 	@echo "  run            Run the default entry interactively"
 	@echo "  demo           Run the ESP8266 WiFi scanner demo"
+	@echo "  bench          Run the multi-language benchmark suite"
+	@echo "  bench-quick    Run the benchmark suite in quick mode"
 	@echo ""
 	@echo "Docs:"
 	@echo "  docs-install   Install documentation dependencies"
@@ -80,6 +86,12 @@ run:
 
 demo:
 	$(BLOOD) run tinyblood.demo.esp8266_wifi_scanner.main
+
+bench:
+	$(PYTHON) benchmark/run.py --locale $(LOCALE) $(BENCH_ARGS)
+
+bench-quick:
+	$(PYTHON) benchmark/run.py --quick --locale $(LOCALE) $(BENCH_ARGS)
 
 docs-install:
 	$(NPM) --prefix $(DOCS_DIR) ci
