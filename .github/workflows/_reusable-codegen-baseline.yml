@@ -1,0 +1,56 @@
+name: Reusable Cross-Target Codegen Baseline
+
+on:
+  workflow_call:
+    inputs:
+      compiler:
+        description: "Compiler binary to invoke for target assembly emission"
+        required: false
+        type: string
+        default: "clang"
+      strict-asm:
+        description: "Fail on any normalized assembly diff across compiler versions"
+        required: false
+        type: boolean
+        default: false
+
+permissions:
+  contents: read
+
+jobs:
+  codegen-baseline:
+    name: Codegen Baseline (${{ matrix.target }})
+    runs-on: ${{ matrix.os }}
+    timeout-minutes: 15
+    strategy:
+      fail-fast: false
+      matrix:
+        include:
+          - target: x86_64-unknown-none-elf
+            os: ubuntu-latest
+          - target: aarch64-unknown-none-elf
+            os: ubuntu-latest
+          - target: thumbv7em-none-eabihf
+            os: ubuntu-latest
+          - target: aarch64-unknown-none-elf
+            os: macos-latest
+    steps:
+      - name: Checkout repository
+        uses: actions/checkout@v4
+
+      - name: Compile target and compare against committed baseline
+        uses: ./.github/actions/codegen-baseline
+        with:
+          target: ${{ matrix.target }}
+          compiler: ${{ inputs.compiler }}
+          capture-dir: codegen-output
+          strict-asm: ${{ inputs.strict-asm }}
+
+      - name: Upload captured assembly snapshot
+        if: always()
+        uses: actions/upload-artifact@v4
+        with:
+          name: codegen-${{ matrix.os }}-${{ matrix.target }}
+          path: codegen-output/*.generated.s
+          if-no-files-found: warn
+          retention-days: 7

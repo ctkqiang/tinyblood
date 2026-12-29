@@ -1,0 +1,46 @@
+name: Reusable Performance Benchmark
+
+on:
+  workflow_call:
+    inputs:
+      seed:
+        description: "Runtime PRNG seed"
+        required: false
+        type: string
+        default: "1337"
+      quick:
+        description: "Run quick scaled iteration mode"
+        required: false
+        type: boolean
+        default: true
+
+permissions:
+  contents: read
+
+jobs:
+  benchmark:
+    name: Benchmark Gate (Cross-Language Checksums)
+    runs-on: ubuntu-latest
+    timeout-minutes: 20
+    steps:
+      - name: Checkout repository
+        uses: actions/checkout@v4
+
+      - name: Run strict benchmark suite
+        uses: ./.github/actions/run-benchmark
+        with:
+          locale: en
+          seed: ${{ inputs.seed }}
+          quick: ${{ inputs.quick }}
+          json-output: benchmark-report.json
+
+      - name: Upload benchmark report artifact
+        if: always()
+        uses: actions/upload-artifact@v4
+        with:
+          name: benchmark-report-${{ github.run_id }}
+          path: |
+            benchmark-report.json
+            benchmark-summary.txt
+          if-no-files-found: warn
+          retention-days: 14

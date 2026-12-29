@@ -1,4 +1,4 @@
-name: CI
+name: CI (Main & Merge Queue Heavy Gate)
 
 on:
   push:
@@ -7,21 +7,54 @@ on:
   pull_request:
     branches:
       - main
+  merge_group:
+    types:
+      - checks_requested
   workflow_dispatch:
 
 permissions:
   contents: read
 
 concurrency:
-  group: ci-${{ github.workflow }}-${{ github.ref }}
-  cancel-in-progress: true
+  group: ci-main-${{ github.workflow }}-${{ github.ref }}
+  cancel-in-progress: ${{ github.event_name != 'merge_group' && github.ref != 'refs/heads/main' }}
 
 jobs:
   verify-repo:
     uses: ./.github/workflows/_reusable-verify-repo.yml
+
+  unit-fast:
+    uses: ./.github/workflows/_reusable-unit-fast.yml
 
   build-docs:
     uses: ./.github/workflows/_reusable-build-docs.yml
     with:
       upload-artifact: false
       package-archive: false
+
+  fuzz:
+    needs:
+      - verify-repo
+      - unit-fast
+    uses: ./.github/workflows/_reusable-fuzz.yml
+    with:
+      rounds: "50000"
+      diff-seeds: "12"
+
+  codegen-baseline:
+    needs:
+      - verify-repo
+      - unit-fast
+    uses: ./.github/workflows/_reusable-codegen-baseline.yml
+    with:
+      compiler: clang
+      strict-asm: false
+
+  benchmark:
+    needs:
+      - verify-repo
+      - unit-fast
+    uses: ./.github/workflows/_reusable-benchmark.yml
+    with:
+      seed: "1337"
+      quick: true

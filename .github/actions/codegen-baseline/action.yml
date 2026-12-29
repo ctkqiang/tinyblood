@@ -1,0 +1,41 @@
+name: "Verify Cross-Target Codegen Baseline"
+description: "Compile fixed freestanding suite for a target triple, capture normalized assembly, verify invariants, and diff against committed baseline."
+
+inputs:
+  target:
+    description: "Target triple to compile and compare"
+    required: true
+  compiler:
+    description: "Compiler binary (default: clang)"
+    required: false
+    default: "clang"
+  capture-dir:
+    description: "Directory where captured assembly output is written"
+    required: false
+    default: "codegen-output"
+  strict-asm:
+    description: "Fail on any normalized assembly diff even across compiler versions"
+    required: false
+    default: "false"
+
+runs:
+  using: "composite"
+  steps:
+    - name: Compile target and compare against committed baseline
+      shell: bash
+      env:
+        TARGET_TRIPLE: ${{ inputs.target }}
+        COMPILER_BIN: ${{ inputs.compiler }}
+        CAPTURE_DIR: ${{ inputs.capture-dir }}
+        STRICT_ASM: ${{ inputs.strict-asm }}
+      run: |
+        set -euo pipefail
+        ARGS=(
+          --cc "${COMPILER_BIN}"
+          --target "${TARGET_TRIPLE}"
+          --capture-dir "${CAPTURE_DIR}"
+        )
+        if [ "${STRICT_ASM}" = "true" ]; then
+          ARGS+=(--strict-asm)
+        fi
+        python3 test/codegen/verify_codegen.py "${ARGS[@]}"
