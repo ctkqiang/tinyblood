@@ -2,11 +2,13 @@ stages:
   - fast
   - security
   - heavy
+  - deploy
   - release
 
 workflow:
   rules:
     - if: '$CI_PIPELINE_SOURCE == "merge_request_event"'
+    - if: '$CI_PIPELINE_SOURCE == "web"'
     - if: '$CI_COMMIT_TAG =~ /^v[0-9]+\.[0-9]+\.[0-9]+([.-][0-9A-Za-z.-]+)?$/'
     - if: '$CI_COMMIT_BRANCH && $CI_OPEN_MERGE_REQUESTS'
       when: never
@@ -15,4 +17,5 @@ workflow:
 include:
   - local: "ci/gitlab/fast.yml"
   - local: "ci/gitlab/heavy.yml"
+  - local: "ci/gitlab/deploy.yml"
   - local: "ci/gitlab/release.yml"

@@ -18,6 +18,11 @@ jobs:
   verify:
     uses: ./.github/workflows/_reusable-verify-repo.yml
 
+  security-gates:
+    uses: ./.github/workflows/_reusable-security-gates.yml
+    with:
+      audit-mode: full
+
   build-docs:
     uses: ./.github/workflows/_reusable-build-docs.yml
     with:
@@ -28,6 +33,7 @@ jobs:
   publish:
     needs:
       - verify
+      - security-gates
       - build-docs
     runs-on: ubuntu-latest
     timeout-minutes: 15

@@ -1,5 +1,5 @@
 name: "Run Lockfile SHA and FFI/Capability Gates"
-description: "Thin GitHub Actions wrapper delegating to shared ci/jobs/verify_lockfiles.py and ci/jobs/audit_ffi_capabilities.py."
+description: "Thin GitHub Actions wrapper delegating to shared ci/jobs/security_gates.sh."
 
 inputs:
   audit-mode:
@@ -18,24 +18,10 @@ inputs:
 runs:
   using: "composite"
   steps:
-    - name: Verify lockfile SHA-256 and SRI integrity hashes
-      shell: bash
-      run: python3 ci/jobs/verify_lockfiles.py
-
-    - name: Audit FFI boundaries and Blood capability grants
+    - name: Run shared lockfile SHA and FFI/capability gates
       shell: bash
       env:
         AUDIT_MODE: ${{ inputs.audit-mode }}
         BASE_SHA: ${{ inputs.base-sha }}
         PR_LABELS: ${{ inputs.pr-labels }}
-      run: |
-        set -euo pipefail
-        if [ "${AUDIT_MODE}" = "diff" ] && [ -n "${BASE_SHA}" ]; then
-          python3 ci/jobs/audit_ffi_capabilities.py \
-            --mode diff \
-            --base "${BASE_SHA}" \
-            --head HEAD \
-            --labels "${PR_LABELS}"
-        else
-          python3 ci/jobs/audit_ffi_capabilities.py --mode full --labels "${PR_LABELS}"
-        fi
+      run: ./ci/jobs/security_gates.sh

@@ -18,9 +18,12 @@ for path in (
     "test/fuzz/run_fuzz.py",
     "ci/jobs/verify_lockfiles.py",
     "ci/jobs/audit_ffi_capabilities.py",
+    "ci/jobs/verify_ci_mirror.py",
 ):
     ast.parse(pathlib.Path(path).read_text(encoding="utf-8"), filename=path)
 PY
+
+python3 ci/jobs/verify_ci_mirror.py
 
 cc -O2 -std=c11 -Wall -Wextra -Werror benchmark/bench_native.c -o /tmp/tinyblood_bench_check
 rm -f /tmp/tinyblood_bench_check

@@ -1,4 +1,6 @@
 .heavy_main_rules:
+  interruptible: false
+  timeout: 20m
   rules:
     - if: '$CI_MERGE_REQUEST_EVENT_TYPE == "merge_train" && $CI_MERGE_REQUEST_TARGET_BRANCH_NAME == "main"'
     - if: '$CI_PIPELINE_SOURCE == "merge_request_event" && $CI_MERGE_REQUEST_TARGET_BRANCH_NAME == "main"'
@@ -10,9 +12,8 @@ fuzz:
   extends: .heavy_main_rules
   needs:
     - verify-repo
+    - security-gates
     - unit-fast
-    - lockfile-sha-gate
-    - ffi-capability-gate
   before_script:
     - apt-get update -qq && apt-get install -y -qq --no-install-recommends python3 clang libc6-dev
   variables:
@@ -28,9 +29,8 @@ codegen-baseline:
   extends: .heavy_main_rules
   needs:
     - verify-repo
+    - security-gates
     - unit-fast
-    - lockfile-sha-gate
-    - ffi-capability-gate
   parallel:
     matrix:
       - TARGET_TRIPLE:
@@ -57,9 +57,8 @@ benchmark:
   extends: .heavy_main_rules
   needs:
     - verify-repo
+    - security-gates
     - unit-fast
-    - lockfile-sha-gate
-    - ffi-capability-gate
   before_script:
     - apt-get update -qq && apt-get install -y -qq --no-install-recommends python3 clang libc6-dev
   variables:

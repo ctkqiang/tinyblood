@@ -1,0 +1,22 @@
+deploy-docs:
+  stage: deploy
+  image: node:22-bookworm-slim
+  interruptible: false
+  timeout: 15m
+  needs:
+    - build-docs
+  rules:
+    - if: '$CI_COMMIT_BRANCH == "main" && $CLOUDFLARE_API_TOKEN && $CLOUDFLARE_ACCOUNT_ID'
+      changes:
+        - docs/**/*
+        - demo/*.blood
+        - ci/jobs/build_docs.sh
+        - ci/jobs/deploy_docs.sh
+        - ci/gitlab/deploy.yml
+    - if: '$CI_PIPELINE_SOURCE == "web" && $CI_COMMIT_BRANCH == "main" && $CLOUDFLARE_API_TOKEN && $CLOUDFLARE_ACCOUNT_ID'
+      when: manual
+  variables:
+    DOCS_DIR: docs
+    CLOUDFLARE_PAGES_PROJECT: tinyblood-docs
+  script:
+    - DEPLOY_BRANCH="${CI_COMMIT_REF_NAME}" ./ci/jobs/deploy_docs.sh
