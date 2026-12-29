@@ -45,6 +45,19 @@ import {
   type BoardFamily,
   type Locale,
 } from "@/data/content";
+import {
+  applyDocumentLocale,
+  applyResolvedTheme,
+  detectSystemLocale,
+  detectSystemTheme,
+  hasExplicitLocalePreference,
+  persistLocaleOverride,
+  persistThemePreference,
+  resolveInitialLocale,
+  resolveInitialThemePreference,
+  type ResolvedTheme,
+  type ThemePreference,
+} from "@/lib/preferences";
 import { REPO_NAME, REPO_OWNER, useLatestRelease } from "@/lib/release";
 
 const BOARD_FAMILIES: Array<"All" | BoardFamily> = [
@@ -59,29 +72,77 @@ const BOARD_FAMILIES: Array<"All" | BoardFamily> = [
 ];
 
 export default function App() {
-  const [locale, setLocale] = useState<Locale>("zh");
-  const [dark, setDark] = useState(true);
+  const [locale, setLocale] = useState<Locale>(() => resolveInitialLocale());
+  const [themePref, setThemePref] = useState<ThemePreference>(() =>
+    resolveInitialThemePreference()
+  );
+  const [systemTheme, setSystemTheme] = useState<ResolvedTheme>(() =>
+    detectSystemTheme()
+  );
   const [selectedFamily, setSelectedFamily] = useState<"All" | BoardFamily>("All");
   const release = useLatestRelease();
   const pkgSpec = `github:${REPO_OWNER}/${REPO_NAME}@${release.tag}`;
   const t = COPY[locale];
   const purchaseSources = PURCHASE_SOURCES[locale];
+  const resolvedTheme: ResolvedTheme =
+    themePref === "system" ? systemTheme : themePref;
+  const dark = resolvedTheme === "dark";
   const visibleBoards =
     selectedFamily === "All"
       ? BOARD_SPECS
       : BOARD_SPECS.filter((board) => board.badge === selectedFamily);
 
   useEffect(() => {
-    document.documentElement.classList.toggle("dark", dark);
-  }, [dark]);
+    applyResolvedTheme(resolvedTheme);
+  }, [resolvedTheme]);
 
   useEffect(() => {
-    document.documentElement.lang = locale === "zh" ? "zh-CN" : "en";
-    document.title =
-      locale === "zh"
-        ? "TinyBlood 文档 — 嵌入式 Blood 固件包与 API 参考"
-        : "TinyBlood Docs — Embedded Blood Firmware Package & API Reference";
+    if (typeof window === "undefined" || typeof window.matchMedia !== "function") {
+      return;
+    }
+    const media = window.matchMedia("(prefers-color-scheme: dark)");
+    const handleChange = (event: MediaQueryListEvent) => {
+      setSystemTheme(event.matches ? "dark" : "light");
+    };
+    setSystemTheme(media.matches ? "dark" : "light");
+    if (typeof media.addEventListener === "function") {
+      media.addEventListener("change", handleChange);
+      return () => media.removeEventListener("change", handleChange);
+    }
+    media.addListener(handleChange);
+    return () => media.removeListener(handleChange);
+  }, []);
+
+  useEffect(() => {
+    applyDocumentLocale(locale);
   }, [locale]);
+
+  useEffect(() => {
+    if (typeof window === "undefined") return;
+    const handleLanguageChange = () => {
+      if (!hasExplicitLocalePreference()) {
+        setLocale(detectSystemLocale());
+      }
+    };
+    window.addEventListener("languagechange", handleLanguageChange);
+    return () => window.removeEventListener("languagechange", handleLanguageChange);
+  }, []);
+
+  const handleToggleLocale = () => {
+    setLocale((prev) => {
+      const next: Locale = prev === "zh" ? "en" : "zh";
+      persistLocaleOverride(next);
+      return next;
+    });
+  };
+
+  const handleToggleTheme = () => {
+    const nextResolved: ResolvedTheme = dark ? "light" : "dark";
+    const nextPref: ThemePreference =
+      nextResolved === systemTheme ? "system" : nextResolved;
+    setThemePref(nextPref);
+    persistThemePreference(nextPref);
+  };
 
   return (
     <div className="min-h-screen bg-background text-foreground">
@@ -123,16 +184,39 @@ export default function App() {
             <Button
               variant="outline"
               size="sm"
-              onClick={() => setLocale((prev) => (prev === "zh" ? "en" : "zh"))}
+              aria-label={
+                locale === "zh" ? "切换语言" : "Switch language"
+              }
+              title={
+                locale === "zh" ? "切换界面语言" : "Switch documentation language"
+              }
+              onClick={handleToggleLocale}
             >
               <Languages className="size-3.5" />
-              <span>{locale === "zh" ? "中文 / EN" : "EN / 中文"}</span>
+              <span>{locale === "zh" ? "中文" : "English"}</span>
             </Button>
             <Button
               variant="ghost"
               size="icon"
-              aria-label="Toggle theme"
-              onClick={() => setDark((prev) => !prev)}
+              aria-label={
+                locale === "zh"
+                  ? dark
+                    ? "切换到浅色主题"
+                    : "切换到深色主题"
+                  : dark
+                    ? "Switch to light theme"
+                    : "Switch to dark theme"
+              }
+              title={
+                locale === "zh"
+                  ? dark
+                    ? "切换到浅色主题"
+                    : "切换到深色主题"
+                  : dark
+                    ? "Switch to light theme"
+                    : "Switch to dark theme"
+              }
+              onClick={handleToggleTheme}
             >
               {dark ? <Sun className="size-4" /> : <Moon className="size-4" />}
             </Button>
@@ -183,7 +267,11 @@ export default function App() {
                   {t.quickInstallLabel}
                 </p>
                 <CodeBlock
-                  label={`install (${release.tag})`}
+                  label={
+                    locale === "zh"
+                      ? `安装 (${release.tag})`
+                      : `install (${release.tag})`
+                  }
                   code={`blood new my-firmware\ncd my-firmware\nblood pkg add ${pkgSpec}\nblood pkg lock`}
                   copyText={t.copy}
                   copiedText={t.copied}
@@ -211,7 +299,7 @@ export default function App() {
               </CardHeader>
               <CardContent>
                 <CodeBlock
-                  label="check blood cli"
+                  label={locale === "zh" ? "检查 Blood CLI" : "check blood cli"}
                   code="blood --help"
                   copyText={t.copy}
                   copiedText={t.copied}
@@ -241,7 +329,7 @@ export default function App() {
               </CardHeader>
               <CardContent>
                 <CodeBlock
-                  label="verify toolchain"
+                  label={locale === "zh" ? "验证工具链" : "verify toolchain"}
                   code={"blood check\nblood test\nblood lint"}
                   copyText={t.copy}
                   copiedText={t.copied}
@@ -315,13 +403,21 @@ export default function App() {
               </CardHeader>
               <CardContent className="grid gap-4 md:grid-cols-2">
                 <CodeBlock
-                  label="ESP8266 WiFi Scanner Demo"
+                  label={
+                    locale === "zh"
+                      ? "ESP8266 WiFi 扫描器演示"
+                      : "ESP8266 WiFi Scanner Demo"
+                  }
                   code="blood run tinyblood.demo.esp8266_wifi_scanner.main"
                   copyText={t.copy}
                   copiedText={t.copied}
                 />
                 <CodeBlock
-                  label="ESP32-C3 Controller Demo"
+                  label={
+                    locale === "zh"
+                      ? "ESP32-C3 控制器演示"
+                      : "ESP32-C3 Controller Demo"
+                  }
                   code="blood run"
                   copyText={t.copy}
                   copiedText={t.copied}
@@ -473,7 +569,7 @@ export default function App() {
                         {board.defaultBaud}
                       </TableCell>
                       <TableCell>
-                        <div className="flex items-center gap-2.5">
+                        <div className="flex items-center gap-2.5 whitespace-nowrap">
                           {purchaseSources.map((source) => (
                             <a
                               key={source.id}
@@ -482,7 +578,7 @@ export default function App() {
                               )}
                               target="_blank"
                               rel="noreferrer"
-                              className="inline-flex items-center gap-1 text-xs font-medium text-primary transition-colors hover:text-foreground"
+                              className="inline-flex items-center gap-1 whitespace-nowrap text-xs font-medium text-primary transition-colors hover:text-foreground"
                             >
                               {source.label}
                               <ExternalLink className="size-3" />

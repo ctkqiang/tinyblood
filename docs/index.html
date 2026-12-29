@@ -1,10 +1,59 @@
 <!doctype html>
-<html lang="zh-CN">
+<html lang="en">
   <head>
     <meta charset="UTF-8" />
     <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+    <meta name="color-scheme" content="light dark" />
     <link rel="icon" type="image/svg+xml" href="./logo.svg" />
-    <title>TinyBlood 文档 — 嵌入式 Blood 固件与 ESP8266 演示指南</title>
+    <title>TinyBlood Docs</title>
+    <script>
+      (function () {
+        var root = document.documentElement;
+        var params = new URLSearchParams(window.location.search);
+        var normLocale = function (tag) {
+          if (!tag) return null;
+          var lower = String(tag).trim().toLowerCase();
+          if (lower === "zh" || lower.indexOf("zh-") === 0 || lower.indexOf("zh_") === 0) return "zh";
+          if (lower === "en" || lower.indexOf("en-") === 0 || lower.indexOf("en_") === 0) return "en";
+          return null;
+        };
+        var storedLocale = null;
+        var storedTheme = null;
+        try {
+          storedLocale = normLocale(window.localStorage.getItem("tinyblood.locale"));
+          var rawTheme = window.localStorage.getItem("tinyblood.theme");
+          if (rawTheme === "dark" || rawTheme === "light") storedTheme = rawTheme;
+        } catch (e) {}
+        var locale = normLocale(params.get("lang")) || storedLocale;
+        if (!locale) {
+          var langs = Array.isArray(navigator.languages) && navigator.languages.length > 0
+            ? navigator.languages
+            : (navigator.language ? [navigator.language] : []);
+          for (var i = 0; i < langs.length; i++) {
+            var matched = normLocale(langs[i]);
+            if (matched) {
+              locale = matched;
+              break;
+            }
+          }
+          if (!locale) locale = "zh";
+        }
+        root.lang = locale === "zh" ? "zh-CN" : "en";
+        document.title = locale === "zh"
+          ? "TinyBlood \u6587\u6863 \u2014 \u5d4c\u5165\u5f0f Blood \u56fa\u4ef6\u5305\u4e0e API \u53c2\u8003"
+          : "TinyBlood Docs \u2014 Embedded Blood Firmware Package & API Reference";
+        var qTheme = (params.get("theme") || "").trim().toLowerCase();
+        var theme = (qTheme === "dark" || qTheme === "light") ? qTheme : storedTheme;
+        if (!theme) {
+          theme = window.matchMedia && window.matchMedia("(prefers-color-scheme: dark)").matches
+            ? "dark"
+            : "light";
+        }
+        root.classList.toggle("dark", theme === "dark");
+        root.dataset.theme = theme;
+        root.style.colorScheme = theme;
+      })();
+    </script>
   </head>
   <body>
     <div id="root"></div>
