@@ -1,0 +1,81 @@
+name: "Package TinyBlood Release Assets"
+description: "Safely resolve release tag, collect demo binaries and docs archive, and generate demos-manifest.json."
+
+inputs:
+  event-name:
+    description: "GitHub event name (push or workflow_dispatch)"
+    required: true
+  dispatch-version:
+    description: "Version input supplied to workflow_dispatch"
+    required: false
+    default: ""
+  docs-archive:
+    description: "Path to packaged docs archive"
+    required: false
+    default: "tinyblood-docs.tar.gz"
+  output-dir:
+    description: "Directory where release assets will be staged"
+    required: false
+    default: "release-assets"
+
+outputs:
+  tag:
+    description: "Validated semantic release tag"
+    value: ${{ steps.resolve.outputs.tag }}
+
+runs:
+  using: "composite"
+  steps:
+    - name: Resolve and validate release tag
+      id: resolve
+      shell: bash
+      env:
+        EVENT_NAME: ${{ inputs.event-name }}
+        DISPATCH_VERSION: ${{ inputs.dispatch-version }}
+      run: |
+        set -euo pipefail
+        if [ "${EVENT_NAME}" = "workflow_dispatch" ]; then
+          TAG="${DISPATCH_VERSION}"
+        else
+          TAG="${GITHUB_REF_NAME}"
+        fi
+        if [[ ! "${TAG}" =~ ^v[0-9]+\.[0-9]+\.[0-9]+([.-][0-9A-Za-z.-]+)?$ ]]; then
+          echo "Invalid release tag format: ${TAG}" >&2
+          exit 1
+        fi
+        echo "tag=${TAG}" >> "${GITHUB_OUTPUT}"
+
+    - name: Collect demo firmware manifest and binaries
+      shell: bash
+      env:
+        DOCS_ARCHIVE: ${{ inputs.docs-archive }}
+        OUTPUT_DIR: ${{ inputs.output-dir }}
+      run: |
+        set -euo pipefail
+        mkdir -p "${OUTPUT_DIR}"
+        cp "${DOCS_ARCHIVE}" "${OUTPUT_DIR}/"
+        for bin in demo/*.bin demo/build/*.bin; do
+          if [ -f "${bin}" ]; then
+            cp "${bin}" "${OUTPUT_DIR}/"
+          fi
+        done
+        python3 - "${OUTPUT_DIR}" <<'PY'
+        import glob, json, os, sys
+        out_dir = sys.argv[1]
+        demos = []
+        for src in sorted(glob.glob("demo/*.blood")):
+            if src.endswith("_tests.blood"):
+                continue
+            name = os.path.basename(src).removesuffix(".blood")
+            bin_name = f"{name}.bin"
+            bin_path = os.path.join(out_dir, bin_name)
+            demos.append({
+                "id": name,
+                "source": f"/{src}",
+                "binary": bin_name,
+                "available": os.path.isfile(bin_path),
+                "flash_address": "0x0",
+            })
+        with open(os.path.join(out_dir, "demos-manifest.json"), "w", encoding="utf-8") as fh:
+            json.dump({"demos": demos}, fh, indent=2)
+        PY

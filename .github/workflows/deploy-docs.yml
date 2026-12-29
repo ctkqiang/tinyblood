@@ -6,6 +6,9 @@ on:
       - main
     paths:
       - "docs/**"
+      - "demo/*.blood"
+      - ".github/actions/build-docs/**"
+      - ".github/workflows/_reusable-build-docs.yml"
       - ".github/workflows/deploy-docs.yml"
   workflow_dispatch:
 
@@ -17,24 +20,25 @@ concurrency:
   cancel-in-progress: true
 
 jobs:
+  build:
+    uses: ./.github/workflows/_reusable-build-docs.yml
+    with:
+      upload-artifact: true
+      artifact-name: docs-dist
+
   deploy:
+    needs: build
     runs-on: ubuntu-latest
+    timeout-minutes: 15
     steps:
       - name: Checkout repository
         uses: actions/checkout@v4
 
-      - name: Setup Node.js
-        uses: actions/setup-node@v4
+      - name: Download built docs artifact
+        uses: actions/download-artifact@v4
         with:
-          node-version: "22"
-          cache: "npm"
-          cache-dependency-path: docs/package-lock.json
-
-      - name: Build static documentation bundle
-        working-directory: docs
-        run: |
-          npm ci
-          npm run build
+          name: docs-dist
+          path: docs/dist
 
       - name: Ensure Cloudflare Pages project exists
         working-directory: docs
@@ -43,7 +47,7 @@ jobs:
           CLOUDFLARE_ACCOUNT_ID: ${{ secrets.CLOUDFLARE_ACCOUNT_ID }}
           CLOUDFLARE_PAGES_PROJECT: ${{ vars.CLOUDFLARE_PAGES_PROJECT || 'tinyblood-docs' }}
         run: |
-          npx --yes wrangler@4 pages project create "$CLOUDFLARE_PAGES_PROJECT" --production-branch=main || true
+          npx --yes wrangler@4 pages project create "${CLOUDFLARE_PAGES_PROJECT}" --production-branch=main || true
 
       - name: Deploy to Cloudflare Pages
         uses: cloudflare/wrangler-action@v3

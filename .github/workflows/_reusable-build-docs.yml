@@ -1,0 +1,67 @@
+name: Reusable Build Docs
+
+on:
+  workflow_call:
+    inputs:
+      node-version:
+        description: "Node.js version"
+        required: false
+        type: string
+        default: "22"
+      upload-artifact:
+        description: "Upload docs/dist as a workflow artifact"
+        required: false
+        type: boolean
+        default: false
+      artifact-name:
+        description: "Artifact name for uploaded docs bundle"
+        required: false
+        type: string
+        default: "docs-dist"
+      package-archive:
+        description: "Package docs/dist into a .tar.gz archive"
+        required: false
+        type: boolean
+        default: false
+      archive-artifact-name:
+        description: "Artifact name for uploaded docs tarball"
+        required: false
+        type: string
+        default: "docs-archive"
+
+permissions:
+  contents: read
+
+jobs:
+  build-docs:
+    runs-on: ubuntu-latest
+    timeout-minutes: 15
+    steps:
+      - name: Checkout repository
+        uses: actions/checkout@v4
+
+      - name: Build and validate documentation
+        uses: ./.github/actions/build-docs
+        with:
+          node-version: ${{ inputs.node-version }}
+          working-directory: docs
+          package-archive: ${{ inputs.package-archive }}
+          archive-path: tinyblood-docs.tar.gz
+
+      - name: Upload built docs directory
+        if: inputs.upload-artifact
+        uses: actions/upload-artifact@v4
+        with:
+          name: ${{ inputs.artifact-name }}
+          path: docs/dist
+          if-no-files-found: error
+          retention-days: 1
+
+      - name: Upload packaged docs archive
+        if: inputs.package-archive
+        uses: actions/upload-artifact@v4
+        with:
+          name: ${{ inputs.archive-artifact-name }}
+          path: tinyblood-docs.tar.gz
+          if-no-files-found: error
+          retention-days: 1

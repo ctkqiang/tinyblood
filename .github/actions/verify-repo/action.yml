@@ -1,0 +1,48 @@
+name: "Verify TinyBlood Repository Hygiene"
+description: "Validate POSIX skill installer, benchmark scripts, and project file placement rules."
+
+runs:
+  using: "composite"
+  steps:
+    - name: Validate POSIX shell scripts
+      shell: bash
+      run: |
+        set -euo pipefail
+        sh -n skills/install.sh
+        if [ -f .githooks/commit-msg ]; then
+          sh -n .githooks/commit-msg
+        fi
+
+    - name: Syntax-check Python benchmark suite
+      shell: bash
+      run: |
+        set -euo pipefail
+        python3 -m py_compile benchmark/run.py benchmark/bench_python.py
+
+    - name: Verify C11 benchmark harness compiles cleanly
+      shell: bash
+      run: |
+        set -euo pipefail
+        cc -O2 -std=c11 -Wall -Wextra -Werror benchmark/bench_native.c -o /tmp/tinyblood_bench_check
+        rm -f /tmp/tinyblood_bench_check
+
+    - name: Enforce test file placement under test/
+      shell: bash
+      run: |
+        set -euo pipefail
+        python3 - <<'PY'
+        import os, sys
+        violations = []
+        skip_dirs = {".git", "node_modules", "dist", "test"}
+        for root, dirs, files in os.walk("."):
+            dirs[:] = [d for d in dirs if d not in skip_dirs]
+            for name in files:
+                lower = name.lower()
+                if "test" in lower:
+                    violations.append(os.path.join(root, name))
+        if violations:
+            print("Files containing 'test' must live inside test/:", file=sys.stderr)
+            for item in violations:
+                print(f"  - {item}", file=sys.stderr)
+            sys.exit(1)
+        PY

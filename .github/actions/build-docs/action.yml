@@ -1,0 +1,68 @@
+name: "Build TinyBlood Docs"
+description: "Install dependencies, build the static docs bundle, validate SEO manifests, and optionally archive dist."
+
+inputs:
+  node-version:
+    description: "Node.js version used to build docs"
+    required: false
+    default: "22"
+  working-directory:
+    description: "Path to the documentation package"
+    required: false
+    default: "docs"
+  package-archive:
+    description: "Whether to create tinyblood-docs.tar.gz from dist"
+    required: false
+    default: "false"
+  archive-path:
+    description: "Output path for the docs tarball when package-archive is true"
+    required: false
+    default: "tinyblood-docs.tar.gz"
+
+runs:
+  using: "composite"
+  steps:
+    - name: Setup Node.js
+      uses: actions/setup-node@v4
+      with:
+        node-version: ${{ inputs.node-version }}
+        cache: "npm"
+        cache-dependency-path: ${{ inputs.working-directory }}/package-lock.json
+
+    - name: Install and build documentation bundle
+      shell: bash
+      working-directory: ${{ inputs.working-directory }}
+      run: |
+        set -euo pipefail
+        npm ci
+        npm run build
+
+    - name: Verify built output and SEO manifests
+      shell: bash
+      env:
+        DOCS_DIR: ${{ inputs.working-directory }}
+      run: |
+        set -euo pipefail
+        for required in index.html robots.txt sitemap.xml llms.txt site.webmanifest images/og-card.png; do
+          if [ ! -f "${DOCS_DIR}/dist/${required}" ]; then
+            echo "Missing expected build artifact: ${DOCS_DIR}/dist/${required}" >&2
+            exit 1
+          fi
+        done
+        python3 - "${DOCS_DIR}/dist" <<'PY'
+        import json, os, sys, xml.etree.ElementTree as ET
+        dist = sys.argv[1]
+        ET.parse(os.path.join(dist, "sitemap.xml"))
+        with open(os.path.join(dist, "site.webmanifest"), encoding="utf-8") as fh:
+            json.load(fh)
+        PY
+
+    - name: Package docs static archive
+      if: inputs.package-archive == 'true'
+      shell: bash
+      env:
+        DOCS_DIR: ${{ inputs.working-directory }}
+        ARCHIVE_PATH: ${{ inputs.archive-path }}
+      run: |
+        set -euo pipefail
+        tar -czf "${ARCHIVE_PATH}" -C "${DOCS_DIR}/dist" .

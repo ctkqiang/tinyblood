@@ -1,0 +1,27 @@
+name: CI
+
+on:
+  push:
+    branches:
+      - main
+  pull_request:
+    branches:
+      - main
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+concurrency:
+  group: ci-${{ github.workflow }}-${{ github.ref }}
+  cancel-in-progress: true
+
+jobs:
+  verify-repo:
+    uses: ./.github/workflows/_reusable-verify-repo.yml
+
+  build-docs:
+    uses: ./.github/workflows/_reusable-build-docs.yml
+    with:
+      upload-artifact: false
+      package-archive: false
