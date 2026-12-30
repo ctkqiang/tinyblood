@@ -1,0 +1,135 @@
+namespace tinyblood.demo.esp32_lora_mesh_node
+
+@derive(Eq, Show)
+pub struct LoraPacket {
+    pub node_id: str,
+    pub rssi_dbm: i32,
+    pub snr_db: i32,
+    pub hop_count: u8,
+    pub payload: str,
+}
+
+pub service LoraRadio {
+    fn poll_mesh_packets() -> Vec<LoraPacket>;
+}
+
+pub layer SimEsp32Lora: LoraRadio {
+    fn poll_mesh_packets() -> Vec<LoraPacket> {
+        let packets: Vec<LoraPacket> = []
+        packets.push(LoraPacket {
+            node_id: "NODE-A1",
+            rssi_dbm: -88,
+            snr_db: 7,
+            hop_count: 1,
+            payload: "TEMP=23.4C BAT=4.08V",
+        })
+        packets.push(LoraPacket {
+            node_id: "NODE-B4",
+            rssi_dbm: -102,
+            snr_db: 2,
+            hop_count: 2,
+            payload: "SOIL=41% RAIN=0",
+        })
+        packets.push(LoraPacket {
+            node_id: "GW-00",
+            rssi_dbm: -74,
+            snr_db: 11,
+            hop_count: 0,
+            payload: "BEACON SF9 915MHz",
+        })
+        packets
+    }
+}
+
+pub fn run_lora_mesh(
+    mut session: tinyblood.monitor.MonitorSession,
+) -> str needs { LoraRadio, std.sys.Clock } {
+    session.stage_image(
+        65536,
+        421888,
+        "demo/esp32_lora_mesh_node.blood",
+        47,
+        "LoraRadio.poll_mesh_packets()",
+    )
+    let _ = session.record_pin_telemetry(
+        "GPIO18",
+        "SPI2_SX1262",
+        401,
+        "SPI_CLK",
+        3300,
+        18,
+        "8MHz SF9",
+        1024,
+        "demo/esp32_lora_mesh_node.blood",
+        55,
+        "sx1262.spi_xfer(GPIO18)",
+    )
+    let _ = session.record_pin_telemetry(
+        "GPIO33",
+        "SX1262_DIO1",
+        402,
+        "INPUT_IRQ",
+        3290,
+        2,
+        "RX_DONE",
+        256,
+        "demo/esp32_lora_mesh_node.blood",
+        68,
+        "sx1262.wait_dio1(GPIO33)",
+    )
+    let out = ""
+    let ram: u64 = 57344
+    for pkt in LoraRadio.poll_mesh_packets() {
+        ram = ram + 256
+        let line = session.ingest_line(
+            .Info,
+            "demo/esp32_lora_mesh_node.blood",
+            84,
+            ram,
+            421888,
+            "LORA src=${pkt.node_id} rssi=${pkt.rssi_dbm}dBm snr=${pkt.snr_db}dB hops=${pkt.hop_count} msg=${pkt.payload}",
+        )
+        out.push("${line}\n")
+    }
+    out.push("\n${session.hardware_table()}")
+    out
+}
+
+priv fn write_line(text: str) -> () needs { std.sys.Stdio } fails { std.sys.IoError } {
+    std.sys.Stdio.write_out("${text}\n")?
+}
+
+priv fn read_command_line() -> Option<str> needs { std.sys.Stdio } fails { std.sys.IoError, std.Malformed } {
+    let buf = std.bytes.Bytes.new()
+    let n = std.sys.Stdio.read_in(mut buf)?
+    if n == 0 { .None } else { .Some(buf.to_str()?) }
+}
+
+pub fn main() fails { std.sys.IoError, std.Malformed } {
+    provide { std.sys.Host, tinyblood.monitor.SimUploader, SimEsp32Lora } {
+        let session = tinyblood.monitor.MonitorSession.new(
+            "esp32-lora-mesh-node",
+            .Esp32,
+            "/dev/cu.usbserial-lora",
+        )
+        write_line(session.banner())?
+        write_line(run_lora_mesh(mut session))?
+        while session.running {
+            let prompt = tinyblood.i18n.text(session.locale(), .PromptLabel)
+            std.sys.Stdio.write_out(prompt)?
+            match read_command_line()? {
+                .None => { session.running = false },
+                .Some(chunk) => {
+                    for line in chunk.lines() {
+                        let trimmed = line.trim()
+                        if !trimmed.is_empty() && session.running {
+                            let step = session.handle_input(trimmed)
+                            write_line(step.output)?
+                            if step.should_exit { session.running = false }
+                        }
+                    }
+                },
+            }
+        }
+    }
+}

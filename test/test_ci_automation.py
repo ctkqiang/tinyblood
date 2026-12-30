@@ -11,6 +11,7 @@ ROOT = Path(__file__).resolve().parent.parent
 sys.path.insert(0, str(ROOT / "ci" / "jobs"))
 
 import biweekly_dev_to_main  # noqa: E402
+import check_banned_agents  # noqa: E402
 import summarize_sarif  # noqa: E402
 import triage_issue  # noqa: E402
 
@@ -174,6 +175,65 @@ class TestSarifSummarizer(unittest.TestCase):
             md = summarize_sarif.render_markdown(summary, "dev", "python")
             self.assertIn("ACTION REQUIRED", md)
             self.assertIn("ci/jobs/example.py:42", md)
+
+
+class TestBannedAgentAndLicensePolicy(unittest.TestCase):
+    def test_rejects_claude_code_pr_signals(self) -> None:
+        coauthor = check_banned_agents.detect_banned_agent_usage(
+            title="feat(monitor): improve pin table",
+            body="Looks good",
+            branch="feat/pin-table",
+            filenames=["monitor/session.blood"],
+            commit_messages=["feat(monitor): add table\n\nCo-Authored-By: Claude <noreply@anthropic.com>"],
+        )
+        self.assertTrue(coauthor["banned"])
+        self.assertTrue(any("commit_msg[0]" in r for r in coauthor["reasons"]))
+
+        dot_claude = check_banned_agents.detect_banned_agent_usage(
+            title="chore(skills): add skill",
+            filenames=[".claude/skills/tinyblood/SKILL.md"],
+        )
+        self.assertTrue(dot_claude["banned"])
+        self.assertTrue(any("banned_path" in r for r in dot_claude["reasons"]))
+
+        claude_md = check_banned_agents.detect_banned_agent_usage(
+            title="docs(ai): update rules",
+            filenames=["CLAUDE.md"],
+        )
+        self.assertTrue(claude_md["banned"])
+
+        body_signal = check_banned_agents.detect_banned_agent_usage(
+            title="fix(logger): clamp delta",
+            body="Generated with Claude Code",
+            filenames=["logger/memory.blood"],
+        )
+        self.assertTrue(body_signal["banned"])
+
+    def test_allows_clean_non_banned_pr(self) -> None:
+        clean = check_banned_agents.detect_banned_agent_usage(
+            title="feat(demo): add lora mesh transceiver firmware",
+            body="Tested with blood check, blood lint, and blood test on ESP32.",
+            branch="feat/lora-demo",
+            filenames=["demo/esp32_lora_mesh_node.blood", "test/demo_boards_tests.blood"],
+            commit_messages=["feat(demo): add lora mesh transceiver firmware\n\nVerified locally."],
+            commit_authors=["ctkqiang <johnmelodymel@qq.com>"],
+        )
+        self.assertFalse(clean["banned"])
+        self.assertEqual(clean["reasons"], [])
+
+    def test_install_script_rejects_banned_harness(self) -> None:
+        proc = subprocess.run(
+            ["sh", str(ROOT / "skills" / "install.sh"), "--harness", "claude-code", "--scope", "project"],
+            cwd=ROOT,
+            capture_output=True,
+            text=True,
+        )
+        self.assertNotEqual(proc.returncode, 0)
+        self.assertIn("MITNC-1.1", proc.stderr)
+
+    def test_repo_passes_mitnc_and_banned_agent_scan(self) -> None:
+        violations = check_banned_agents.scan_repo(ROOT)
+        self.assertEqual(violations, [])
 
 
 if __name__ == "__main__":

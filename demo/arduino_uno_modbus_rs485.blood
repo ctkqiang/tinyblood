@@ -1,0 +1,125 @@
+namespace tinyblood.demo.arduino_uno_modbus_rs485
+
+@derive(Eq, Show)
+pub struct ModbusRegister {
+    pub slave_id: u8,
+    pub register_addr: u16,
+    pub label: str,
+    pub value_text: str,
+}
+
+pub service ModbusBus {
+    fn poll_holding_registers() -> Vec<ModbusRegister>;
+}
+
+pub layer SimUnoModbus: ModbusBus {
+    fn poll_holding_registers() -> Vec<ModbusRegister> {
+        let regs: Vec<ModbusRegister> = []
+        regs.push(ModbusRegister {
+            slave_id: 1,
+            register_addr: 40001,
+            label: "LINE_VOLT",
+            value_text: "229.4V",
+        })
+        regs.push(ModbusRegister {
+            slave_id: 1,
+            register_addr: 40002,
+            label: "LOAD_AMP",
+            value_text: "3.18A",
+        })
+        regs
+    }
+}
+
+pub fn run_modbus_node(
+    mut session: tinyblood.monitor.MonitorSession,
+) -> str needs { ModbusBus, std.sys.Clock } {
+    session.stage_image(
+        1152,
+        14336,
+        "demo/arduino_uno_modbus_rs485.blood",
+        37,
+        "ModbusBus.poll_holding_registers()",
+    )
+    let _ = session.record_pin_telemetry(
+        "D2",
+        "MAX485_DERE",
+        451,
+        "OUTPUT",
+        4980,
+        12,
+        "HALF_DUPLEX",
+        64,
+        "demo/arduino_uno_modbus_rs485.blood",
+        45,
+        "max485.set_dir(D2)",
+    )
+    let _ = session.record_pin_telemetry(
+        "D1",
+        "UART0_RS485",
+        452,
+        "UART_TX",
+        4960,
+        15,
+        "9600 8N1",
+        128,
+        "demo/arduino_uno_modbus_rs485.blood",
+        58,
+        "uart0.write_rtu_frame()",
+    )
+    let out = ""
+    let ram: u64 = 960
+    for reg in ModbusBus.poll_holding_registers() {
+        ram = ram + 32
+        let line = session.ingest_line(
+            .Info,
+            "demo/arduino_uno_modbus_rs485.blood",
+            74,
+            ram,
+            14336,
+            "MODBUS slave=${reg.slave_id} reg=${reg.register_addr} ${reg.label}=${reg.value_text}",
+        )
+        out.push("${line}\n")
+    }
+    out.push("\n${session.hardware_table()}")
+    out
+}
+
+priv fn write_line(text: str) -> () needs { std.sys.Stdio } fails { std.sys.IoError } {
+    std.sys.Stdio.write_out("${text}\n")?
+}
+
+priv fn read_command_line() -> Option<str> needs { std.sys.Stdio } fails { std.sys.IoError, std.Malformed } {
+    let buf = std.bytes.Bytes.new()
+    let n = std.sys.Stdio.read_in(mut buf)?
+    if n == 0 { .None } else { .Some(buf.to_str()?) }
+}
+
+pub fn main() fails { std.sys.IoError, std.Malformed } {
+    provide { std.sys.Host, tinyblood.monitor.SimUploader, SimUnoModbus } {
+        let session = tinyblood.monitor.MonitorSession.new(
+            "uno-modbus-rs485",
+            .ArduinoUno,
+            "/dev/cu.usbmodem-uno485",
+        )
+        write_line(session.banner())?
+        write_line(run_modbus_node(mut session))?
+        while session.running {
+            let prompt = tinyblood.i18n.text(session.locale(), .PromptLabel)
+            std.sys.Stdio.write_out(prompt)?
+            match read_command_line()? {
+                .None => { session.running = false },
+                .Some(chunk) => {
+                    for line in chunk.lines() {
+                        let trimmed = line.trim()
+                        if !trimmed.is_empty() && session.running {
+                            let step = session.handle_input(trimmed)
+                            write_line(step.output)?
+                            if step.should_exit { session.running = false }
+                        }
+                    }
+                },
+            }
+        }
+    }
+}

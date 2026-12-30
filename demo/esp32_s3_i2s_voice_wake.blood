@@ -1,0 +1,131 @@
+namespace tinyblood.demo.esp32_s3_i2s_voice_wake
+
+@derive(Eq, Show)
+pub struct VoiceFrame {
+    pub phrase: str,
+    pub confidence_pct: u8,
+    pub rms_dbfs: i32,
+    pub infer_ms: u32,
+}
+
+pub service VoiceWakeEngine {
+    fn capture_frames() -> Vec<VoiceFrame>;
+}
+
+pub layer SimEsp32S3Voice: VoiceWakeEngine {
+    fn capture_frames() -> Vec<VoiceFrame> {
+        let frames: Vec<VoiceFrame> = []
+        frames.push(VoiceFrame {
+            phrase: "AMBIENT_NOISE",
+            confidence_pct: 12,
+            rms_dbfs: -49,
+            infer_ms: 8,
+        })
+        frames.push(VoiceFrame {
+            phrase: "HEY_TINYBLOOD",
+            confidence_pct: 96,
+            rms_dbfs: -18,
+            infer_ms: 9,
+        })
+        frames.push(VoiceFrame {
+            phrase: "FLASH_STATUS",
+            confidence_pct: 91,
+            rms_dbfs: -21,
+            infer_ms: 9,
+        })
+        frames
+    }
+}
+
+pub fn run_voice_wake(
+    mut session: tinyblood.monitor.MonitorSession,
+) -> str needs { VoiceWakeEngine, std.sys.Clock } {
+    session.stage_image(
+        131072,
+        1048576,
+        "demo/esp32_s3_i2s_voice_wake.blood",
+        43,
+        "VoiceWakeEngine.capture_frames()",
+    )
+    let _ = session.record_pin_telemetry(
+        "GPIO4",
+        "I2S0_INMP441",
+        411,
+        "I2S_RX",
+        3290,
+        14,
+        "16kHz PCM",
+        4096,
+        "demo/esp32_s3_i2s_voice_wake.blood",
+        51,
+        "i2s0.dma_read(GPIO4)",
+    )
+    let _ = session.record_pin_telemetry(
+        "GPIO48",
+        "RMT_WS2812",
+        412,
+        "RMT_TX",
+        3300,
+        22,
+        "WAKE GREEN",
+        128,
+        "demo/esp32_s3_i2s_voice_wake.blood",
+        64,
+        "rmt.write_rgb(GPIO48)",
+    )
+    let out = ""
+    let ram: u64 = 114688
+    for frame in VoiceWakeEngine.capture_frames() {
+        ram = ram + 512
+        let line = session.ingest_line(
+            .Info,
+            "demo/esp32_s3_i2s_voice_wake.blood",
+            80,
+            ram,
+            1048576,
+            "WAKE phrase=${frame.phrase} conf=${frame.confidence_pct}% rms=${frame.rms_dbfs}dBFS infer=${frame.infer_ms}ms",
+        )
+        out.push("${line}\n")
+    }
+    out.push("\n${session.hardware_table()}")
+    out
+}
+
+priv fn write_line(text: str) -> () needs { std.sys.Stdio } fails { std.sys.IoError } {
+    std.sys.Stdio.write_out("${text}\n")?
+}
+
+priv fn read_command_line() -> Option<str> needs { std.sys.Stdio } fails { std.sys.IoError, std.Malformed } {
+    let buf = std.bytes.Bytes.new()
+    let n = std.sys.Stdio.read_in(mut buf)?
+    if n == 0 { .None } else { .Some(buf.to_str()?) }
+}
+
+pub fn main() fails { std.sys.IoError, std.Malformed } {
+    provide { std.sys.Host, tinyblood.monitor.SimUploader, SimEsp32S3Voice } {
+        let session = tinyblood.monitor.MonitorSession.new(
+            "esp32s3-i2s-voice-wake",
+            .Esp32S3,
+            "/dev/cu.usbmodem-s3voice",
+        )
+        write_line(session.banner())?
+        write_line(run_voice_wake(mut session))?
+        while session.running {
+            let prompt = tinyblood.i18n.text(session.locale(), .PromptLabel)
+            std.sys.Stdio.write_out(prompt)?
+            match read_command_line()? {
+                .None => { session.running = false },
+                .Some(chunk) => {
+                    for line in chunk.lines() {
+                        let trimmed = line.trim()
+                        if !trimmed.is_empty() && session.running {
+                            let step = session.handle_input(trimmed)
+                            write_line(step.output)?
+                            if step.should_exit { session.running = false }
+                        }
+                    }
+                },
+            }
+        }
+    }
+}

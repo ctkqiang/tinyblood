@@ -1,7 +1,7 @@
 # TinyBlood AI Agent Skills ｜ TinyBlood 多平台 AI 智能体技能包
 
 > **Bilingual Single-Page Guide / 中英双语同页指南** — 中文为主，English 同页对照。
-> 本目录提供符合开放 Agent Skills（`SKILL.md`）标准的 `tinyblood` 技能包。安装路径与命令均对照各工具官方 Agent Skills 文档及 `vercel-labs/skills`（`npx skills`）受支持工具列表校验，覆盖 **OpenCode、Claude Code、Trae、Antigravity、Kiro CLI、Hermes Agent、Cursor、Codex、Windsurf、Cline、GitHub Copilot** 以及通用 `.agents/skills/` 目录（Goose、Amp 等）。
+> 本目录提供符合开放 Agent Skills（`SKILL.md`）标准的 `tinyblood` 技能包。安装路径与命令均对照各工具官方 Agent Skills 文档及 `vercel-labs/skills`（`npx skills`）受支持工具列表校验，覆盖 **OpenCode、Trae、Antigravity、Kiro CLI、Hermes Agent、Cursor、Codex、Windsurf、Cline、GitHub Copilot** 以及通用 `.agents/skills/` 目录（Goose、Amp 等）。本项目采用 `MITNC-1.1` 协议。
 
 ---
 
@@ -20,7 +20,6 @@ npx skills add ctkqiang/tinyblood --skill tinyblood
 按指定工具安装 / Target a specific harness (`-a` / `--agent` IDs from the `vercel-labs/skills` supported-agents table):
 
 ```bash
-npx skills add ctkqiang/tinyblood --skill tinyblood -a claude-code
 npx skills add ctkqiang/tinyblood --skill tinyblood -a opencode
 npx skills add ctkqiang/tinyblood --skill tinyblood -a trae
 npx skills add ctkqiang/tinyblood --skill tinyblood -a antigravity
@@ -47,7 +46,7 @@ npx skills add ./skills/tinyblood
 
 ```bash
 ./skills/install.sh --harness all
-./skills/install.sh --harness claude-code,opencode,trae,antigravity,kiro,hermes
+./skills/install.sh --harness opencode,trae,antigravity,kiro,hermes
 ./skills/install.sh --harness opencode --scope project --project /path/to/my-firmware
 ./skills/install.sh --harness all --symlink
 ```
@@ -58,8 +57,7 @@ npx skills add ./skills/tinyblood
 
 | Harness / 工具 | Project Path / 项目级路径 | Global Path / 全局路径 | Direct Command / Setup 配置方式 |
 |---|---|---|---|
-| **OpenCode** | `.opencode/skills/tinyblood/` | `~/.config/opencode/skills/tinyblood/` | `npx skills add ctkqiang/tinyblood --skill tinyblood -a opencode`；也读取 `.claude/skills/` 与 `.agents/skills/`，或在 `opencode.json` 添加 `"skills": ["./skills"]` |
-| **Claude Code** | `.claude/skills/tinyblood/` | `~/.claude/skills/tinyblood/` | `npx skills add ctkqiang/tinyblood --skill tinyblood -a claude-code` |
+| **OpenCode** | `.opencode/skills/tinyblood/` | `~/.config/opencode/skills/tinyblood/` | `npx skills add ctkqiang/tinyblood --skill tinyblood -a opencode`；也读取 `.agents/skills/`，或在 `opencode.json` 添加 `"skills": ["./skills"]` |
 | **Trae** | `.trae/skills/tinyblood/` | `~/.trae/skills/tinyblood/` | `npx skills add ctkqiang/tinyblood --skill tinyblood -a trae` |
 | **Antigravity** | `.agents/skills/tinyblood/` | `~/.gemini/config/skills/tinyblood/` | `npx skills add ctkqiang/tinyblood --skill tinyblood -a antigravity`；也读取 `~/.agents/skills/` |
 | **Kiro CLI** | `.kiro/skills/tinyblood/` | `~/.kiro/skills/tinyblood/` | `npx skills add ctkqiang/tinyblood --skill tinyblood -a kiro-cli` 或 `./skills/install.sh --harness kiro`；默认代理自动加载，自定义代理需在 `resources` 中声明 `skill://.kiro/skills/**/SKILL.md` |
@@ -68,7 +66,7 @@ npx skills add ./skills/tinyblood
 | **Codex** | `.agents/skills/tinyblood/` | `~/.agents/skills/tinyblood/` | `npx skills add ctkqiang/tinyblood --skill tinyblood -a codex` |
 | **Windsurf** | `.windsurf/skills/tinyblood/`（也读取 `.agents/skills/`） | `~/.codeium/windsurf/skills/tinyblood/`（也读取 `~/.agents/skills/`） | `npx skills add ctkqiang/tinyblood --skill tinyblood -a windsurf` 或 `./skills/install.sh --harness windsurf` |
 | **Cline** | `.cline/skills/tinyblood/` | `~/.cline/skills/tinyblood/` | `npx skills add ctkqiang/tinyblood --skill tinyblood -a cline` 或 `./skills/install.sh --harness cline` |
-| **GitHub Copilot** | `.github/skills/tinyblood/`（也读取 `.claude/skills/`、`.agents/skills/`） | `~/.copilot/skills/tinyblood/`（也读取 `~/.agents/skills/`） | `npx skills add ctkqiang/tinyblood --skill tinyblood -a github-copilot` 或 `./skills/install.sh --harness copilot` |
+| **GitHub Copilot** | `.github/skills/tinyblood/`（也读取 `.agents/skills/`） | `~/.copilot/skills/tinyblood/`（也读取 `~/.agents/skills/`） | `npx skills add ctkqiang/tinyblood --skill tinyblood -a github-copilot` 或 `./skills/install.sh --harness copilot` |
 | **Universal (`.agents`)** | `.agents/skills/tinyblood/` | `~/.agents/skills/tinyblood/`（共享跨工具目录；`npx -a universal` 全局路径为 `~/.config/agents/skills/`） | `./skills/install.sh --harness universal` |
 
 ### OpenCode `opencode.json` Registration ｜ OpenCode 配置示例
@@ -108,7 +106,6 @@ skills/
 - Agent Skills 规范 / Specification: <https://agentskills.io/specification>
 - `vercel-labs/skills` CLI 受支持工具与路径 / Supported agents and commands: <https://github.com/vercel-labs/skills/blob/main/docs/agents.md>, <https://github.com/vercel-labs/skills/blob/main/docs/commands.md>
 - OpenCode skills: <https://opencode.ai/docs/skills>
-- Claude Code skills: <https://code.claude.com/docs/en/skills>
 - Trae skills: <https://docs.trae.ai/ide/skills>
 - Antigravity skills: <https://antigravity.google/docs/skills>
 - Kiro CLI skills: <https://kiro.dev/docs/cli/custom-agents/configuration-reference/#skill-resources>

@@ -28,16 +28,6 @@ export const SKILL_HARNESSES: HarnessInstallRow[] = [
       "Also reads .agents/skills/ and ~/.agents/skills/; OpenCode V2 supports \"skills\": [\"./skills\"] in opencode.json.",
   },
   {
-    id: "claude-code",
-    name: "Claude Code",
-    category: "cli",
-    projectPath: ".claude/skills/tinyblood/",
-    globalPath: "~/.claude/skills/tinyblood/",
-    command: `npx skills add ${REPO_SLUG} --skill tinyblood -a claude-code`,
-    noteZh: "激活时加载 SKILL.md，并按需读取 references/ 中的 API 参考与 20 款开发板参数表。",
-    noteEn: "Loads SKILL.md on activation and bundled references/ for API specs and all 20 boards on demand.",
-  },
-  {
     id: "trae",
     name: "Trae",
     category: "ide",
@@ -130,9 +120,9 @@ export const SKILL_HARNESSES: HarnessInstallRow[] = [
     projectPath: ".github/skills/tinyblood/",
     globalPath: "~/.copilot/skills/tinyblood/",
     command: "./skills/install.sh --harness copilot",
-    noteZh: "Copilot 支持 .github/skills/（也读取 .claude/skills/ 与 .agents/skills/）以及个人目录 ~/.copilot/skills/、~/.agents/skills/。",
+    noteZh: "Copilot 支持 .github/skills/（也读取 .agents/skills/）以及个人目录 ~/.copilot/skills/、~/.agents/skills/。",
     noteEn:
-      "Copilot supports .github/skills/ (also reads .claude/skills/ and .agents/skills/) and personal ~/.copilot/skills/ or ~/.agents/skills/.",
+      "Copilot supports .github/skills/ (also reads .agents/skills/) and personal ~/.copilot/skills/ or ~/.agents/skills/.",
   },
   {
     id: "universal",
@@ -176,10 +166,6 @@ export const SKILLS_VALIDATION_SOURCES = [
   {
     label: "OpenCode skills",
     url: "https://opencode.ai/docs/skills",
-  },
-  {
-    label: "Claude Code skills",
-    url: "https://code.claude.com/docs/en/skills",
   },
   {
     label: "Antigravity skills",
@@ -246,13 +232,13 @@ export const SKILLS_COPY: Record<
       "通过通用 skills CLI 从 GitHub 拉取 skills/tinyblood 并安装到已检测或指定的 AI 编程工具；默认项目级，加 -g 安装到全局。",
     scriptTitle: "2. 内置跨平台安装脚本（支持复制 / 软链）",
     scriptDesc:
-      "零依赖 POSIX 脚本，可一次安装到全部 12 个目标，默认作用域为 global；传入 --scope project 安装到单个固件项目。",
+      "零依赖 POSIX 脚本，可一次安装到全部 11 个目标，默认作用域为 global；传入 --scope project 安装到单个固件项目。",
     opencodeConfigTitle: "3. OpenCode 配置文件接入 (opencode.json)",
     opencodeConfigDesc:
       "OpenCode V2 支持在项目或全局 opencode.json / opencode.jsonc 的 skills 数组中注册额外技能目录。",
     pickerTitle: "按 AI 编程工具查看专属安装命令",
     pickerDesc:
-      "点击下方任意引擎（OpenCode、Claude Code、Trae、Antigravity、Kiro、Hermes 等）获取对应命令与路径：",
+      "点击下方任意引擎（OpenCode、Trae、Antigravity、Kiro、Hermes、Cursor 等）获取对应命令与路径：",
     projectPathLabel: "项目级路径",
     globalPathLabel: "全局路径",
     bundleTitle: "技能包内含内容（中英双语同页）",
@@ -287,13 +273,13 @@ export const SKILLS_COPY: Record<
       "Install skills/tinyblood from GitHub into detected or explicitly targeted AI coding harnesses; project scope is the default and -g installs globally.",
     scriptTitle: "2. Built-in Cross-Harness Installer Script",
     scriptDesc:
-      "Zero-dependency POSIX script supporting all 12 targets with copy or symlink mode; default scope is global, and --scope project installs into a repository.",
+      "Zero-dependency POSIX script supporting all 11 targets with copy or symlink mode; default scope is global, and --scope project installs into a repository.",
     opencodeConfigTitle: "3. OpenCode Config Registration (opencode.json)",
     opencodeConfigDesc:
       "OpenCode V2 supports registering extra skill directories through the top-level skills array in project or global opencode.json / opencode.jsonc.",
     pickerTitle: "Per-Harness Install Command",
     pickerDesc:
-      "Select any AI harness (OpenCode, Claude Code, Trae, Antigravity, Kiro, Hermes, and more) to copy its exact command and paths:",
+      "Select any AI harness (OpenCode, Trae, Antigravity, Kiro, Hermes, Cursor, and more) to copy its exact command and paths:",
     projectPathLabel: "Project Path",
     globalPathLabel: "Global Path",
     bundleTitle: "What Is Inside the Bilingual Skill Package",

@@ -55,7 +55,7 @@ export const SEO_META: Record<Locale, SeoLocaleMeta> = {
       "烧录前 20MB 闪存溢出与 3.3V 引脚过压源码级拦截",
       "r 热重载与 Shift+R 热重启交互式串口监视器",
       "浏览器 WebSerial (esptool-js) 一键烧录 20 个官方示例固件",
-      "支持 12 款主流 AI 编程智能体的双语 Agent Skills",
+      "支持 11 款主流 AI 编程智能体的双语 Agent Skills",
     ],
   },
   en: {
@@ -94,7 +94,7 @@ export const SEO_META: Record<Locale, SeoLocaleMeta> = {
       "Pre-flash overflow blocking and electrical over-voltage pin diagnostics with file:line pointers",
       "Interactive serial monitor with r hot reload and Shift+R hot restart shortcuts",
       "Browser WebSerial (esptool-js) firmware installer and live serial console for 20 /demo projects",
-      "Standards-compliant bilingual AI Agent Skills for 12 coding harnesses",
+      "Standards-compliant bilingual AI Agent Skills for 11 coding harnesses",
     ],
   },
 };

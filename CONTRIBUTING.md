@@ -37,7 +37,7 @@ tinyblood/
 1. **Test files belong strictly in `test/`**: Any file whose name contains `test` or `tests` MUST live inside `test/`. Placing test files elsewhere will fail `./ci/jobs/verify_repo.sh`.
 2. **Host-verified core + thin C/FFI seam**: Keep firmware logic testable on the host (`monitor/`, `logger/`, `i18n/`). Inject hardware and simulated transports exclusively through Blood `service` / `layer` / `provide` boundaries (`Uploader`, `SerialPort`, `SimUploader`, `SimSerialPort`).
 3. **Hardware ceilings & safety**: Strictly honor Flash and SRAM limits in `monitor/board.blood` (from 512B SRAM on ATtiny85 to 8MB Flash on ESP32-S3/Teensy 4.1). Never weaken pre-flash overflow or pin over-voltage guards, and never introduce blocking calls, dynamic allocations, or heavy formatting inside interrupt handlers (ISRs).
-4. **Zero-bloat, zero-telemetry, GPL-3.0**: Do not add analytics, telemetry, unnecessary third-party dependencies, or GPL-3.0-incompatible code.
+4. **Zero-bloat, zero-telemetry, MITNC-1.1**: Do not add analytics, telemetry, unnecessary third-party dependencies, or code incompatible with the **MIT + No Capture License (`LicenseRef-MITNC-1.1`)** in `LICENSE`.
 5. **Code language & style**:
    - All `.blood`, `.ts`, and `.tsx` source code must be written strictly in **English** with **zero code comments**.
    - Follow existing Blood data structures and idioms (`BoardTarget`, `BoardSpec`, `MonitorSession`, `FirmwareLogger`, `MemorySnapshot`, `PinTelemetry`, `LineDiagnostic`). Do not invent `import` statements, `self` receivers, `dyn` traits, or unverified abstractions.
@@ -47,7 +47,9 @@ tinyblood/
 
 ### 2. AI-Assisted Contributions Policy (AI Allowed — Zero AI Slop)
 
-We **allow** contributors to use AI coding assistants, **provided you engineer responsibly**. We **strictly reject AI slop**.
+We **allow** contributors to use supported AI coding assistants, **provided you engineer responsibly**. We **strictly reject AI slop** and **ban Claude / Claude Code / Anthropic tooling** under our `MITNC-1.1` license policy.
+
+> **Banned Tooling (Zero Tolerance)**: Any Pull Request, commit, branch, or file generated with or referencing **Claude**, **Claude Code**, `.claude/`, `CLAUDE.md`, or **Anthropic** (`Co-Authored-By: Claude`, `noreply@anthropic.com`, etc.) is **automatically rejected and closed** by Git hooks and CI.
 
 #### What Is Required When Using AI
 
@@ -58,9 +60,9 @@ We **allow** contributors to use AI coding assistants, **provided you engineer r
    ./skills/install.sh --harness all --scope project
 
    # Or install for your specific harness:
-   # claude-code, opencode, trae, antigravity, kiro, hermes,
+   # opencode, trae, antigravity, kiro, hermes,
    # cursor, codex, windsurf, cline, copilot, universal
-   ./skills/install.sh --harness claude-code --scope project
+   ./skills/install.sh --harness opencode --scope project
    ```
 3. **Verify every line yourself**: You must understand, run, and test every line you submit. Unreviewed copy-paste output, hallucinated Blood syntax, fake benchmark numbers, bloated abstractions, or broken PRs will be closed immediately without review.
 4. **Disclose AI assistance honestly in commits**: When committing AI-assisted changes, answer `y` at the `.githooks/prepare-commit-msg` prompt (or set `TINYBLOOD_AI_ASSISTED=y`) so the commit subject carries the `[ai-assisted]` prefix.
@@ -172,7 +174,7 @@ tinyblood/
 1. **所有测试文件必须放在 `test/` 目录内**：任何文件名包含 `test` 或 `tests` 的文件都必须位于 `test/` 下，否则 `./ci/jobs/verify_repo.sh` 会直接拦截。
 2. **主机可验证核心 + 极薄 C/FFI 边界**：核心逻辑（`monitor/`、`logger/`、`i18n/`）必须可在主机侧无硬件验证；所有真实硬件与模拟传输必须通过 Blood 的 `service` / `layer` / `provide` 边界注入（`Uploader`、`SerialPort`、`SimUploader`、`SimSerialPort`）。
 3. **严守硬件内存上限与电气安全**：严格遵守 `monitor/board.blood` 中的 Flash 与 SRAM 上限（从 ATtiny85 的 512B SRAM 到 ESP32-S3/Teensy 4.1 的 8MB Flash）；严禁削弱烧录前容量溢出或引脚过压保护；严禁在中断处理函数（ISR）中引入阻塞操作、动态内存分配或重型格式化。
-4. **零膨胀、零遥测、GPL-3.0 兼容**：禁止引入任何遥测埋点、多余外部依赖或与 GPL-3.0 不兼容的代码。
+4. **零膨胀、零遥测、MITNC-1.1 协议**：禁止引入任何遥测埋点、多余外部依赖或与 `LICENSE` 中 **MIT + No Capture License (`LicenseRef-MITNC-1.1`)** 不兼容的代码。
 5. **代码语言与风格**：
    - 所有 `.blood`、`.ts` 与 `.tsx` 源码必须严格使用**纯英文**且**零代码注释**。
    - 遵循现有 Blood 数据结构与写法（`BoardTarget`、`BoardSpec`、`MonitorSession`、`FirmwareLogger`、`MemorySnapshot`、`PinTelemetry`、`LineDiagnostic`），禁止凭空发明 `import`、`self` 接收者、`dyn` trait 或非嵌入式抽象。
@@ -182,7 +184,9 @@ tinyblood/
 
 ### 2. AI 辅助贡献规范（允许使用 AI，严禁 AI 垃圾代码）
 
-我们**允许**贡献者使用 AI 编程助手提升效率，但**坚决拒绝未经审查、粗制滥造的 AI 垃圾代码（AI Slop）**。
+我们**允许**贡献者使用受支持的 AI 编程助手提升效率，但**坚决拒绝未经审查的 AI 垃圾代码（AI Slop）**，并在 `MITNC-1.1` 协议下**全面禁止使用 Claude / Claude Code / Anthropic 工具链**。
+
+> **禁用工具声明（自动拦截）**：任何使用或包含 **Claude**、**Claude Code**、`.claude/`、`CLAUDE.md` 或 **Anthropic** 特征（如 `Co-Authored-By: Claude`、`noreply@anthropic.com`）的提交与 Pull Request 都会被本地 Git 钩子与 CI **自动拒绝并关闭**。
 
 #### 使用 AI 辅助开发时必须做到
 
@@ -193,9 +197,9 @@ tinyblood/
    ./skills/install.sh --harness all --scope project
 
    # 或按你使用的工具单独安装：
-   # claude-code, opencode, trae, antigravity, kiro, hermes,
+   # opencode, trae, antigravity, kiro, hermes,
    # cursor, codex, windsurf, cline, copilot, universal
-   ./skills/install.sh --harness claude-code --scope project
+   ./skills/install.sh --harness opencode --scope project
    ```
 3. **人工审查并承担全部责任**：你必须完全理解并亲手测试所提交的每一行代码。未经验证直接粘贴、臆造不存在的 API、伪造基准测试数值或无法通过构建/测试的 PR 将直接关闭。
 4. **如实声明 AI 辅助**：提交由 AI 辅助编写的代码时，在 `.githooks/prepare-commit-msg` 提示中选择 `y`（或设置环境变量 `TINYBLOOD_AI_ASSISTED=y`），自动为提交标题加上 `[ai-assisted]` 前缀。

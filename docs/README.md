@@ -201,12 +201,11 @@ pub fn main() fails { std.sys.IoError } {
 
 ## 5. AI Agent Skills (`skills/tinyblood`)
 
-TinyBlood ships a single-page bilingual (Chinese + English) `SKILL.md` package under [`skills/tinyblood/`](../skills/tinyblood/SKILL.md) compatible with **OpenCode, Claude Code, Trae, Antigravity, Kiro, Hermes, Cursor, Codex, Windsurf, Cline, GitHub Copilot**, and any `.agents/skills/` harness:
+TinyBlood ships a single-page bilingual (Chinese + English) `SKILL.md` package under [`skills/tinyblood/`](../skills/tinyblood/SKILL.md) compatible with **OpenCode, Trae, Antigravity, Kiro, Hermes, Cursor, Codex, Windsurf, Cline, GitHub Copilot**, and any `.agents/skills/` harness:
 
 ```bash
 npx skills add ctkqiang/tinyblood --skill tinyblood
 npx skills add ctkqiang/tinyblood --skill tinyblood -a opencode
-npx skills add ctkqiang/tinyblood --skill tinyblood -a claude-code
 npx skills add ctkqiang/tinyblood --skill tinyblood -a trae
 npx skills add ctkqiang/tinyblood --skill tinyblood -a antigravity
 npx skills add ctkqiang/tinyblood --skill tinyblood -a kiro-cli

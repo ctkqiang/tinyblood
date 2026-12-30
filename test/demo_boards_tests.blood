@@ -134,3 +134,58 @@ test "pico stm32 adafruit teensy and attiny demos fit budgets" {
         assert sat.check_staged_budget().is_none()
     }
 }
+
+test "extended protocol and sensor demos fit budgets and emit telemetry" {
+    provide {
+        std.sys.Clock.Fixed,
+        tinyblood.monitor.SimUploader,
+        tinyblood.demo.esp32_lora_mesh_node.SimEsp32Lora,
+        tinyblood.demo.esp32_s3_i2s_voice_wake.SimEsp32S3Voice,
+        tinyblood.demo.esp32_c3_oled_i2c_weather.SimEsp32C3Weather,
+        tinyblood.demo.esp32_c6_matter_thermostat.SimEsp32C6Thermostat,
+        tinyblood.demo.esp8266_ir_ac_blaster.SimEsp8266Ir,
+        tinyblood.demo.arduino_uno_modbus_rs485.SimUnoModbus,
+        tinyblood.demo.raspberry_pi_pico_rotary_hid_deck.SimPicoRotaryDeck,
+        tinyblood.demo.stm32f411_bms_cell_balancer.SimBlackPillBms,
+    } {
+        let slora = tinyblood.monitor.MonitorSession.new("lora", .Esp32, "/dev/lora")
+        let olora = tinyblood.demo.esp32_lora_mesh_node.run_lora_mesh(mut slora)
+        assert olora.contains("NODE-A1")
+        assert slora.check_staged_budget().is_none()
+
+        let svoice = tinyblood.monitor.MonitorSession.new("voice", .Esp32S3, "/dev/voice")
+        let ovoice = tinyblood.demo.esp32_s3_i2s_voice_wake.run_voice_wake(mut svoice)
+        assert ovoice.contains("HEY_TINYBLOOD")
+        assert svoice.check_staged_budget().is_none()
+
+        let soled = tinyblood.monitor.MonitorSession.new("oled", .Esp32C3, "/dev/oled")
+        let ooled = tinyblood.demo.esp32_c3_oled_i2c_weather.run_weather_oled(mut soled)
+        assert ooled.contains("1013hPa")
+        assert soled.check_staged_budget().is_none()
+
+        let smatter = tinyblood.monitor.MonitorSession.new("matter", .Esp32C6, "/dev/matter")
+        let omatter = tinyblood.demo.esp32_c6_matter_thermostat.run_matter_thermostat(mut smatter)
+        assert omatter.contains("COOL_ON")
+        assert smatter.check_staged_budget().is_none()
+
+        let sir = tinyblood.monitor.MonitorSession.new("ir", .Esp8266, "/dev/ir")
+        let oir = tinyblood.demo.esp8266_ir_ac_blaster.run_ir_blaster(mut sir)
+        assert oir.contains("0x20DF10EF")
+        assert sir.check_staged_budget().is_none()
+
+        let smodbus = tinyblood.monitor.MonitorSession.new("modbus", .ArduinoUno, "/dev/modbus")
+        let omodbus = tinyblood.demo.arduino_uno_modbus_rs485.run_modbus_node(mut smodbus)
+        assert omodbus.contains("LINE_VOLT=229.4V")
+        assert smodbus.check_staged_budget().is_none()
+
+        let sdeck = tinyblood.monitor.MonitorSession.new("deck", .RaspberryPiPico, "/dev/deck")
+        let odeck = tinyblood.demo.raspberry_pi_pico_rotary_hid_deck.run_rotary_deck(mut sdeck)
+        assert odeck.contains("VOLUME_UP")
+        assert sdeck.check_staged_budget().is_none()
+
+        let sbms = tinyblood.monitor.MonitorSession.new("bms", .Stm32F411, "/dev/bms")
+        let obms = tinyblood.demo.stm32f411_bms_cell_balancer.run_bms_balancer(mut sbms)
+        assert obms.contains("BLEED_C1")
+        assert sbms.check_staged_budget().is_none()
+    }
+}

@@ -1,0 +1,125 @@
+namespace tinyblood.demo.esp32_c3_oled_i2c_weather
+
+@derive(Eq, Show)
+pub struct WeatherReading {
+    pub temp_c: str,
+    pub humidity_pct: u32,
+    pub pressure_hpa: u32,
+    pub oled_fps: u32,
+}
+
+pub service WeatherDisplayBus {
+    fn sample_readings() -> Vec<WeatherReading>;
+}
+
+pub layer SimEsp32C3Weather: WeatherDisplayBus {
+    fn sample_readings() -> Vec<WeatherReading> {
+        let readings: Vec<WeatherReading> = []
+        readings.push(WeatherReading {
+            temp_c: "25.8C",
+            humidity_pct: 54,
+            pressure_hpa: 1013,
+            oled_fps: 30,
+        })
+        readings.push(WeatherReading {
+            temp_c: "26.1C",
+            humidity_pct: 53,
+            pressure_hpa: 1012,
+            oled_fps: 30,
+        })
+        readings
+    }
+}
+
+pub fn run_weather_oled(
+    mut session: tinyblood.monitor.MonitorSession,
+) -> str needs { WeatherDisplayBus, std.sys.Clock } {
+    session.stage_image(
+        45056,
+        327680,
+        "demo/esp32_c3_oled_i2c_weather.blood",
+        37,
+        "WeatherDisplayBus.sample_readings()",
+    )
+    let _ = session.record_pin_telemetry(
+        "GPIO8",
+        "I2C0_SSD1306",
+        421,
+        "I2C_SDA",
+        3290,
+        16,
+        "400kHz 128x64",
+        1024,
+        "demo/esp32_c3_oled_i2c_weather.blood",
+        45,
+        "ssd1306.flush_i2c(GPIO8)",
+    )
+    let _ = session.record_pin_telemetry(
+        "GPIO0",
+        "ADC1_VBAT",
+        422,
+        "ADC_IN",
+        2040,
+        1,
+        "4.08V LIPO",
+        64,
+        "demo/esp32_c3_oled_i2c_weather.blood",
+        58,
+        "adc1.read_vbat(GPIO0)",
+    )
+    let out = ""
+    let ram: u64 = 36864
+    for r in WeatherDisplayBus.sample_readings() {
+        ram = ram + 128
+        let line = session.ingest_line(
+            .Info,
+            "demo/esp32_c3_oled_i2c_weather.blood",
+            74,
+            ram,
+            327680,
+            "OLED temp=${r.temp_c} rh=${r.humidity_pct}% p=${r.pressure_hpa}hPa fps=${r.oled_fps}",
+        )
+        out.push("${line}\n")
+    }
+    out.push("\n${session.hardware_table()}")
+    out
+}
+
+priv fn write_line(text: str) -> () needs { std.sys.Stdio } fails { std.sys.IoError } {
+    std.sys.Stdio.write_out("${text}\n")?
+}
+
+priv fn read_command_line() -> Option<str> needs { std.sys.Stdio } fails { std.sys.IoError, std.Malformed } {
+    let buf = std.bytes.Bytes.new()
+    let n = std.sys.Stdio.read_in(mut buf)?
+    if n == 0 { .None } else { .Some(buf.to_str()?) }
+}
+
+pub fn main() fails { std.sys.IoError, std.Malformed } {
+    provide { std.sys.Host, tinyblood.monitor.SimUploader, SimEsp32C3Weather } {
+        let session = tinyblood.monitor.MonitorSession.new(
+            "esp32c3-oled-i2c-weather",
+            .Esp32C3,
+            "/dev/cu.usbmodem-c3oled",
+        )
+        write_line(session.banner())?
+        write_line(run_weather_oled(mut session))?
+        while session.running {
+            let prompt = tinyblood.i18n.text(session.locale(), .PromptLabel)
+            std.sys.Stdio.write_out(prompt)?
+            match read_command_line()? {
+                .None => { session.running = false },
+                .Some(chunk) => {
+                    for line in chunk.lines() {
+                        let trimmed = line.trim()
+                        if !trimmed.is_empty() && session.running {
+                            let step = session.handle_input(trimmed)
+                            write_line(step.output)?
+                            if step.should_exit { session.running = false }
+                        }
+                    }
+                },
+            }
+        }
+    }
+}

@@ -16,7 +16,7 @@ Usage: ./skills/install.sh [options]
 
 Options:
   --harness <list>   Target harness(es), comma-separated or "all":
-                     claude-code, opencode, trae, antigravity, kiro, hermes,
+                     opencode, trae, antigravity, kiro, hermes,
                      cursor, codex, windsurf, cline, copilot, universal
                      (aliases accepted: kiro-cli, hermes-agent, github-copilot)
                      (default: all)
@@ -84,9 +84,14 @@ fi
 
 target_dir_for() {
     harness="$1"
+    case "${harness}" in
+        *claude*|*CLAUDE*|*Claude*|*anthropic*|*ANTHROPIC*|*Anthropic*)
+            echo "Error: Claude / Claude Code is banned under TinyBlood policy (MITNC-1.1)." >&2
+            return 2
+            ;;
+    esac
     if [ "${SCOPE}" = "project" ]; then
         case "${harness}" in
-            claude-code)        echo "${PROJECT_DIR}/.claude/skills/${SKILL_NAME}" ;;
             opencode)           echo "${PROJECT_DIR}/.opencode/skills/${SKILL_NAME}" ;;
             trae)               echo "${PROJECT_DIR}/.trae/skills/${SKILL_NAME}" ;;
             antigravity)        echo "${PROJECT_DIR}/.agents/skills/${SKILL_NAME}" ;;
@@ -102,7 +107,6 @@ target_dir_for() {
         esac
     else
         case "${harness}" in
-            claude-code)        echo "${HOME}/.claude/skills/${SKILL_NAME}" ;;
             opencode)           echo "${HOME}/.config/opencode/skills/${SKILL_NAME}" ;;
             trae)               echo "${HOME}/.trae/skills/${SKILL_NAME}" ;;
             antigravity)        echo "${HOME}/.gemini/config/skills/${SKILL_NAME}" ;;
@@ -144,7 +148,7 @@ install_one() {
 }
 
 if [ "${HARNESSES}" = "all" ]; then
-    HARNESSES="claude-code,opencode,trae,antigravity,kiro,hermes,cursor,codex,windsurf,cline,copilot,universal"
+    HARNESSES="opencode,trae,antigravity,kiro,hermes,cursor,codex,windsurf,cline,copilot,universal"
 fi
 
 OLD_IFS="${IFS}"

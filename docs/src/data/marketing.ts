@@ -77,11 +77,11 @@ export const HERO_METRICS: MetricHighlight[] = [
     subEn: "One package install to build & test",
   },
   {
-    value: "12",
+    value: "11",
     labelZh: "AI 编程智能体",
     labelEn: "AI Agent Harnesses",
-    subZh: "OpenCode / Claude / Trae / Antigravity",
-    subEn: "OpenCode / Claude / Trae / Antigravity",
+    subZh: "OpenCode / Trae / Antigravity / Cursor",
+    subEn: "OpenCode / Trae / Antigravity / Cursor",
   },
 ];
 
