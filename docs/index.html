@@ -145,6 +145,22 @@
             }
           },
           {
+            "@type": "Dataset",
+            "@id": "https://tinyblood-docs.pages.dev/#benchmark-dataset",
+            "name": "TinyBlood 8-Workload Cross-Language Embedded Benchmark Baseline (Blood vs C11 vs Python 3)",
+            "description": "Reproducible runtime-seeded benchmark dataset (seed 1337, 2 warmups, 7 samples on Apple M2, Darwin 25.6.0 arm64, blood 0.0.25, Apple clang 17.0.0, Python 3.10.6) with 8/8 exact 64-bit checksum parity. Blood beats Python 3 by 5.2x-126.6x on all 8 workloads and leads/ties C11 -O2 on 6/8; C11 -O2 is faster on hardware_table_render (2.43 us vs 3.68 us) and ui_theme_dimmer_tick (6.00 ns vs 12.15 ns).",
+            "url": "https://tinyblood-docs.pages.dev/#benchmarks",
+            "distribution": {
+              "@type": "DataDownload",
+              "encodingFormat": "application/json",
+              "contentUrl": "https://github.com/ctkqiang/tinyblood/blob/main/benchmark/baseline.json"
+            },
+            "license": "https://github.com/ctkqiang/tinyblood/blob/main/LICENSE",
+            "creator": {
+              "@id": "https://tinyblood-docs.pages.dev/#author"
+            }
+          },
+          {
             "@type": "FAQPage",
             "@id": "https://tinyblood-docs.pages.dev/#faq",
             "inLanguage": ["zh-CN", "en"],
@@ -255,6 +271,33 @@ blood check &amp;&amp; blood test &amp;&amp; blood lint</code></pre>
           <li><strong>33 Official /demo Firmwares</strong>: Includes LILYGO T-Deck headless WebServer (log-only) &amp; Wi-Fi Analyzer Scanner (with UI), M5Stack C1 headless WebServer (log-only) &amp; Wi-Fi Analyzer Scanner (with UI), ESP32-S3 Material HUD, ESP8266 Wi-Fi Scanner, BLE, LoRa Mesh, CAN Bus, IMU Flight Filter, BMS Balancer, and Audio FFT DSP.</li>
           <li><strong>Auto-Detect WebSerial Flasher</strong>: Fingerprints plugged-in USB VID:PID devices and probes ESP silicon chips via <code>esptool-js</code> to auto-filter matching firmwares and stream parsed live serial telemetry.</li>
         </ul>
+        <h2>Verified 8-Workload Benchmarks (Apple M2, Seed 1337, 7 Samples, 8/8 Exact Checksum Parity) / 8 项实测等价性能基准</h2>
+        <p>
+          Source of truth: <code>benchmark/baseline.json</code> (Host: Darwin 25.6.0 arm64, Apple M2 8-core, blood 0.0.25 --release, Apple clang 17.0.0 -O2, Python 3.10.6).
+          Blood beats Python 3 by 5.2x–126.6x across all 8 workloads and leads or ties C11 -O2 on 6/8 workloads, while C11 -O2 is faster on string-heavy hardware table rendering (2.43 us vs 3.68 us) and flat scalar dimmer ticks (6.00 ns vs 12.15 ns). Benchmarks measure host-compiled core firmware logic, not on-chip MCU clock cycles.
+        </p>
+        <table>
+          <thead>
+            <tr>
+              <th>Workload</th>
+              <th>Blood (--release)</th>
+              <th>C11 (-O2)</th>
+              <th>Python 3</th>
+              <th>Blood / Py</th>
+              <th>Checksum</th>
+            </tr>
+          </thead>
+          <tbody>
+            <tr><td>board_spec_lookup</td><td>5.88 ns</td><td>7.36 ns</td><td>744.51 ns</td><td>126.6x</td><td>23029522999</td></tr>
+            <tr><td>budget_guard_check</td><td>80.28 ns</td><td>161.28 ns</td><td>946.97 ns</td><td>11.8x</td><td>78754008766</td></tr>
+            <tr><td>logger_record_format</td><td>320.20 ns</td><td>402.20 ns</td><td>1.67 us</td><td>5.2x</td><td>1361570</td></tr>
+            <tr><td>hardware_table_render</td><td>3.68 us</td><td>2.43 us</td><td>38.49 us</td><td>10.5x</td><td>2094000</td></tr>
+            <tr><td>session_event_pipeline</td><td>407.89 ns</td><td>412.33 ns</td><td>2.90 us</td><td>7.1x</td><td>6463467</td></tr>
+            <tr><td>ui_theme_dimmer_tick</td><td>12.15 ns</td><td>6.00 ns</td><td>1.00 us</td><td>82.4x</td><td>12773710500</td></tr>
+            <tr><td>ui_strip_budget_guard</td><td>48.16 ns</td><td>91.22 ns</td><td>922.53 ns</td><td>19.2x</td><td>3182410962</td></tr>
+            <tr><td>pin_electrical_guard_scan</td><td>187.44 ns</td><td>241.78 ns</td><td>1.34 us</td><td>7.2x</td><td>33257817</td></tr>
+          </tbody>
+        </table>
         <h2>Machine-Readable AI Documentation / AI 检索索引</h2>
         <ul>
           <li><a href="https://tinyblood-docs.pages.dev/llms.txt">llms.txt (Concise Bilingual AI Index)</a></li>

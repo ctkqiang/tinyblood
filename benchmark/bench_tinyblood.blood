@@ -331,6 +331,182 @@ priv fn measure_case(
     }
 }
 
+priv fn preset_by_index(idx: u64) -> tinyblood.ui.DisplayPreset {
+    let slot = idx % 6
+    if slot == 0 {
+        .LilygoTDisplayS3
+    } else if slot == 1 {
+        .LilygoTDeck
+    } else if slot == 2 {
+        .M5StackCardputer
+    } else if slot == 3 {
+        .M5StackCore2
+    } else if slot == 4 {
+        .M5StackC1
+    } else {
+        .Ssd1306Oled
+    }
+}
+
+priv fn run_ui_theme_dimmer_tick(iters: u64, seed: u64) -> u64 {
+    let theme = tinyblood.ui.ThemeState.auto_default()
+    let dimmer = tinyblood.ui.DimmerState.default_at(1000, true)
+    let rng = seed % 2147483648
+    let acc: u64 = 0
+    for i in 0..iters {
+        rng = next_rand(rng)
+        let now_ms = 1000 + (i * 250)
+        if rng % 16 == 0 {
+            dimmer = dimmer.on_activity(now_ms)
+        } else {
+            dimmer = dimmer.tick(now_ms)
+        }
+        rng = next_rand(rng)
+        if rng % 5 == 0 {
+            theme = theme.resolve(.None, .Some((rng % 24).to_u32()))
+        } else {
+            theme = theme.resolve(.Some((rng % 260).to_u32()), .None)
+        }
+        rng = next_rand(rng)
+        let curve = if rng % 2 == 0 {
+            tinyblood.ui.AnimationCurve.Linear
+        } else {
+            tinyblood.ui.AnimationCurve.EaseOut
+        }
+        let tw = tinyblood.ui.Tween.new(0, 100, 1000, 500, curve)
+        let tw_val = tw.sample(1000 + (rng % 600)).to_u64()
+        let spec = tinyblood.ui.DisplaySpec.from_preset(preset_by_index(i))
+        let strip = tinyblood.ui.estimate_strip_buffer_bytes(spec)
+        let stage_code: u64 = match dimmer.stage {
+            .Active => 1,
+            .Dimmed => 2,
+            .SleepOff => 3,
+        }
+        let bright_code: u64 = match theme.resolved {
+            .Light => 1,
+            .Dark => 2,
+        }
+        acc = acc + dimmer.current_brightness.to_u64() + stage_code + bright_code + theme.palette.primary.to_u64() + tw_val + strip
+    }
+    acc
+}
+
+priv fn run_ui_strip_budget_guard(iters: u64, seed: u64) -> u64 {
+    let rng = seed % 2147483648
+    let acc: u64 = 0
+    for i in 0..iters {
+        rng = next_rand(rng)
+        let board = board_by_index(rng)
+        let dspec = tinyblood.ui.DisplaySpec.from_preset(preset_by_index(i))
+        rng = next_rand(rng)
+        let nodes: u32 = 4 + (rng % 28).to_u32()
+        let fw_sram: u64 = 256 + (rng % 49152)
+        let fw_flash: u64 = 4096 + (rng % 393216)
+        let ui_sram = tinyblood.ui.estimate_ui_sram_bytes(dspec, nodes)
+        acc = acc + ui_sram
+        if tinyblood.ui.check_ui_memory_budget(
+            board,
+            dspec,
+            fw_sram,
+            fw_flash,
+            nodes,
+            "ui_bench.blood",
+            48,
+            "layout_scaffold()",
+        ) is .Some(diag) {
+            acc = acc + diag.excess_bytes + diag.detail.len()
+        }
+    }
+    acc
+}
+
+priv fn run_pin_electrical_guard_scan(iters: u64, seed: u64) -> u64 {
+    let rng = seed % 2147483648
+    let acc: u64 = 0
+    let src = tinyblood.logger.SourceLoc.new("guard-fw", "pins.blood", 64)
+    let existing = tinyblood.logger.HardwarePinRow {
+        pin_label: "GPIO18",
+        pio_channel: "I2C0_SDA",
+        pid: 201,
+        mode: "I2C",
+        voltage_mv: 3290,
+        max_voltage_mv: 3300,
+        current_ma: 4,
+        signal_state: "400kHz",
+        sram_bytes: 64,
+        source: src.clone(),
+    }
+    for i in 0..iters {
+        rng = next_rand(rng)
+        let board = board_by_index(rng)
+        let spec = board.spec()
+        rng = next_rand(rng)
+        let mv: u32 = 2800 + (rng % 2600).to_u32()
+        if tinyblood.logger.check_pin_voltage(
+            "GPIO5",
+            mv,
+            spec.logic_voltage_mv,
+            src,
+            "adc.read(GPIO5)",
+        ) is .Some(vdiag) {
+            acc = acc + vdiag.excess_bytes + vdiag.detail.len()
+        }
+        rng = next_rand(rng)
+        let ma: u32 = 4 + (rng % 52).to_u32()
+        if tinyblood.logger.check_pin_current(
+            "GPIO5",
+            ma,
+            spec.max_current_ma,
+            src,
+            "gpio.drive(GPIO5)",
+        ) is .Some(cdiag) {
+            acc = acc + cdiag.excess_bytes + cdiag.detail.len()
+        }
+        let pin_slot = i % 4
+        let pin_label = if pin_slot == 0 {
+            "GPIO34"
+        } else if pin_slot == 1 {
+            "GPIO39"
+        } else if pin_slot == 2 {
+            "GPIO18"
+        } else {
+            ""
+        }
+        let mode_slot = (i / 4) % 3
+        let mode = if mode_slot == 0 {
+            "OUTPUT"
+        } else if mode_slot == 1 {
+            "PWM"
+        } else {
+            "I2C"
+        }
+        if tinyblood.logger.check_pin_valid(
+            spec.name,
+            pin_label,
+            mode,
+            src,
+            "gpio.config()",
+        ) is .Some(pdiag) {
+            acc = acc + pdiag.excess_bytes + pdiag.detail.len()
+        }
+        let pio = if mode_slot == 2 {
+            "I2C0_SDA"
+        } else {
+            "LEDC_CH0"
+        }
+        if tinyblood.logger.check_pin_conflict(
+            existing,
+            mode,
+            pio,
+            src,
+            "gpio.assign()",
+        ) is .Some(fdiag) {
+            acc = acc + fdiag.excess_bytes + fdiag.detail.len()
+        }
+    }
+    acc
+}
+
 priv fn dispatch_case(kind: u64, iters: u64, seed: u64) -> u64 needs { std.sys.Clock, tinyblood.monitor.Uploader } {
     if kind == 0 {
         run_board_spec_lookup(iters, seed)
@@ -340,8 +516,14 @@ priv fn dispatch_case(kind: u64, iters: u64, seed: u64) -> u64 needs { std.sys.C
         run_logger_record_format(iters, seed)
     } else if kind == 3 {
         run_hardware_table_render(iters, seed)
-    } else {
+    } else if kind == 4 {
         run_session_event_pipeline(iters, seed)
+    } else if kind == 5 {
+        run_ui_theme_dimmer_tick(iters, seed)
+    } else if kind == 6 {
+        run_ui_strip_budget_guard(iters, seed)
+    } else {
+        run_pin_electrical_guard_scan(iters, seed)
     }
 }
 
@@ -362,5 +544,8 @@ pub fn main() fails { std.sys.IoError } {
         measure_case("logger_record_format", 10000 / divisor, seed, warmup, samples, 2)?
         measure_case("hardware_table_render", 2000 / divisor, seed, warmup, samples, 3)?
         measure_case("session_event_pipeline", 3000 / divisor, seed, warmup, samples, 4)?
+        measure_case("ui_theme_dimmer_tick", 200000 / divisor, seed, warmup, samples, 5)?
+        measure_case("ui_strip_budget_guard", 50000 / divisor, seed, warmup, samples, 6)?
+        measure_case("pin_electrical_guard_scan", 50000 / divisor, seed, warmup, samples, 7)?
     }
 }

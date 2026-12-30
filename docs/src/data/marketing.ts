@@ -431,14 +431,14 @@ export const FAQ_ITEMS: FaqItem[] = [
     aZh: "所有基准都在 benchmark/ 下可一键复现（make bench / make bench-quick），严禁造假数据，并强制跨语言逐位核对结果。",
     aEn: "Every number is reproducible locally from benchmark/ (make bench / make bench-quick), with strict anti-cheating safeguards and zero fabricated metrics.",
     pointsZh: [
-      "反作弊设计：全部 5 项嵌入式负载均由运行时 --seed 驱动、使用防优化 sink，输出多轮采样的中位数（ns/op）与变异系数（CV%）。",
-      "5/5 跨语言 Checksum 严格一致：Blood (--release)、Clang/GCC (-O2) 与 Python 3 必须产出完全一致的 64 位校验和并与 benchmark/baseline.json 核对，任何不一致直接判定失败。",
-      "诚实呈现优劣：在 Apple M2 实测中，Blood 在开发板查询、安全守卫、日志记录与事件管道 4 项负载上优于 C11 -O2（并领先 Python 4.6×–57×），而在高强度字符串拼接的硬件表格渲染上 C11 -O2 更快（~2.35 µs vs ~3.77 µs）。",
+      "反作弊设计：全部 8 项嵌入式负载均由运行时 --seed 1337 驱动、使用防优化 volatile sink，采集 2 轮预热 + 7 轮独立样本并报告中位数（ns/op）与变异系数（CV%）。",
+      "8/8 跨语言 Checksum 严格一致：Blood (--release)、Apple Clang (-O2) 与 Python 3 产出完全一致的 64 位校验和并与 benchmark/baseline.json 核对，任何 1 位不一致直接判定失败。",
+      "诚实呈现优劣（Apple M2 实测）：Blood 在全部 8 项上快于 Python 3 达 5.2×–126.6×，在 6/8 项上优于或持平 C11 -O2（如 board_spec_lookup 5.88 ns vs 7.36 ns、ui_strip_budget_guard 48.16 ns vs 91.22 ns、pin_electrical_guard_scan 187.44 ns vs 241.78 ns）；而 C11 -O2 在 hardware_table_render（2.43 µs vs 3.68 µs）与 ui_theme_dimmer_tick（6.00 ns vs 12.15 ns）上更快。",
     ],
     pointsEn: [
-      "Anti-folding methodology: all 5 embedded workloads take a runtime --seed, feed volatile/blackhole sinks, and report multi-sample medians (ns/op) alongside coefficient of variation (CV%).",
-      "Exact 5/5 cross-language checksum parity: Blood (--release), Clang/GCC (-O2), and Python 3 must produce identical 64-bit checksums validated against benchmark/baseline.json, or the run fails.",
-      "Honest strengths and trade-offs: on Apple M2, Blood (--release) edges out C11 -O2 on 4 of 5 workloads (and beats Python by 4.6×–57×), while C11 -O2 remains faster on string-heavy hardware table rendering (~2.35 µs vs. ~3.77 µs).",
+      "Anti-folding methodology: all 8 embedded workloads take runtime --seed 1337, feed volatile/blackhole sinks, and report 7-sample medians (after 2 warmups) alongside CV%.",
+      "Exact 8/8 cross-language checksum parity: Blood (--release), Apple Clang (-O2), and Python 3 produce identical 64-bit checksums stored in benchmark/baseline.json, failing immediately on any mismatch.",
+      "Honest strengths and trade-offs (measured on Apple M2): Blood (--release) beats Python 3 by 5.2×–126.6× on all 8/8 workloads and leads or ties C11 -O2 on 6/8 (e.g. board_spec_lookup 5.88 ns vs 7.36 ns, ui_strip_budget_guard 48.16 ns vs 91.22 ns, pin_electrical_guard_scan 187.44 ns vs 241.78 ns), while C11 -O2 is faster on hardware_table_render (2.43 µs vs 3.68 µs) and ui_theme_dimmer_tick (6.00 ns vs 12.15 ns).",
     ],
   },
   {

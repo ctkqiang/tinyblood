@@ -21,6 +21,9 @@ CASE_ORDER = (
     "logger_record_format",
     "hardware_table_render",
     "session_event_pipeline",
+    "ui_theme_dimmer_tick",
+    "ui_strip_budget_guard",
+    "pin_electrical_guard_scan",
 )
 
 CASE_LABELS = {
@@ -30,6 +33,9 @@ CASE_LABELS = {
         "logger_record_format": "逐行内存日志格式化",
         "hardware_table_render": "硬件工程师表格渲染",
         "session_event_pipeline": "事件溯源会话全链路",
+        "ui_theme_dimmer_tick": "UI 主题迟滞与调暗步进",
+        "ui_strip_budget_guard": "UI 16行条带内存守卫",
+        "pin_electrical_guard_scan": "全板引脚电气冲突扫描",
     },
     "en": {
         "board_spec_lookup": "Board Spec & Snapshot",
@@ -37,6 +43,9 @@ CASE_LABELS = {
         "logger_record_format": "Per-Line Memory Log",
         "hardware_table_render": "Hardware Table Render",
         "session_event_pipeline": "Session Event Pipeline",
+        "ui_theme_dimmer_tick": "UI Theme & Dimmer Tick",
+        "ui_strip_budget_guard": "UI Strip Budget Guard",
+        "pin_electrical_guard_scan": "Pin Electrical Guard",
     },
 }
 

@@ -16,6 +16,7 @@ import {
 } from "lucide-react";
 import { AgentSkillsSection } from "@/components/AgentSkillsSection";
 import { ApiReference } from "@/components/ApiReference";
+import { BenchmarkSection } from "@/components/BenchmarkSection";
 import { CodeBlock } from "@/components/CodeBlock";
 import { Footer } from "@/components/Footer";
 import {
@@ -169,6 +170,9 @@ export default function App() {
           <nav className="hidden items-center gap-5 text-sm text-muted-foreground lg:flex">
             <a href="#features" className="transition-colors hover:text-foreground">
               {t.navFeatures}
+            </a>
+            <a href="#benchmarks" className="transition-colors hover:text-foreground">
+              {locale === "zh" ? "实测基准" : "Benchmarks"}
             </a>
             <a href="#install" className="transition-colors hover:text-foreground">
               {t.navInstall}
@@ -341,6 +345,8 @@ export default function App() {
         </section>
 
         <FeatureShowcaseSection locale={locale} />
+
+        <BenchmarkSection locale={locale} />
 
         <section id="install" className="mx-auto max-w-7xl px-4 py-16 sm:px-6">
           <div className="mb-8 max-w-3xl space-y-2">

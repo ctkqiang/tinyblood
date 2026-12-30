@@ -583,12 +583,207 @@ static uint64_t run_session_event_pipeline(uint64_t iters, uint64_t seed) {
     return checksum;
 }
 
+typedef struct {
+    uint32_t width;
+    uint32_t strip_lines;
+    int is_mono;
+    uint32_t max_draw_commands;
+} DisplayPresetSpec;
+
+static const DisplayPresetSpec DISPLAY_PRESETS[6] = {
+    {320U, 16U, 0, 96U},
+    {320U, 16U, 0, 128U},
+    {240U, 16U, 0, 80U},
+    {320U, 16U, 0, 128U},
+    {160U, 16U, 0, 64U},
+    {128U, 64U, 1, 48U},
+};
+
+static uint64_t estimate_strip_bytes_c(const DisplayPresetSpec *spec) {
+    uint64_t pixels = (uint64_t)spec->width * (uint64_t)spec->strip_lines;
+    if (spec->is_mono) {
+        return (pixels + 7ULL) / 8ULL;
+    }
+    return pixels * 2ULL;
+}
+
+static uint64_t estimate_ui_sram_bytes_c(const DisplayPresetSpec *spec, uint32_t node_count) {
+    uint64_t strip_bytes = estimate_strip_bytes_c(spec);
+    uint64_t cmd_bytes = (uint64_t)spec->max_draw_commands * 40ULL;
+    uint64_t node_bytes = (uint64_t)node_count * 48ULL;
+    return strip_bytes + cmd_bytes + node_bytes + 128ULL;
+}
+
+static int64_t sample_tween_c(int64_t from, int64_t to, uint64_t start_ms, uint32_t duration_ms, int ease_out, uint64_t now_ms) {
+    if (duration_ms == 0U) return to;
+    if (now_ms <= start_ms) return from;
+    uint64_t dur = (uint64_t)duration_ms;
+    uint64_t elapsed = now_ms - start_ms;
+    if (elapsed >= dur) return to;
+    int64_t t_milli = (int64_t)((elapsed * 1000ULL) / dur);
+    int64_t progress = t_milli;
+    if (ease_out) {
+        int64_t inv = 1000LL - t_milli;
+        progress = 1000LL - ((inv * inv) / 1000LL);
+    }
+    int64_t delta = to - from;
+    return from + ((delta * progress) / 1000LL);
+}
+
+static uint64_t run_ui_theme_dimmer_tick(uint64_t iters, uint64_t seed) {
+    int resolved_light = 0;
+    uint32_t primary_color = 0xF229U;
+    uint64_t last_activity_ms = 1000ULL;
+    uint32_t current_brightness = 90U;
+    uint64_t stage_code = 1ULL;
+    uint64_t rng = seed % 2147483648ULL;
+    uint64_t acc = 0;
+
+    for (uint64_t i = 0; i < iters; i++) {
+        rng = next_rand(rng);
+        uint64_t now_ms = 1000ULL + (i * 250ULL);
+        if (rng % 16ULL == 0ULL) {
+            last_activity_ms = now_ms;
+            current_brightness = 90U;
+            stage_code = 1ULL;
+        } else {
+            uint64_t elapsed = (now_ms > last_activity_ms) ? (now_ms - last_activity_ms) : 0ULL;
+            if (elapsed >= 60000ULL) {
+                current_brightness = 0U;
+                stage_code = 3ULL;
+            } else if (elapsed >= 15000ULL) {
+                uint64_t dim_start = last_activity_ms + 15000ULL;
+                int64_t sampled = (now_ms >= dim_start + 600ULL)
+                    ? 25LL
+                    : sample_tween_c(90LL, 25LL, dim_start, 600U, 1, now_ms);
+                if (sampled < 0LL) sampled = 0LL;
+                if (sampled > 100LL) sampled = 100LL;
+                current_brightness = (uint32_t)sampled;
+                stage_code = 2ULL;
+            } else {
+                current_brightness = 90U;
+                stage_code = 1ULL;
+            }
+        }
+
+        rng = next_rand(rng);
+        if (rng % 5ULL == 0ULL) {
+            uint32_t h = (uint32_t)(rng % 24ULL);
+            int is_night = (h >= 19U || h < 7U);
+            resolved_light = is_night ? 0 : 1;
+        } else {
+            uint32_t lux = (uint32_t)(rng % 260ULL);
+            if (resolved_light) {
+                if (lux <= 95U) resolved_light = 0;
+            } else {
+                if (lux >= 145U) resolved_light = 1;
+            }
+        }
+        primary_color = resolved_light ? 0xC8A6U : 0xF229U;
+
+        rng = next_rand(rng);
+        int ease_out = (rng % 2ULL == 0ULL) ? 0 : 1;
+        uint64_t tw_val = (uint64_t)sample_tween_c(0LL, 100LL, 1000ULL, 500U, ease_out, 1000ULL + (rng % 600ULL));
+        uint64_t strip = estimate_strip_bytes_c(&DISPLAY_PRESETS[i % 6ULL]);
+        uint64_t bright_code = resolved_light ? 1ULL : 2ULL;
+        acc += (uint64_t)current_brightness + stage_code + bright_code + (uint64_t)primary_color + tw_val + strip;
+    }
+    BLACKHOLE = acc;
+    return acc;
+}
+
+static uint64_t run_ui_strip_budget_guard(uint64_t iters, uint64_t seed) {
+    uint64_t rng = seed % 2147483648ULL;
+    uint64_t acc = 0;
+    char used_buf[32];
+    char lim_buf[32];
+    char detail[128];
+
+    for (uint64_t i = 0; i < iters; i++) {
+        rng = next_rand(rng);
+        const BoardSpec *b = &BOARDS[rng % 20ULL];
+        const DisplayPresetSpec *d = &DISPLAY_PRESETS[i % 6ULL];
+        rng = next_rand(rng);
+        uint32_t nodes = 4U + (uint32_t)(rng % 28ULL);
+        uint64_t fw_sram = 256ULL + (rng % 49152ULL);
+        uint64_t fw_flash = 4096ULL + (rng % 393216ULL);
+        uint64_t ui_sram = estimate_ui_sram_bytes_c(d, nodes);
+        uint64_t total_sram = fw_sram + ui_sram;
+        acc += ui_sram;
+        if (fw_flash > b->flash_bytes) {
+            uint64_t excess = fw_flash - b->flash_bytes;
+            format_size_human(used_buf, sizeof(used_buf), fw_flash);
+            format_size_human(lim_buf, sizeof(lim_buf), b->flash_bytes);
+            int n = snprintf(detail, sizeof(detail), "%s flash %s > %s", b->name, used_buf, lim_buf);
+            acc += excess + (uint64_t)n;
+        } else if (total_sram > b->sram_bytes) {
+            uint64_t excess = total_sram - b->sram_bytes;
+            format_size_human(used_buf, sizeof(used_buf), total_sram);
+            format_size_human(lim_buf, sizeof(lim_buf), b->sram_bytes);
+            int n = snprintf(detail, sizeof(detail), "%s sram %s > %s", b->name, used_buf, lim_buf);
+            acc += excess + (uint64_t)n;
+        }
+    }
+    BLACKHOLE = acc;
+    return acc;
+}
+
+static uint64_t run_pin_electrical_guard_scan(uint64_t iters, uint64_t seed) {
+    uint64_t rng = seed % 2147483648ULL;
+    uint64_t acc = 0;
+    char v1[16];
+    char v2[16];
+    char detail[128];
+
+    for (uint64_t i = 0; i < iters; i++) {
+        rng = next_rand(rng);
+        const BoardSpec *b = &BOARDS[rng % 20ULL];
+        rng = next_rand(rng);
+        uint32_t mv = 2800U + (uint32_t)(rng % 2600ULL);
+        if (mv > b->logic_voltage_mv) {
+            uint64_t excess = (uint64_t)(mv - b->logic_voltage_mv);
+            format_voltage_v(v1, sizeof(v1), mv);
+            format_voltage_v(v2, sizeof(v2), b->logic_voltage_mv);
+            int n = snprintf(detail, sizeof(detail), "GPIO5 %s > max %s", v1, v2);
+            acc += excess + (uint64_t)n;
+        }
+        rng = next_rand(rng);
+        uint32_t ma = 4U + (uint32_t)(rng % 52ULL);
+        if (ma > b->max_current_ma) {
+            uint64_t excess = (uint64_t)(ma - b->max_current_ma);
+            int n = snprintf(detail, sizeof(detail), "GPIO5 %umA > max %umA", ma, b->max_current_ma);
+            acc += excess + (uint64_t)n;
+        }
+        uint64_t pin_slot = i % 4ULL;
+        const char *pin_label = (pin_slot == 0ULL) ? "GPIO34" : (pin_slot == 1ULL) ? "GPIO39" : (pin_slot == 2ULL) ? "GPIO18" : "";
+        uint64_t mode_slot = (i / 4ULL) % 3ULL;
+        const char *mode = (mode_slot == 0ULL) ? "OUTPUT" : (mode_slot == 1ULL) ? "PWM" : "I2C";
+        if (pin_label[0] == '\0') {
+            int n = snprintf(detail, sizeof(detail), "%s empty pin label", b->name);
+            acc += 1ULL + (uint64_t)n;
+        } else if (strcmp(b->name, "ESP32") == 0 && (mode_slot == 0ULL || mode_slot == 1ULL) && (pin_slot == 0ULL || pin_slot == 1ULL)) {
+            int n = snprintf(detail, sizeof(detail), "ESP32 %s is input-only and cannot drive %s", pin_label, mode);
+            acc += 1ULL + (uint64_t)n;
+        }
+        const char *pio = (mode_slot == 2ULL) ? "I2C0_SDA" : "LEDC_CH0";
+        if (mode_slot != 2ULL) {
+            int n = snprintf(detail, sizeof(detail), "GPIO18 I2C/I2C0_SDA -> %s/%s", mode, pio);
+            acc += 1ULL + (uint64_t)n;
+        }
+    }
+    BLACKHOLE = acc;
+    return acc;
+}
+
 static uint64_t dispatch_case(int kind, uint64_t iters, uint64_t seed) {
     if (kind == 0) return run_board_spec_lookup(iters, seed);
     if (kind == 1) return run_budget_guard_check(iters, seed);
     if (kind == 2) return run_logger_record_format(iters, seed);
     if (kind == 3) return run_hardware_table_render(iters, seed);
-    return run_session_event_pipeline(iters, seed);
+    if (kind == 4) return run_session_event_pipeline(iters, seed);
+    if (kind == 5) return run_ui_theme_dimmer_tick(iters, seed);
+    if (kind == 6) return run_ui_strip_budget_guard(iters, seed);
+    return run_pin_electrical_guard_scan(iters, seed);
 }
 
 static void measure_case(const char *name, uint64_t iters, uint64_t seed, uint64_t warmup, uint64_t samples, int kind) {
@@ -620,5 +815,8 @@ int main(int argc, char **argv) {
     measure_case("logger_record_format", 10000ULL / divisor, seed, warmup, samples, 2);
     measure_case("hardware_table_render", 2000ULL / divisor, seed, warmup, samples, 3);
     measure_case("session_event_pipeline", 3000ULL / divisor, seed, warmup, samples, 4);
+    measure_case("ui_theme_dimmer_tick", 200000ULL / divisor, seed, warmup, samples, 5);
+    measure_case("ui_strip_budget_guard", 50000ULL / divisor, seed, warmup, samples, 6);
+    measure_case("pin_electrical_guard_scan", 50000ULL / divisor, seed, warmup, samples, 7);
     return 0;
 }

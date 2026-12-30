@@ -341,6 +341,157 @@ def run_session_event_pipeline(iters: int, seed: int) -> int:
     return (len(events) * 1000) + (revision * 100) + faults + reports
 
 
+DISPLAY_PRESETS = (
+    (320, 16, False, 96),
+    (320, 16, False, 128),
+    (240, 16, False, 80),
+    (320, 16, False, 128),
+    (160, 16, False, 64),
+    (128, 64, True, 48),
+)
+
+
+def estimate_strip_bytes_py(preset: tuple[int, int, bool, int]) -> int:
+    width, strip_lines, is_mono, _ = preset
+    pixels = width * strip_lines
+    return ((pixels + 7) // 8) if is_mono else (pixels * 2)
+
+
+def estimate_ui_sram_bytes_py(preset: tuple[int, int, bool, int], node_count: int) -> int:
+    return estimate_strip_bytes_py(preset) + (preset[3] * 40) + (node_count * 48) + 128
+
+
+def sample_tween_py(start_val: int, end_val: int, start_ms: int, duration_ms: int, ease_out: bool, now_ms: int) -> int:
+    if duration_ms == 0:
+        return end_val
+    if now_ms <= start_ms:
+        return start_val
+    elapsed = now_ms - start_ms
+    if elapsed >= duration_ms:
+        return end_val
+    t_milli = (elapsed * 1000) // duration_ms
+    if ease_out:
+        inv = 1000 - t_milli
+        progress = 1000 - ((inv * inv) // 1000)
+    else:
+        progress = t_milli
+    delta = end_val - start_val
+    step = (delta * progress) // 1000 if delta >= 0 else -(((-delta) * progress) // 1000)
+    return start_val + step
+
+
+def run_ui_theme_dimmer_tick(iters: int, seed: int) -> int:
+    resolved_light = False
+    last_activity_ms = 1000
+    current_brightness = 90
+    stage_code = 1
+    rng = seed % 2147483648
+    acc = 0
+
+    for i in range(iters):
+        rng = next_rand(rng)
+        now_ms = 1000 + (i * 250)
+        if rng % 16 == 0:
+            last_activity_ms = now_ms
+            current_brightness = 90
+            stage_code = 1
+        else:
+            elapsed = (now_ms - last_activity_ms) if now_ms > last_activity_ms else 0
+            if elapsed >= 60000:
+                current_brightness = 0
+                stage_code = 3
+            elif elapsed >= 15000:
+                dim_start = last_activity_ms + 15000
+                sampled = 25 if now_ms >= dim_start + 600 else sample_tween_py(90, 25, dim_start, 600, True, now_ms)
+                current_brightness = max(0, min(100, sampled))
+                stage_code = 2
+            else:
+                current_brightness = 90
+                stage_code = 1
+
+        rng = next_rand(rng)
+        if rng % 5 == 0:
+            hour = rng % 24
+            resolved_light = not (hour >= 19 or hour < 7)
+        else:
+            lux = rng % 260
+            if resolved_light:
+                if lux <= 95:
+                    resolved_light = False
+            else:
+                if lux >= 145:
+                    resolved_light = True
+        primary_color = 0xC8A6 if resolved_light else 0xF229
+
+        rng = next_rand(rng)
+        ease_out = (rng % 2) != 0
+        tw_val = sample_tween_py(0, 100, 1000, 500, ease_out, 1000 + (rng % 600))
+        strip = estimate_strip_bytes_py(DISPLAY_PRESETS[i % 6])
+        bright_code = 1 if resolved_light else 2
+        acc += current_brightness + stage_code + bright_code + primary_color + tw_val + strip
+    return acc
+
+
+def run_ui_strip_budget_guard(iters: int, seed: int) -> int:
+    rng = seed % 2147483648
+    acc = 0
+    for i in range(iters):
+        rng = next_rand(rng)
+        b = BOARDS[rng % 20]
+        d = DISPLAY_PRESETS[i % 6]
+        rng = next_rand(rng)
+        nodes = 4 + (rng % 28)
+        fw_sram = 256 + (rng % 49152)
+        fw_flash = 4096 + (rng % 393216)
+        ui_sram = estimate_ui_sram_bytes_py(d, nodes)
+        total_sram = fw_sram + ui_sram
+        acc += ui_sram
+        if fw_flash > b.flash_bytes:
+            excess = fw_flash - b.flash_bytes
+            detail = f"{b.name} flash {format_size_human(fw_flash)} > {format_size_human(b.flash_bytes)}"
+            acc += excess + utf8_len(detail)
+        elif total_sram > b.sram_bytes:
+            excess = total_sram - b.sram_bytes
+            detail = f"{b.name} sram {format_size_human(total_sram)} > {format_size_human(b.sram_bytes)}"
+            acc += excess + utf8_len(detail)
+    return acc
+
+
+def run_pin_electrical_guard_scan(iters: int, seed: int) -> int:
+    rng = seed % 2147483648
+    acc = 0
+    for i in range(iters):
+        rng = next_rand(rng)
+        b = BOARDS[rng % 20]
+        rng = next_rand(rng)
+        mv = 2800 + (rng % 2600)
+        if mv > b.logic_voltage_mv:
+            excess = mv - b.logic_voltage_mv
+            detail = f"GPIO5 {format_voltage_v(mv)} > max {format_voltage_v(b.logic_voltage_mv)}"
+            acc += excess + utf8_len(detail)
+        rng = next_rand(rng)
+        ma = 4 + (rng % 52)
+        if ma > b.max_current_ma:
+            excess = ma - b.max_current_ma
+            detail = f"GPIO5 {ma}mA > max {b.max_current_ma}mA"
+            acc += excess + utf8_len(detail)
+        pin_slot = i % 4
+        pin_label = "GPIO34" if pin_slot == 0 else "GPIO39" if pin_slot == 1 else "GPIO18" if pin_slot == 2 else ""
+        mode_slot = (i // 4) % 3
+        mode = "OUTPUT" if mode_slot == 0 else "PWM" if mode_slot == 1 else "I2C"
+        if not pin_label:
+            detail = f"{b.name} empty pin label"
+            acc += 1 + utf8_len(detail)
+        elif b.name == "ESP32" and mode_slot in (0, 1) and pin_slot in (0, 1):
+            detail = f"ESP32 {pin_label} is input-only and cannot drive {mode}"
+            acc += 1 + utf8_len(detail)
+        pio = "I2C0_SDA" if mode_slot == 2 else "LEDC_CH0"
+        if mode_slot != 2:
+            detail = f"GPIO18 I2C/I2C0_SDA -> {mode}/{pio}"
+            acc += 1 + utf8_len(detail)
+    return acc
+
+
 def measure_case(name: str, iters: int, seed: int, warmup: int, samples: int, fn) -> None:
     for _ in range(warmup):
         fn(iters, seed)
@@ -364,6 +515,9 @@ def main() -> None:
     measure_case("logger_record_format", 10000 // divisor, seed, warmup, samples, run_logger_record_format)
     measure_case("hardware_table_render", 2000 // divisor, seed, warmup, samples, run_hardware_table_render)
     measure_case("session_event_pipeline", 3000 // divisor, seed, warmup, samples, run_session_event_pipeline)
+    measure_case("ui_theme_dimmer_tick", 200000 // divisor, seed, warmup, samples, run_ui_theme_dimmer_tick)
+    measure_case("ui_strip_budget_guard", 50000 // divisor, seed, warmup, samples, run_ui_strip_budget_guard)
+    measure_case("pin_electrical_guard_scan", 50000 // divisor, seed, warmup, samples, run_pin_electrical_guard_scan)
 
 
 if __name__ == "__main__":

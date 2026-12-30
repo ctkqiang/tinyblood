@@ -4,8 +4,8 @@
     "cpu": "Apple M2",
     "cores": 8,
     "seed": 1337,
-    "warmup": 1,
-    "samples": 5,
+    "warmup": 2,
+    "samples": 7,
     "divisor": 1
   },
   "versions": {
@@ -13,28 +13,474 @@
     "c": "Apple clang version 17.0.0 (clang-1700.3.19.1)",
     "python": "Python 3.10.6"
   },
+  "compile_ms": {
+    "blood": 694.7,
+    "c": 297.1,
+    "python": 0.0
+  },
   "equivalence_verified": true,
   "results": {
     "blood": {
-      "board_spec_lookup": { "median_ns_per_op": 12.72, "checksum": 23029522999 },
-      "budget_guard_check": { "median_ns_per_op": 101.91, "checksum": 78754008766 },
-      "logger_record_format": { "median_ns_per_op": 347.07, "checksum": 1361570 },
-      "hardware_table_render": { "median_ns_per_op": 3767.15, "checksum": 2094000 },
-      "session_event_pipeline": { "median_ns_per_op": 373.9, "checksum": 6463467 }
+      "board_spec_lookup": {
+        "iterations": 200000,
+        "samples": 7,
+        "median_ns_per_op": 5.88,
+        "min_ns_per_op": 5.76,
+        "max_ns_per_op": 9.39,
+        "cv_percent": 20.4,
+        "ops_per_sec": 170049952,
+        "checksum": 23029522999,
+        "samples_ns_per_op": [
+          5.88,
+          6.26,
+          9.39,
+          6.26,
+          5.79,
+          5.81,
+          5.76
+        ]
+      },
+      "budget_guard_check": {
+        "iterations": 50000,
+        "samples": 7,
+        "median_ns_per_op": 80.28,
+        "min_ns_per_op": 77.7,
+        "max_ns_per_op": 88.35,
+        "cv_percent": 5.3,
+        "ops_per_sec": 12456145,
+        "checksum": 78754008766,
+        "samples_ns_per_op": [
+          77.7,
+          78.76,
+          79.66,
+          80.28,
+          83.23,
+          87.96,
+          88.35
+        ]
+      },
+      "logger_record_format": {
+        "iterations": 10000,
+        "samples": 7,
+        "median_ns_per_op": 320.2,
+        "min_ns_per_op": 303.83,
+        "max_ns_per_op": 337.04,
+        "cv_percent": 3.6,
+        "ops_per_sec": 3123007,
+        "checksum": 1361570,
+        "samples_ns_per_op": [
+          337.04,
+          330.9,
+          322.05,
+          320.2,
+          317.36,
+          308.77,
+          303.83
+        ]
+      },
+      "hardware_table_render": {
+        "iterations": 2000,
+        "samples": 7,
+        "median_ns_per_op": 3675.17,
+        "min_ns_per_op": 3644.81,
+        "max_ns_per_op": 3990.71,
+        "cv_percent": 3.3,
+        "ops_per_sec": 272096,
+        "checksum": 2094000,
+        "samples_ns_per_op": [
+          3687.38,
+          3644.81,
+          3687.79,
+          3659.79,
+          3675.17,
+          3990.71,
+          3646.71
+        ]
+      },
+      "session_event_pipeline": {
+        "iterations": 3000,
+        "samples": 7,
+        "median_ns_per_op": 407.89,
+        "min_ns_per_op": 406.08,
+        "max_ns_per_op": 429.14,
+        "cv_percent": 2.4,
+        "ops_per_sec": 2451647,
+        "checksum": 6463467,
+        "samples_ns_per_op": [
+          425.82,
+          429.14,
+          407.01,
+          406.94,
+          407.89,
+          408.19,
+          406.08
+        ]
+      },
+      "ui_theme_dimmer_tick": {
+        "iterations": 200000,
+        "samples": 7,
+        "median_ns_per_op": 12.15,
+        "min_ns_per_op": 12.1,
+        "max_ns_per_op": 12.42,
+        "cv_percent": 0.9,
+        "ops_per_sec": 82314384,
+        "checksum": 12773710500,
+        "samples_ns_per_op": [
+          12.18,
+          12.42,
+          12.25,
+          12.15,
+          12.1,
+          12.1,
+          12.12
+        ]
+      },
+      "ui_strip_budget_guard": {
+        "iterations": 50000,
+        "samples": 7,
+        "median_ns_per_op": 48.16,
+        "min_ns_per_op": 48.07,
+        "max_ns_per_op": 49.35,
+        "cv_percent": 1.0,
+        "ops_per_sec": 20765913,
+        "checksum": 3182410962,
+        "samples_ns_per_op": [
+          48.1,
+          48.17,
+          48.16,
+          48.24,
+          48.08,
+          48.07,
+          49.35
+        ]
+      },
+      "pin_electrical_guard_scan": {
+        "iterations": 50000,
+        "samples": 7,
+        "median_ns_per_op": 187.44,
+        "min_ns_per_op": 182.82,
+        "max_ns_per_op": 193.26,
+        "cv_percent": 1.8,
+        "ops_per_sec": 5334921,
+        "checksum": 33257817,
+        "samples_ns_per_op": [
+          184.11,
+          187.44,
+          187.75,
+          186.2,
+          193.26,
+          188.3,
+          182.82
+        ]
+      }
     },
     "c": {
-      "board_spec_lookup": { "median_ns_per_op": 20.64, "checksum": 23029522999 },
-      "budget_guard_check": { "median_ns_per_op": 187.16, "checksum": 78754008766 },
-      "logger_record_format": { "median_ns_per_op": 411.9, "checksum": 1361570 },
-      "hardware_table_render": { "median_ns_per_op": 2353.5, "checksum": 2094000 },
-      "session_event_pipeline": { "median_ns_per_op": 392.67, "checksum": 6463467 }
+      "board_spec_lookup": {
+        "iterations": 200000,
+        "samples": 7,
+        "median_ns_per_op": 7.36,
+        "min_ns_per_op": 7.33,
+        "max_ns_per_op": 10.11,
+        "cv_percent": 13.1,
+        "ops_per_sec": 135869565,
+        "checksum": 23029522999,
+        "samples_ns_per_op": [
+          7.33,
+          7.36,
+          7.76,
+          10.11,
+          7.36,
+          7.36,
+          7.41
+        ]
+      },
+      "budget_guard_check": {
+        "iterations": 50000,
+        "samples": 7,
+        "median_ns_per_op": 161.28,
+        "min_ns_per_op": 150.68,
+        "max_ns_per_op": 181.24,
+        "cv_percent": 7.3,
+        "ops_per_sec": 6200396,
+        "checksum": 78754008766,
+        "samples_ns_per_op": [
+          176.76,
+          181.24,
+          170.88,
+          161.28,
+          159.46,
+          150.68,
+          151.38
+        ]
+      },
+      "logger_record_format": {
+        "iterations": 10000,
+        "samples": 7,
+        "median_ns_per_op": 402.2,
+        "min_ns_per_op": 399.4,
+        "max_ns_per_op": 423.0,
+        "cv_percent": 2.0,
+        "ops_per_sec": 2486325,
+        "checksum": 1361570,
+        "samples_ns_per_op": [
+          399.7,
+          402.2,
+          405.2,
+          399.4,
+          401.8,
+          403.2,
+          423.0
+        ]
+      },
+      "hardware_table_render": {
+        "iterations": 2000,
+        "samples": 7,
+        "median_ns_per_op": 2428.5,
+        "min_ns_per_op": 2372.0,
+        "max_ns_per_op": 2502.0,
+        "cv_percent": 1.7,
+        "ops_per_sec": 411776,
+        "checksum": 2094000,
+        "samples_ns_per_op": [
+          2438.5,
+          2502.0,
+          2372.0,
+          2399.5,
+          2440.0,
+          2428.5,
+          2412.0
+        ]
+      },
+      "session_event_pipeline": {
+        "iterations": 3000,
+        "samples": 7,
+        "median_ns_per_op": 412.33,
+        "min_ns_per_op": 401.33,
+        "max_ns_per_op": 466.33,
+        "cv_percent": 5.2,
+        "ops_per_sec": 2425222,
+        "checksum": 6463467,
+        "samples_ns_per_op": [
+          409.33,
+          412.33,
+          466.33,
+          423.67,
+          415.67,
+          406.33,
+          401.33
+        ]
+      },
+      "ui_theme_dimmer_tick": {
+        "iterations": 200000,
+        "samples": 7,
+        "median_ns_per_op": 6.0,
+        "min_ns_per_op": 5.99,
+        "max_ns_per_op": 6.23,
+        "cv_percent": 1.5,
+        "ops_per_sec": 166527893,
+        "checksum": 12773710500,
+        "samples_ns_per_op": [
+          6.03,
+          6.0,
+          5.99,
+          6.0,
+          6.13,
+          5.99,
+          6.23
+        ]
+      },
+      "ui_strip_budget_guard": {
+        "iterations": 50000,
+        "samples": 7,
+        "median_ns_per_op": 91.22,
+        "min_ns_per_op": 89.44,
+        "max_ns_per_op": 93.84,
+        "cv_percent": 2.0,
+        "ops_per_sec": 10962508,
+        "checksum": 3182410962,
+        "samples_ns_per_op": [
+          89.44,
+          91.82,
+          89.5,
+          89.96,
+          93.56,
+          93.84,
+          91.22
+        ]
+      },
+      "pin_electrical_guard_scan": {
+        "iterations": 50000,
+        "samples": 7,
+        "median_ns_per_op": 241.78,
+        "min_ns_per_op": 238.54,
+        "max_ns_per_op": 269.5,
+        "cv_percent": 4.6,
+        "ops_per_sec": 4135991,
+        "checksum": 33257817,
+        "samples_ns_per_op": [
+          238.54,
+          269.5,
+          254.72,
+          239.8,
+          244.76,
+          241.78,
+          240.66
+        ]
+      }
     },
     "python": {
-      "board_spec_lookup": { "median_ns_per_op": 729.66, "checksum": 23029522999 },
-      "budget_guard_check": { "median_ns_per_op": 948.95, "checksum": 78754008766 },
-      "logger_record_format": { "median_ns_per_op": 1617.08, "checksum": 1361570 },
-      "hardware_table_render": { "median_ns_per_op": 35275.08, "checksum": 2094000 },
-      "session_event_pipeline": { "median_ns_per_op": 2625.92, "checksum": 6463467 }
+      "board_spec_lookup": {
+        "iterations": 200000,
+        "samples": 7,
+        "median_ns_per_op": 744.51,
+        "min_ns_per_op": 732.64,
+        "max_ns_per_op": 768.57,
+        "cv_percent": 1.7,
+        "ops_per_sec": 1343161,
+        "checksum": 23029522999,
+        "samples_ns_per_op": [
+          756.02,
+          732.64,
+          734.0,
+          768.57,
+          743.45,
+          749.85,
+          744.51
+        ]
+      },
+      "budget_guard_check": {
+        "iterations": 50000,
+        "samples": 7,
+        "median_ns_per_op": 946.97,
+        "min_ns_per_op": 934.32,
+        "max_ns_per_op": 989.93,
+        "cv_percent": 2.2,
+        "ops_per_sec": 1055996,
+        "checksum": 78754008766,
+        "samples_ns_per_op": [
+          946.97,
+          946.07,
+          934.32,
+          947.56,
+          940.41,
+          977.19,
+          989.93
+        ]
+      },
+      "logger_record_format": {
+        "iterations": 10000,
+        "samples": 7,
+        "median_ns_per_op": 1672.83,
+        "min_ns_per_op": 1625.36,
+        "max_ns_per_op": 1749.1,
+        "cv_percent": 2.9,
+        "ops_per_sec": 597788,
+        "checksum": 1361570,
+        "samples_ns_per_op": [
+          1646.33,
+          1672.83,
+          1741.36,
+          1718.33,
+          1749.1,
+          1658.57,
+          1625.36
+        ]
+      },
+      "hardware_table_render": {
+        "iterations": 2000,
+        "samples": 7,
+        "median_ns_per_op": 38491.29,
+        "min_ns_per_op": 36605.6,
+        "max_ns_per_op": 56378.65,
+        "cv_percent": 19.6,
+        "ops_per_sec": 25979,
+        "checksum": 2094000,
+        "samples_ns_per_op": [
+          38125.08,
+          55138.92,
+          56378.65,
+          42088.21,
+          36605.6,
+          38491.29,
+          37951.85
+        ]
+      },
+      "session_event_pipeline": {
+        "iterations": 3000,
+        "samples": 7,
+        "median_ns_per_op": 2897.64,
+        "min_ns_per_op": 2660.17,
+        "max_ns_per_op": 3095.58,
+        "cv_percent": 4.8,
+        "ops_per_sec": 345108,
+        "checksum": 6463467,
+        "samples_ns_per_op": [
+          2790.68,
+          2920.79,
+          2790.57,
+          2897.64,
+          2942.15,
+          3095.58,
+          2660.17
+        ]
+      },
+      "ui_theme_dimmer_tick": {
+        "iterations": 200000,
+        "samples": 7,
+        "median_ns_per_op": 1000.66,
+        "min_ns_per_op": 980.51,
+        "max_ns_per_op": 1055.1,
+        "cv_percent": 2.8,
+        "ops_per_sec": 999340,
+        "checksum": 12773710500,
+        "samples_ns_per_op": [
+          1021.94,
+          988.44,
+          984.46,
+          980.51,
+          1000.66,
+          1055.1,
+          1035.04
+        ]
+      },
+      "ui_strip_budget_guard": {
+        "iterations": 50000,
+        "samples": 7,
+        "median_ns_per_op": 922.53,
+        "min_ns_per_op": 911.58,
+        "max_ns_per_op": 934.98,
+        "cv_percent": 0.8,
+        "ops_per_sec": 1083977,
+        "checksum": 3182410962,
+        "samples_ns_per_op": [
+          911.58,
+          934.98,
+          924.03,
+          922.53,
+          917.43,
+          924.43,
+          921.88
+        ]
+      },
+      "pin_electrical_guard_scan": {
+        "iterations": 50000,
+        "samples": 7,
+        "median_ns_per_op": 1342.52,
+        "min_ns_per_op": 1312.85,
+        "max_ns_per_op": 1369.88,
+        "cv_percent": 1.7,
+        "ops_per_sec": 744866,
+        "checksum": 33257817,
+        "samples_ns_per_op": [
+          1312.85,
+          1313.76,
+          1342.52,
+          1358.82,
+          1360.35,
+          1369.88,
+          1334.47
+        ]
+      }
     }
   }
 }
