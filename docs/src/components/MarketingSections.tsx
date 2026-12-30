@@ -4,6 +4,7 @@ import {
   Check,
   CheckCircle2,
   ChevronDown,
+  ExternalLink,
   HelpCircle,
   Link2,
   ShieldCheck,
@@ -292,6 +293,7 @@ export function FaqSection({ locale }: MarketingProps) {
             const isOpen = openId === item.id;
             const badge = locale === "zh" ? item.badgeZh : item.badgeEn;
             const points = locale === "zh" ? item.pointsZh : item.pointsEn;
+            const links = item.links;
             return (
               <div
                 key={item.id}
@@ -373,6 +375,22 @@ export function FaqSection({ locale }: MarketingProps) {
                           </li>
                         ))}
                       </ul>
+                    )}
+                    {links && links.length > 0 && (
+                      <div className="flex flex-wrap gap-2 pt-1">
+                        {links.map((link) => (
+                          <a
+                            key={link.href}
+                            href={link.href}
+                            target="_blank"
+                            rel="noreferrer noopener"
+                            className="inline-flex items-center gap-1.5 rounded-lg border border-primary/35 bg-primary/10 px-3 py-1.5 text-xs font-medium text-primary transition-colors hover:bg-primary/20"
+                          >
+                            <span>{locale === "zh" ? link.labelZh : link.labelEn}</span>
+                            <ExternalLink className="size-3" />
+                          </a>
+                        ))}
+                      </div>
                     )}
                   </div>
                 )}

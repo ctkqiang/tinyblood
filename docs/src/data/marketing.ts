@@ -1,4 +1,5 @@
 import type { Locale } from "@/data/content";
+import { OPEN_SOURCE_STANCE_FAQ, type StanceLink } from "@/data/stance";
 
 export interface MetricHighlight {
   value: string;
@@ -52,6 +53,7 @@ export interface FaqItem {
   aEn: string;
   pointsZh?: string[];
   pointsEn?: string[];
+  links?: StanceLink[];
 }
 
 export const HERO_METRICS: MetricHighlight[] = [
@@ -63,11 +65,11 @@ export const HERO_METRICS: MetricHighlight[] = [
     subEn: "Arduino / ESP / Pico / STM32 / Teensy",
   },
   {
-    value: "20",
+    value: "29",
     labelZh: "开箱固件演示",
     labelEn: "Ready /demo Firmwares",
-    subZh: "涵盖 WiFi、BLE、CAN、PID、FFT",
-    subEn: "WiFi, BLE, CAN, PID, FFT & more",
+    subZh: "涵盖 WiFi、BLE、CAN、PID、FFT、屏幕 HUD",
+    subEn: "WiFi, BLE, CAN, PID, FFT, Screen HUD & more",
   },
   {
     value: "0",
@@ -230,6 +232,7 @@ export const COMPARISON_ROWS: ComparisonRow[] = [
 ];
 
 export const FAQ_ITEMS: FaqItem[] = [
+  OPEN_SOURCE_STANCE_FAQ,
   {
     id: "faq-ftlc",
     category: "architecture",
@@ -259,6 +262,72 @@ export const FAQ_ITEMS: FaqItem[] = [
     qEn: "What is TinyBlood, and how does it differ from TinyGo, Arduino IDE, or PlatformIO?",
     aZh: "TinyBlood 是面向 Blood 编程语言的嵌入式固件包。与传统工具仅在编译结束显示总容量不同，TinyBlood 将逐行 SRAM/Flash 内存变化、硬件工程师引脚电压/PIO/PID 实时表格、烧录前容量溢出与过压拦截，以及按键热重载/热重启全部整合在一个包里，且通过 Blood 的 service/layer 依赖注入在无真实开发板时也能跑完确定性测试。",
     aEn: "TinyBlood is an embedded firmware package built for the Blood programming language. Rather than only reporting final build size, TinyBlood unifies per-line SRAM/Flash byte deltas, hardware-engineer pin/voltage/PIO/PID live tables, pre-flash overflow and over-voltage guards, and keyboard hot-reload/restart inside one package—plus hardware-free deterministic testing via Blood service/layer DI.",
+  },
+  {
+    id: "faq-ui-module",
+    category: "architecture",
+    badgeZh: "新增 · 屏幕 UI",
+    badgeEn: "New · Screen UI",
+    qZh: "LILYGO、M5Stack 或 OLED 等带屏幕的开发板能直接用 TinyBlood 写界面吗？",
+    qEn: "Can boards with screens like LILYGO, M5Stack, or SSD1306 OLED build UIs directly in TinyBlood?",
+    aZh: "可以。tinyblood.ui 是从零用纯 Blood 编写的 Material 风格声明式嵌入式 UI 模块，内置 AppBar、BottomNavigationBar、Card、Switch、Slider、Dialog、SnackBar 与 Scaffold 布局容器，无需引入外部 UI 运行时。",
+    aEn: "Yes. tinyblood.ui is a pure-Blood, Material-style declarative embedded UI module built from scratch with AppBar, BottomNavigationBar, Card, Switch, Slider, Dialog, SnackBar, and Scaffold—requiring no external UI runtime.",
+    pointsZh: [
+      "16 行条带渲染（Strip Buffer）：在 320×170 RGB565 屏幕（LILYGO T-Display-S3）上仅需约 10 KB 条带缓冲与 14.3 KB 总 UI SRAM，比全帧 150 KB 缓冲节省超过 90% 内存。",
+      "全整数动画与零浮点开销：Tween 与 AnimationCurve 全部采用整数定点计算，不依赖浮点单元（FPU），适配无 FPU 的低成本 MCU。",
+      "FNV-1a 脏帧跳过：UiRuntime.step() 自动计算渲染指令列表哈希，界面状态未变化时直接跳过 SPI/I2C 刷新，降低功耗与总线占用。",
+    ],
+    pointsEn: [
+      "16-line strip rendering: on a 320×170 RGB565 panel (LILYGO T-Display-S3), the strip buffer takes ~10 KB (~14.3 KB total UI SRAM), cutting SRAM usage by over 90% compared to a 150 KB full framebuffer.",
+      "Integer-only animations: Tween and AnimationCurve run with fixed-point integer math and zero floating-point instructions, making them safe on MCU cores without an FPU.",
+      "FNV-1a dirty-frame skipping: UiRuntime.step() hashes the DrawList and skips redundant SPI/I2C flushes whenever frame output is unchanged.",
+    ],
+  },
+  {
+    id: "faq-ui-sram-budget",
+    category: "hardware",
+    qZh: "tinyblood.ui 能在 ESP8266、STM32F103 或 ATtiny85 这类小内存 MCU 上运行吗？",
+    qEn: "Can tinyblood.ui run on low-SRAM boards such as ESP8266, STM32F103, or ATtiny85?",
+    aZh: "tinyblood.ui 会在渲染和烧录前通过 check_ui_memory_budget() 结合目标板精确 SRAM 上限进行自动预算校验，避免静默栈溢出或死机。",
+    aEn: "tinyblood.ui runs check_ui_memory_budget() against each target board's exact SRAM ceiling before rendering or flashing so undersized targets are rejected cleanly rather than crashing at runtime.",
+    pointsZh: [
+      "ESP32-S3（512 KB SRAM）与 STM32F411（128 KB SRAM）：可流畅运行 320×170 / 320×240 RGB565 彩色条带 UI。",
+      "ESP8266（80 KB SRAM）与 STM32F103（20 KB SRAM）：推荐使用 SSD1306 128×64 单色 OLED 预设（仅约 1 KB 缓冲）。",
+      "ATtiny85（512 B SRAM）：即使最小 UI 预设也会超出 512 B 上限，check_ui_memory_budget() 会直接返回内存超限诊断并阻止部署。",
+    ],
+    pointsEn: [
+      "ESP32-S3 (512 KB SRAM) and STM32F411 (128 KB SRAM): comfortably drive 320×170 or 320×240 RGB565 strip-buffered color UIs.",
+      "ESP8266 (80 KB SRAM) and STM32F103 (20 KB SRAM): pair cleanly with the SSD1306 128×64 1-bit monochrome OLED preset (~1 KB buffer).",
+      "ATtiny85 (512 B SRAM): intentionally blocked by check_ui_memory_budget() with an explicit SRAM diagnostic because any screen buffer exceeds the chip's 512-byte ceiling.",
+    ],
+  },
+  {
+    id: "faq-auto-theme-dimming",
+    category: "hardware",
+    qZh: "屏幕 UI 的自动深浅色切换与空闲背光调暗如何防闪烁？",
+    qEn: "How do automatic Light/Dark mode and idle PWM dimming prevent backlight flicker?",
+    aZh: "ThemeState.resolve() 采用带 ±25 lux 迟滞窗口的 BH1750 环境光判定（并支持无传感器时的 RTC 时段回退），避免照度在临界值附近来回抖动；DimmerState 则按 Active → Dimmed → SleepOff 三阶段以纯整数 PWM 平滑降亮，并在收到按键或触摸事件时通过 on_activity() 即刻唤醒。",
+    aEn: "ThemeState.resolve() applies a ±25 lux hysteresis band over BH1750 ambient-light readings (with RTC clock-hour fallback when no sensor is wired) to prevent threshold flicker. DimmerState transitions smoothly through Active → Dimmed → SleepOff using integer PWM brightness steps and wakes immediately via on_activity() on any button or touch event.",
+  },
+  {
+    id: "faq-isr-safety",
+    category: "hardware",
+    badgeZh: "中断与 FFI 安全",
+    badgeEn: "ISR & FFI Safety",
+    qZh: "TinyBlood 如何保证中断处理函数（ISR）和底层 FFI 边界的安全？",
+    qEn: "How does TinyBlood keep interrupt handlers (ISRs) and hardware FFI seams safe?",
+    aZh: "TinyBlood 坚持将固件核心保留在主机可验证的纯 Blood 层，仅保留极薄的硬件边界，并对每一项能力授权做自动化白名单审计。",
+    aEn: "TinyBlood keeps the firmware core host-verifiable in pure Blood over a strictly thin hardware seam, auditing every capability grant automatically.",
+    pointsZh: [
+      "ISR 零阻塞原则：严禁在中断路径中执行动态内存分配、阻塞等待或重型字符串格式化，所有硬件传输通过 service / layer / provide 边界隔离。",
+      "能力白名单审计：仓库中每一处 Blood 能力声明（needs / provide / service / layer / extern）均登记在 ci/capability-allowlist.json，任何未经审查的新增授权都会被门禁拦截。",
+      "多编译器差分验证：核心预算与电气守卫逻辑会以 Clang/GCC 多优化级别（-O0 / -O2 / -Os）交叉比对并接受差分模糊测试。",
+    ],
+    pointsEn: [
+      "Zero-blocking ISR discipline: no dynamic allocation, blocking I/O, or heavy string formatting is allowed in interrupt paths; all transports are injected via Blood service / layer / provide boundaries.",
+      "Capability allowlist gate: every Blood capability declaration (needs / provide / service / layer / extern) is tracked in ci/capability-allowlist.json, blocking any unreviewed FFI or capability grant automatically.",
+      "Differential compiler & fuzz verification: core budget and electrical guard logic is verified across optimization levels (-O0 / -O2 / -Os) and differential fuzzing harnesses.",
+    ],
   },
   {
     id: "faq-real-hardware-vs-sim",
@@ -381,6 +450,22 @@ export const FAQ_ITEMS: FaqItem[] = [
     aEn: "No. MonitorSession and FirmwareLogger enforce bounded ring retention (max_entries / max_events) plus a 1024-byte UART line cap so noisy or faulty hardware cannot exhaust host RAM. Engineers can filter by log level, search keywords, pause/resume (p), export JSON or CSV reports (export_json / export_csv), and deterministically replay recorded MonitorEvent streams (replay_events).",
   },
   {
+    id: "faq-demos-count",
+    category: "workflow",
+    qZh: "仓库里目前内置了多少个 /demo 固件示例？怎么在本地逐个运行？",
+    qEn: "How many official /demo firmwares are included, and how do I run them locally?",
+    aZh: "仓库 demo/ 目录现已内置 29 个可直接运行的官方固件演示，覆盖 20 款开发板，涵盖 ESP8266 WiFi 扫描器、ESP32-S3 Material 屏幕 HUD（esp32_s3_material_hud.blood）、BLE 传感节点、CAN 总线、PID 电机闭环、FFT 音频频谱与低功耗温湿度采集等场景。任意示例均可通过 blood run tinyblood.demo.<模块名>.main 在本地免硬件试跑。",
+    aEn: "The demo/ directory currently ships 29 runnable firmwares spanning all 20 supported boards—including the ESP8266 WiFi scanner, ESP32-S3 Material screen HUD (esp32_s3_material_hud.blood), BLE beacons, CAN bus nodes, PID motor loops, FFT analyzers, and low-power sensor loggers. Run any demo locally without hardware via blood run tinyblood.demo.<module>.main.",
+  },
+  {
+    id: "faq-host-platforms",
+    category: "workflow",
+    qZh: "本地开发和真实串口烧录支持哪些宿主机操作系统？",
+    qEn: "Which host operating systems are supported for local builds and hardware flashing?",
+    aZh: "TinyBlood 支持 macOS、Linux（包括 Debian/Ubuntu glibc 与 Alpine musl 环境）以及 Windows 宿主机。默认模拟模式无需外部工具；启用 --hardware 连接真实开发板时，CLI 会按板型安全调用已安装的 esptool、avrdude、picotool、stm32flash 或 teensy_loader_cli。",
+    aEn: "TinyBlood supports macOS, Linux (both Debian/Ubuntu glibc and Alpine musl environments), and Windows hosts. Simulator mode requires zero external tools, while --hardware mode invokes the board's installed native uploader (esptool, avrdude, picotool, stm32flash, or teensy_loader_cli) safely via argv without shell injection.",
+  },
+  {
     id: "faq-zero-telemetry-license",
     category: "ecosystem",
     badgeZh: "协议与隐私",
@@ -397,6 +482,14 @@ export const FAQ_ITEMS: FaqItem[] = [
     qEn: "Can AI coding agents like OpenCode, Trae, Antigravity, Cursor, or Codex write valid TinyBlood code?",
     aZh: "可以。仓库内置了符合开放 Agent Skills 标准的 skills/tinyblood 双语技能包，包含 Blood 语法铁律、全部 API 参数与 20 款开发板规格。运行 npx skills add ctkqiang/tinyblood --skill tinyblood 或 ./skills/install.sh 即可一键安装到 11 款主流 AI 编程工具。",
     aEn: "Yes. The repository includes a standards-compliant bilingual Agent Skill at skills/tinyblood covering Blood language rules, full API signatures, and all 20 board specs. Run npx skills add ctkqiang/tinyblood --skill tinyblood or ./skills/install.sh to install it across 11 AI coding harnesses.",
+  },
+  {
+    id: "faq-commercial-mitnc",
+    category: "ecosystem",
+    qZh: "MITNC-1.1 协议下，开源项目或企业团队可以放心使用 TinyBlood 吗？",
+    qEn: "Can open-source projects and engineering teams use TinyBlood under MITNC-1.1?",
+    aZh: "可以。MITNC-1.1（MIT + No Capture License）保留了 MIT 协议对个人、团队、教学与开源社区的高度友好性，同时专门加入 No Capture 条款防止闭源巨头单方面攫取社区劳动成果。只要遵守 MITNC-1.1 许可并尊重开源生态，你完全可以放心集成、二次开发与分发。",
+    aEn: "Yes. MITNC-1.1 (MIT + No Capture License) preserves permissive MIT freedom for makers, engineering teams, educators, and open-source projects while adding the No Capture clause to prevent closed-source actors from appropriating community work. As long as you respect MITNC-1.1 and open-source principles, you are good to go.",
   },
   {
     id: "faq-contribute-ai",
@@ -448,7 +541,7 @@ export const MARKETING_COPY: Record<
     faqEyebrow: "常见问题与近期问答 (FAQ)",
     faqTitle: "近期高频问答与架构设计说明",
     faqSubtitle:
-      "涵盖社区近期热议的技术决策（如为何暂不集成 FTLC）、零配置上手、20 款开发板防护机制、WebSerial 烧录与 AI Agent Skills。",
+      "涵盖开源社区立场、社区近期热议的技术决策（如为何暂不集成 FTLC）、屏幕 UI 内存预算、20 款开发板防护机制、WebSerial 烧录与 AI Agent Skills。",
     heroImageCaption: "面向 Arduino、ESP32/ESP8266、RP2040 与 STM32 的统一 Blood 嵌入式工具链",
     heroImageBadge: "实时串口遥测 · 3.3V/5V 防护",
     footerRepo: "GitHub 仓库",
@@ -472,7 +565,7 @@ export const MARKETING_COPY: Record<
     faqEyebrow: "RECENT & DEVELOPER FAQ",
     faqTitle: "Recent Questions & Engineering Decisions",
     faqSubtitle:
-      "Direct technical answers to recent community questions—including why TinyBlood does not integrate FTLC—alongside zero-LLVM setup, 20 board profiles, safety guards, WebSerial flashing, and AI Agent Skills.",
+      "Direct answers on our open-source stance, recent architecture decisions (including FTLC), tinyblood.ui memory budgets, 20 board profiles, safety guards, WebSerial flashing, and AI Agent Skills.",
     heroImageCaption: "Unified Blood embedded workflow across Arduino, ESP32/ESP8266, RP2040, and STM32",
     heroImageBadge: "Live Serial Telemetry · 3.3V/5V Guards",
     footerRepo: "GitHub Repo",

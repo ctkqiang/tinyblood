@@ -21,6 +21,7 @@ POLICY_EXEMPT_FILES = {
     ".github/workflows/pr-triage.yml",
     "ci/jobs/check_banned_agents.py",
     "docs/public/robots.txt",
+    "docs/src/data/stance.ts",
     "skills/install.sh",
     "test/test_ci_automation.py",
 }

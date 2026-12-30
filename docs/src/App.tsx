@@ -17,6 +17,7 @@ import {
 import { AgentSkillsSection } from "@/components/AgentSkillsSection";
 import { ApiReference } from "@/components/ApiReference";
 import { CodeBlock } from "@/components/CodeBlock";
+import { Footer } from "@/components/Footer";
 import {
   FaqSection,
   FeatureShowcaseSection,
@@ -65,8 +66,8 @@ import {
   type ResolvedTheme,
   type ThemePreference,
 } from "@/lib/preferences";
-import { RELEASES_URL, REPO_NAME, REPO_OWNER, useLatestRelease } from "@/lib/release";
-import { REPO_URL, syncDocumentSeo } from "@/lib/seo";
+import { REPO_NAME, REPO_OWNER, useLatestRelease } from "@/lib/release";
+import { syncDocumentSeo } from "@/lib/seo";
 
 const BOARD_FAMILIES: Array<"All" | BoardFamily> = [
   "All",
@@ -698,44 +699,7 @@ export default function App() {
         <FaqSection locale={locale} />
       </main>
 
-      <footer className="border-t border-border/70 py-10">
-        <div className="mx-auto flex max-w-7xl flex-col items-center justify-between gap-4 px-4 text-xs text-muted-foreground sm:flex-row sm:px-6">
-          <div className="flex items-center gap-2.5">
-            <TinyBloodLogo className="size-5" />
-            <span>{t.footerNote}</span>
-          </div>
-          <div className="flex flex-wrap items-center justify-center gap-4">
-            <a
-              href={REPO_URL}
-              target="_blank"
-              rel="noreferrer"
-              className="transition-colors hover:text-foreground"
-            >
-              {m.footerRepo}
-            </a>
-            <a
-              href={RELEASES_URL}
-              target="_blank"
-              rel="noreferrer"
-              className="transition-colors hover:text-foreground"
-            >
-              {m.footerReleases}
-            </a>
-            <a
-              href="./llms.txt"
-              className="transition-colors hover:text-foreground"
-            >
-              {m.footerLlms}
-            </a>
-            <a
-              href="./sitemap.xml"
-              className="transition-colors hover:text-foreground"
-            >
-              {m.footerSitemap}
-            </a>
-          </div>
-        </div>
-      </footer>
+      <Footer locale={locale} />
     </div>
   );
 }
