@@ -49,6 +49,28 @@ pub fn DisplaySpec.m5stack_core2() -> DisplaySpec {
     }
 }
 
+pub fn DisplaySpec.lilygo_tdeck() -> DisplaySpec {
+    DisplaySpec {
+        name: "LILYGO T-Deck (ST7789 320x240)",
+        width: 320,
+        height: 240,
+        strip_lines: 16,
+        color_format: .Rgb565,
+        max_draw_commands: 128,
+    }
+}
+
+pub fn DisplaySpec.m5stack_c1() -> DisplaySpec {
+    DisplaySpec {
+        name: "M5Stack C1 (ST7735S 160x80)",
+        width: 160,
+        height: 80,
+        strip_lines: 16,
+        color_format: .Rgb565,
+        max_draw_commands: 64,
+    }
+}
+
 pub fn DisplaySpec.ssd1306_oled() -> DisplaySpec {
     DisplaySpec {
         name: "SSD1306 I2C OLED (128x64)",
@@ -63,16 +85,20 @@ pub fn DisplaySpec.ssd1306_oled() -> DisplaySpec {
 @derive(Copy, Eq, Show)
 pub enum DisplayPreset {
     LilygoTDisplayS3,
+    LilygoTDeck,
     M5StackCardputer,
     M5StackCore2,
+    M5StackC1,
     Ssd1306Oled,
 }
 
 pub fn DisplaySpec.from_preset(preset: DisplayPreset) -> DisplaySpec {
     match preset {
         .LilygoTDisplayS3 => DisplaySpec.lilygo_t_display_s3(),
+        .LilygoTDeck => DisplaySpec.lilygo_tdeck(),
         .M5StackCardputer => DisplaySpec.m5stack_cardputer(),
         .M5StackCore2 => DisplaySpec.m5stack_core2(),
+        .M5StackC1 => DisplaySpec.m5stack_c1(),
         .Ssd1306Oled => DisplaySpec.ssd1306_oled(),
     }
 }

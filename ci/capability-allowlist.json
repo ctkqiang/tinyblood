@@ -842,6 +842,126 @@
       "snippet": "provide { std.sys.Host, tinyblood.monitor.SimUploader, SimEsp8266Radio } {"
     },
     {
+      "fingerprint": "40d16d6e0a19aa32",
+      "file": "demo/lilygo_tdeck_webserver_log.blood",
+      "rule": "blood_service_decl",
+      "snippet": "pub service TDeckHttpServer {"
+    },
+    {
+      "fingerprint": "6c29b7bf79b582c3",
+      "file": "demo/lilygo_tdeck_webserver_log.blood",
+      "rule": "blood_layer_decl",
+      "snippet": "pub layer SimTDeckHttpServer: TDeckHttpServer {"
+    },
+    {
+      "fingerprint": "f4f708648a88366a",
+      "file": "demo/lilygo_tdeck_webserver_log.blood",
+      "rule": "blood_capability_needs",
+      "snippet": ") -> str needs { TDeckHttpServer, std.sys.Clock } {"
+    },
+    {
+      "fingerprint": "436c5ab780e77a2c",
+      "file": "demo/lilygo_tdeck_webserver_log.blood",
+      "rule": "blood_capability_needs",
+      "snippet": "priv fn write_line(text: str) -> () needs { std.sys.Stdio } fails { std.sys.IoError } {"
+    },
+    {
+      "fingerprint": "7ca07aedc03d58b5",
+      "file": "demo/lilygo_tdeck_webserver_log.blood",
+      "rule": "blood_capability_needs",
+      "snippet": "priv fn read_command_line() -> Option<str> needs { std.sys.Stdio } fails { std.sys.IoError, std.Malformed } {"
+    },
+    {
+      "fingerprint": "5626d470b3568a82",
+      "file": "demo/lilygo_tdeck_wifi_analyzer_ui.blood",
+      "rule": "blood_service_decl",
+      "snippet": "pub service TDeckWifiRadio {"
+    },
+    {
+      "fingerprint": "234fc78bc5465307",
+      "file": "demo/lilygo_tdeck_wifi_analyzer_ui.blood",
+      "rule": "blood_layer_decl",
+      "snippet": "pub layer SimTDeckWifiRadio: TDeckWifiRadio {"
+    },
+    {
+      "fingerprint": "e61d5b44f34f3ce8",
+      "file": "demo/lilygo_tdeck_wifi_analyzer_ui.blood",
+      "rule": "blood_capability_needs",
+      "snippet": ") -> str needs { TDeckWifiRadio, tinyblood.ui.DisplayDriver, tinyblood.ui.InputDriver, tinyblood.ui.AmbientLightSensor, std.sys.Clock } {"
+    },
+    {
+      "fingerprint": "1daeeae20e019b68",
+      "file": "demo/lilygo_tdeck_wifi_analyzer_ui.blood",
+      "rule": "blood_capability_needs",
+      "snippet": "priv fn write_line(text: str) -> () needs { std.sys.Stdio } fails { std.sys.IoError } {"
+    },
+    {
+      "fingerprint": "294b9f74f8290c22",
+      "file": "demo/lilygo_tdeck_wifi_analyzer_ui.blood",
+      "rule": "blood_capability_needs",
+      "snippet": "priv fn read_command_line() -> Option<str> needs { std.sys.Stdio } fails { std.sys.IoError, std.Malformed } {"
+    },
+    {
+      "fingerprint": "93ca2062bc675fde",
+      "file": "demo/m5stack_c1_webserver_log.blood",
+      "rule": "blood_service_decl",
+      "snippet": "pub service M5C1HttpServer {"
+    },
+    {
+      "fingerprint": "7f2d71ee4aeb5021",
+      "file": "demo/m5stack_c1_webserver_log.blood",
+      "rule": "blood_layer_decl",
+      "snippet": "pub layer SimM5C1HttpServer: M5C1HttpServer {"
+    },
+    {
+      "fingerprint": "5c97e1a5f2e940ed",
+      "file": "demo/m5stack_c1_webserver_log.blood",
+      "rule": "blood_capability_needs",
+      "snippet": ") -> str needs { M5C1HttpServer, std.sys.Clock } {"
+    },
+    {
+      "fingerprint": "b282980f19d8449d",
+      "file": "demo/m5stack_c1_webserver_log.blood",
+      "rule": "blood_capability_needs",
+      "snippet": "priv fn write_line(text: str) -> () needs { std.sys.Stdio } fails { std.sys.IoError } {"
+    },
+    {
+      "fingerprint": "9a3a40a28074faa0",
+      "file": "demo/m5stack_c1_webserver_log.blood",
+      "rule": "blood_capability_needs",
+      "snippet": "priv fn read_command_line() -> Option<str> needs { std.sys.Stdio } fails { std.sys.IoError, std.Malformed } {"
+    },
+    {
+      "fingerprint": "85658e6d3c18b734",
+      "file": "demo/m5stack_c1_wifi_analyzer_ui.blood",
+      "rule": "blood_service_decl",
+      "snippet": "pub service M5C1WifiRadio {"
+    },
+    {
+      "fingerprint": "7ae7e70fc0eaee3d",
+      "file": "demo/m5stack_c1_wifi_analyzer_ui.blood",
+      "rule": "blood_layer_decl",
+      "snippet": "pub layer SimM5C1WifiRadio: M5C1WifiRadio {"
+    },
+    {
+      "fingerprint": "98589a8cad018772",
+      "file": "demo/m5stack_c1_wifi_analyzer_ui.blood",
+      "rule": "blood_capability_needs",
+      "snippet": ") -> str needs { M5C1WifiRadio, tinyblood.ui.DisplayDriver, tinyblood.ui.InputDriver, tinyblood.ui.AmbientLightSensor, std.sys.Clock } {"
+    },
+    {
+      "fingerprint": "3484ddf33b20a939",
+      "file": "demo/m5stack_c1_wifi_analyzer_ui.blood",
+      "rule": "blood_capability_needs",
+      "snippet": "priv fn write_line(text: str) -> () needs { std.sys.Stdio } fails { std.sys.IoError } {"
+    },
+    {
+      "fingerprint": "5f2d63ed1e40ccd3",
+      "file": "demo/m5stack_c1_wifi_analyzer_ui.blood",
+      "rule": "blood_capability_needs",
+      "snippet": "priv fn read_command_line() -> Option<str> needs { std.sys.Stdio } fails { std.sys.IoError, std.Malformed } {"
+    },
+    {
       "fingerprint": "21b4bae50660242a",
       "file": "demo/raspberry_pi_pico_pio_neopixel.blood",
       "rule": "blood_service_decl",
@@ -1266,6 +1386,18 @@
       "file": "ui/display.blood",
       "rule": "blood_layer_decl",
       "snippet": "pub layer SimLilygoDisplayDriver: DisplayDriver {"
+    },
+    {
+      "fingerprint": "97e7d2b89c7130f3",
+      "file": "ui/display.blood",
+      "rule": "blood_layer_decl",
+      "snippet": "pub layer SimLilygoTDeckDisplayDriver: DisplayDriver {"
+    },
+    {
+      "fingerprint": "065e19d92de5196c",
+      "file": "ui/display.blood",
+      "rule": "blood_layer_decl",
+      "snippet": "pub layer SimM5StackC1DisplayDriver: DisplayDriver {"
     },
     {
       "fingerprint": "c296fccadfeae041",

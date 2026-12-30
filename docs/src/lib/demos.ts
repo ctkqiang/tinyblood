@@ -8,6 +8,8 @@ export interface DemoFirmwareEntry {
   binaryFileName: string;
   imageKind: "merged" | "app";
   flashAddress: number;
+  uiMode: "ui" | "headless";
+  deviceTag?: string;
   titleZh: string;
   titleEn: string;
   descZh: string;
@@ -42,6 +44,7 @@ interface DemoMetaCopy {
   titleEn: string;
   descZh: string;
   descEn: string;
+  deviceTag?: string;
 }
 
 const DEMO_META_MAP: Record<string, DemoMetaCopy> = {
@@ -218,6 +221,35 @@ const DEMO_META_MAP: Record<string, DemoMetaCopy> = {
     titleEn: "ESP32-S3 Material Screen HUD (Auto Theme & Dimmer)",
     descZh: "面向 LILYGO T-Display-S3 / M5Stack 的原生 tinyblood.ui 声明式屏幕固件，内置 16 行条带缓冲、环境光自动浅深色切换与空闲 PWM 调暗。",
     descEn: "Native tinyblood.ui declarative screen HUD for LILYGO T-Display-S3 / M5Stack with 16-line strip rendering, auto lux light/dark theme, and idle PWM dimming.",
+    deviceTag: "LILYGO T-Display-S3",
+  },
+  "lilygo_tdeck_webserver_log.blood": {
+    titleZh: "LILYGO T-Deck 无界面 WebServer（纯串口日志）",
+    titleEn: "LILYGO T-Deck Headless WebServer (Log Only)",
+    descZh: "关闭 ST7789 屏幕背光实现超低内存 HTTP 服务（/health、/api/telemetry、/api/lora/tx、/metrics），逐行输出请求耗时与 SRAM 增量日志。",
+    descEn: "Headless HTTP server on LILYGO T-Deck with display off (no UI), logging /health, /api/telemetry, /api/lora/tx, and /metrics requests with exact SRAM byte deltas.",
+    deviceTag: "LILYGO T-Deck",
+  },
+  "lilygo_tdeck_wifi_analyzer_ui.blood": {
+    titleZh: "LILYGO T-Deck WiFi 频谱分析扫描器（带屏幕 UI）",
+    titleEn: "LILYGO T-Deck WiFi Analyzer Scanner (With UI)",
+    descZh: "在 320×240 ST7789 屏幕与 I2C QWERTY/轨迹球上运行 tinyblood.ui 声明式 WiFi 扫描器，支持 AP 列表、信道拥塞进度条、开放热点告警与自动调暗。",
+    descEn: "Full tinyblood.ui 2.4GHz WiFi analyzer for LILYGO T-Deck (320x240 ST7789 + I2C QWERTY/trackball) with AP list, channel congestion bars, open-AP alerts, and auto dimming.",
+    deviceTag: "LILYGO T-Deck",
+  },
+  "m5stack_c1_webserver_log.blood": {
+    titleZh: "M5Stack C1 无界面 WebServer（纯串口日志）",
+    titleEn: "M5Stack C1 Headless WebServer (Log Only)",
+    descZh: "通过 AXP192 关闭屏幕电源轨运行的纯串口 HTTP 服务（/、/api/pmic、/api/led、/api/imu），适合 M5Stack C1 / M5StickC 无头边缘节点。",
+    descEn: "Headless HTTP server on M5Stack C1 / M5StickC with AXP192 LCD rail off (no UI), streaming /api/pmic, /api/led, and /api/imu access logs over serial.",
+    deviceTag: "M5Stack C1",
+  },
+  "m5stack_c1_wifi_analyzer_ui.blood": {
+    titleZh: "M5Stack C1 WiFi 频谱分析扫描器（带屏幕 UI）",
+    titleEn: "M5Stack C1 WiFi Analyzer Scanner (With UI)",
+    descZh: "专为 M5Stack C1 160×80 ST7735S 紧凑彩屏定制的 tinyblood.ui WiFi 扫描器（仅 5KB 条带缓冲），按键切换 AP 列表与信道拥塞视图。",
+    descEn: "Compact tinyblood.ui WiFi analyzer tailored to M5Stack C1's 160x80 ST7735S screen (5KB strip buffer) with button-driven AP/channel views and open-AP SnackBar alerts.",
+    deviceTag: "M5Stack C1",
   },
 };
 
@@ -270,6 +302,8 @@ export const DEMO_FIRMWARES: DemoFirmwareEntry[] = Object.entries(RAW_DEMO_MODUL
       binaryFileName: `${id}.bin`,
       imageKind: board.badge === "STM32" ? "app" : "merged",
       flashAddress: board.badge === "STM32" ? 0x08000000 : board.badge === "Raspberry Pi" ? 0x10000000 : 0x0,
+      uiMode: source.includes("tinyblood.ui.") ? "ui" : "headless",
+      deviceTag: meta.deviceTag,
       titleZh: meta.titleZh,
       titleEn: meta.titleEn,
       descZh: meta.descZh,
@@ -287,6 +321,7 @@ interface GithubAssetResponse {
   name?: string;
   browser_download_url?: string;
   size?: number;
+  digest?: string | null;
 }
 
 interface GithubReleaseWithAssets {
@@ -309,48 +344,24 @@ export async function fetchReleaseFirmwareAssets(): Promise<{
     const data = (await res.json()) as GithubReleaseWithAssets;
     const tag = typeof data.tag_name === "string" ? data.tag_name : null;
     const map: Record<string, ReleaseAssetMatch> = {};
-    let manifestUrl: string | null = null;
     if (Array.isArray(data.assets) && tag) {
       for (const asset of data.assets) {
         if (
           typeof asset.name === "string" &&
           typeof asset.browser_download_url === "string"
         ) {
-          if (asset.name === "demos-manifest.json") {
-            manifestUrl = asset.browser_download_url;
-          }
+          const sha256 =
+            typeof asset.digest === "string" && asset.digest.startsWith("sha256:")
+              ? asset.digest.slice("sha256:".length).toLowerCase()
+              : undefined;
           map[asset.name] = {
             name: asset.name,
             downloadUrl: asset.browser_download_url,
             sizeBytes: typeof asset.size === "number" ? asset.size : 0,
             tag,
+            sha256,
           };
         }
-      }
-    }
-    if (manifestUrl) {
-      try {
-        const mRes = await fetch(manifestUrl);
-        if (mRes.ok) {
-          const manifest = (await mRes.json()) as {
-            demos?: Array<{ binary?: string; sha256?: string | null; flash_address?: string }>;
-          };
-          for (const entry of manifest.demos ?? []) {
-            if (entry.binary && map[entry.binary]) {
-              if (typeof entry.sha256 === "string" && entry.sha256.length === 64) {
-                map[entry.binary].sha256 = entry.sha256.toLowerCase();
-              }
-              if (typeof entry.flash_address === "string") {
-                const parsed = Number.parseInt(entry.flash_address, 16);
-                if (!Number.isNaN(parsed)) {
-                  map[entry.binary].flashAddress = parsed;
-                }
-              }
-            }
-          }
-        }
-      } catch {
-        return { tag, assets: map };
       }
     }
     return { tag, assets: map };

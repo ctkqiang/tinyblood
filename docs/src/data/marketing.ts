@@ -65,11 +65,11 @@ export const HERO_METRICS: MetricHighlight[] = [
     subEn: "Arduino / ESP / Pico / STM32 / Teensy",
   },
   {
-    value: "29",
+    value: "33",
     labelZh: "开箱固件演示",
     labelEn: "Ready /demo Firmwares",
-    subZh: "涵盖 WiFi、BLE、CAN、PID、FFT、屏幕 HUD",
-    subEn: "WiFi, BLE, CAN, PID, FFT, Screen HUD & more",
+    subZh: "涵盖 T-Deck / M5 C1 / WiFi / WebServer / HUD",
+    subEn: "T-Deck, M5 C1, WiFi, WebServer, HUD & more",
   },
   {
     value: "0",
@@ -454,8 +454,8 @@ export const FAQ_ITEMS: FaqItem[] = [
     category: "workflow",
     qZh: "仓库里目前内置了多少个 /demo 固件示例？怎么在本地逐个运行？",
     qEn: "How many official /demo firmwares are included, and how do I run them locally?",
-    aZh: "仓库 demo/ 目录现已内置 29 个可直接运行的官方固件演示，覆盖 20 款开发板，涵盖 ESP8266 WiFi 扫描器、ESP32-S3 Material 屏幕 HUD（esp32_s3_material_hud.blood）、BLE 传感节点、CAN 总线、PID 电机闭环、FFT 音频频谱与低功耗温湿度采集等场景。任意示例均可通过 blood run tinyblood.demo.<模块名>.main 在本地免硬件试跑。",
-    aEn: "The demo/ directory currently ships 29 runnable firmwares spanning all 20 supported boards—including the ESP8266 WiFi scanner, ESP32-S3 Material screen HUD (esp32_s3_material_hud.blood), BLE beacons, CAN bus nodes, PID motor loops, FFT analyzers, and low-power sensor loggers. Run any demo locally without hardware via blood run tinyblood.demo.<module>.main.",
+    aZh: "仓库 demo/ 目录现已内置 33 个可直接运行的官方固件演示，覆盖 20 款开发板，涵盖 LILYGO T-Deck 与 M5Stack C1 的无界面纯日志 WebServer 和带屏幕 UI 的 WiFi 频谱扫描器、ESP8266 WiFi 扫描器、ESP32-S3 Material 屏幕 HUD、BLE 传感节点、CAN 总线、PID 电机闭环与 FFT 频谱仪。任意示例均可通过 blood run tinyblood.demo.<模块名>.main 在本地免硬件试跑。",
+    aEn: "The demo/ directory currently ships 33 runnable firmwares spanning all 20 supported boards—including LILYGO T-Deck and M5Stack C1 headless log-only WebServers, tinyblood.ui WiFi Analyzer Scanners, the ESP8266 WiFi scanner, ESP32-S3 Material HUD, BLE beacons, CAN bus nodes, PID motor loops, and FFT analyzers. Run any demo locally without hardware via blood run tinyblood.demo.<module>.main.",
   },
   {
     id: "faq-host-platforms",

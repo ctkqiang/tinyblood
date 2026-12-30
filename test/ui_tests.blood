@@ -211,3 +211,43 @@ test "ui runtime skips clean frames wakes on button press and runs s3 hud demo" 
         assert out.contains("SPI2_ST7789_BL")
     }
 }
+
+test "lilygo tdeck and m5stack c1 wifi analyzer ui demos fit strip budgets and render frames" {
+    let tdeck_spec = tinyblood.ui.DisplaySpec.from_preset(.LilygoTDeck)
+    assert tinyblood.ui.estimate_strip_buffer_bytes(tdeck_spec) == 10240
+
+    let m5c1_spec = tinyblood.ui.DisplaySpec.from_preset(.M5StackC1)
+    assert tinyblood.ui.estimate_strip_buffer_bytes(m5c1_spec) == 5120
+
+    provide {
+        std.sys.Host,
+        tinyblood.monitor.SimUploader,
+        tinyblood.demo.lilygo_tdeck_wifi_analyzer_ui.SimTDeckWifiRadio,
+        tinyblood.ui.SimLilygoTDeckDisplayDriver,
+        tinyblood.ui.SimInputDriver,
+        tinyblood.ui.SimDarkAmbientSensor,
+    } {
+        let s_tdeck = tinyblood.monitor.MonitorSession.new("tdeck-wifi", .Esp32S3, "/dev/tdeck")
+        let o_tdeck = tinyblood.demo.lilygo_tdeck_wifi_analyzer_ui.run_tdeck_wifi_analyzer(mut s_tdeck)
+        assert o_tdeck.contains("T-Deck WiFi UI active")
+        assert o_tdeck.contains("dirty_skip=true")
+        assert o_tdeck.contains("I2C0_QWERTY_0x55")
+        assert s_tdeck.check_staged_budget().is_none()
+    }
+
+    provide {
+        std.sys.Host,
+        tinyblood.monitor.SimUploader,
+        tinyblood.demo.m5stack_c1_wifi_analyzer_ui.SimM5C1WifiRadio,
+        tinyblood.ui.SimM5StackC1DisplayDriver,
+        tinyblood.ui.SimInputDriver,
+        tinyblood.ui.SimDarkAmbientSensor,
+    } {
+        let s_m5 = tinyblood.monitor.MonitorSession.new("m5c1-wifi", .Esp32, "/dev/m5c1")
+        let o_m5 = tinyblood.demo.m5stack_c1_wifi_analyzer_ui.run_m5c1_wifi_analyzer(mut s_m5)
+        assert o_m5.contains("M5Stack C1 WiFi UI active")
+        assert o_m5.contains("dirty_skip=true")
+        assert o_m5.contains("SPI2_ST7735S_MOSI")
+        assert s_m5.check_staged_budget().is_none()
+    }
+}

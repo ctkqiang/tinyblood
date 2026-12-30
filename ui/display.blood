@@ -52,6 +52,34 @@ pub layer SimLilygoDisplayDriver: DisplayDriver {
     }
 }
 
+pub layer SimLilygoTDeckDisplayDriver: DisplayDriver {
+    fn spec() -> DisplaySpec {
+        DisplaySpec.lilygo_tdeck()
+    }
+
+    fn set_backlight(_brightness_pct: u32) -> () {
+        ()
+    }
+
+    fn flush_frame(list: DrawList) -> u32 {
+        list.commands.len().to_u32()
+    }
+}
+
+pub layer SimM5StackC1DisplayDriver: DisplayDriver {
+    fn spec() -> DisplaySpec {
+        DisplaySpec.m5stack_c1()
+    }
+
+    fn set_backlight(_brightness_pct: u32) -> () {
+        ()
+    }
+
+    fn flush_frame(list: DrawList) -> u32 {
+        list.commands.len().to_u32()
+    }
+}
+
 pub layer SimOledDisplayDriver: DisplayDriver {
     fn spec() -> DisplaySpec {
         DisplaySpec.ssd1306_oled()

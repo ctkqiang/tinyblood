@@ -189,3 +189,26 @@ test "extended protocol and sensor demos fit budgets and emit telemetry" {
         assert sbms.check_staged_budget().is_none()
     }
 }
+
+test "lilygo tdeck and m5stack c1 headless webserver demos log requests without ui" {
+    provide {
+        std.sys.Clock.Fixed,
+        tinyblood.monitor.SimUploader,
+        tinyblood.demo.lilygo_tdeck_webserver_log.SimTDeckHttpServer,
+        tinyblood.demo.m5stack_c1_webserver_log.SimM5C1HttpServer,
+    } {
+        let stdeck = tinyblood.monitor.MonitorSession.new("tdeck-web", .Esp32S3, "/dev/tdeck")
+        let otdeck = tinyblood.demo.lilygo_tdeck_webserver_log.run_tdeck_webserver(mut stdeck)
+        assert otdeck.contains("ui=disabled")
+        assert otdeck.contains("GET /api/telemetry -> 200")
+        assert otdeck.contains("PWR_BOARD_EN")
+        assert stdeck.check_staged_budget().is_none()
+
+        let sm5 = tinyblood.monitor.MonitorSession.new("m5c1-web", .Esp32, "/dev/m5c1")
+        let om5 = tinyblood.demo.m5stack_c1_webserver_log.run_m5c1_webserver(mut sm5)
+        assert om5.contains("ui=disabled")
+        assert om5.contains("GET /api/pmic -> 200")
+        assert om5.contains("I2C0_AXP192_PMIC")
+        assert sm5.check_staged_budget().is_none()
+    }
+}

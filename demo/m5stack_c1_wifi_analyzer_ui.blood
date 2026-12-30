@@ -1,0 +1,301 @@
+namespace tinyblood.demo.m5stack_c1_wifi_analyzer_ui
+
+@derive(Eq, Show)
+pub struct M5WifiAp {
+    pub ssid: str,
+    pub channel: u32,
+    pub rssi_dbm: i64,
+    pub auth: str,
+}
+
+@derive(Copy, Eq, Show)
+pub struct M5C1AnalyzerConfig {
+    pub active_tab: u32,
+    pub selected_row: u32,
+    pub show_open_warn: bool,
+}
+
+pub service M5C1WifiRadio {
+    fn scan_aps() -> Vec<M5WifiAp>;
+}
+
+pub layer SimM5C1WifiRadio: M5C1WifiRadio {
+    fn scan_aps() -> Vec<M5WifiAp> {
+        let aps: Vec<M5WifiAp> = []
+        aps.push(M5WifiAp {
+            ssid: "M5-Bench-2.4G",
+            channel: 1,
+            rssi_dbm: -45,
+            auth: "WPA2",
+        })
+        aps.push(M5WifiAp {
+            ssid: "Lab-Open-Net",
+            channel: 6,
+            rssi_dbm: -59,
+            auth: "OPEN",
+        })
+        aps.push(M5WifiAp {
+            ssid: "IoT-Backbone",
+            channel: 11,
+            rssi_dbm: -72,
+            auth: "WPA3",
+        })
+        aps
+    }
+}
+
+pub fn m5_rssi_pct(rssi_dbm: i64) -> u32 {
+    if rssi_dbm >= -30 {
+        100
+    } else if rssi_dbm <= -95 {
+        5
+    } else {
+        (((rssi_dbm + 95) * 100) / 65).to_u32()
+    }
+}
+
+pub fn build_m5c1_analyzer_scaffold(
+    aps: Vec<M5WifiAp>,
+    cfg: M5C1AnalyzerConfig,
+) -> tinyblood.ui.Scaffold {
+    let tabs: Vec<tinyblood.ui.NavItem> = []
+    tabs.push(tinyblood.ui.NavItem.new("APs", .Wifi, 10))
+    tabs.push(tinyblood.ui.NavItem.new("Ch", .Cpu, 11))
+
+    let body: Vec<tinyblood.ui.UiNode> = []
+
+    if cfg.active_tab == 1 {
+        body.push(tinyblood.ui.UiNode.BadgeNode(tinyblood.ui.Badge {
+            label: "CH6 BUSY",
+            tone: .Warning,
+            visible: true,
+        }))
+        body.push(tinyblood.ui.UiNode.ProgressNode(tinyblood.ui.LinearProgressIndicator {
+            value_pct: 72,
+            width: 148,
+            height: 6,
+            color: .None,
+            track_color: .None,
+            animate_ms: 100,
+            show_label: false,
+        }))
+    } else {
+        let idx: u32 = 0
+        for ap in aps {
+            if idx < 2 {
+                body.push(tinyblood.ui.UiNode.ListTileNode(tinyblood.ui.ListTile {
+                    title: ap.ssid.clone(),
+                    subtitle: .Some("CH${ap.channel} ${ap.auth}"),
+                    leading_icon: .Wifi,
+                    trailing_text: .Some("${ap.rssi_dbm}"),
+                    dense: true,
+                    selected: idx == cfg.selected_row,
+                    enabled: true,
+                    action_id: 40 + idx,
+                }))
+                idx = idx + 1
+            }
+        }
+        let sig_pct = if aps.len() > 0 { m5_rssi_pct(aps[0].rssi_dbm) } else { 0 }
+        body.push(tinyblood.ui.UiNode.ProgressNode(tinyblood.ui.LinearProgressIndicator {
+            value_pct: sig_pct,
+            width: 148,
+            height: 6,
+            color: .None,
+            track_color: .None,
+            animate_ms: 100,
+            show_label: false,
+        }))
+    }
+
+    let snack = tinyblood.ui.SnackBar {
+        message: if cfg.show_open_warn { "OPEN AP: Lab-Open-Net" } else { "M5 C1 Scan OK" },
+        duration_ms: 2000,
+        tone: if cfg.show_open_warn { .Warning } else { .Success },
+        visible: cfg.show_open_warn,
+    }
+
+    tinyblood.ui.Scaffold {
+        app_bar: .Some(tinyblood.ui.AppBar {
+            title: "M5 C1 WiFi",
+            height: 20,
+            center_title: false,
+            show_back: false,
+            show_battery: true,
+            show_sram_badge: false,
+            bg_color: .None,
+            elevation: 1,
+        }),
+        body,
+        bottom_nav: .Some(tinyblood.ui.BottomNavigationBar {
+            items: tabs,
+            selected_index: cfg.active_tab,
+            height: 20,
+            show_labels: true,
+            indicator_color: .None,
+            animate_ms: 100,
+        }),
+        fab: .None,
+        dialog: .None,
+        snack_bar: .Some(snack),
+        safe_area: false,
+    }
+}
+
+pub fn run_m5c1_wifi_analyzer(
+    mut session: tinyblood.monitor.MonitorSession,
+) -> str needs { M5C1WifiRadio, tinyblood.ui.DisplayDriver, tinyblood.ui.InputDriver, tinyblood.ui.AmbientLightSensor, std.sys.Clock } {
+    let spec = tinyblood.ui.DisplayDriver.spec()
+    let aps = M5C1WifiRadio.scan_aps()
+    let list_sc = build_m5c1_analyzer_scaffold(
+        aps,
+        M5C1AnalyzerConfig { active_tab: 0, selected_row: 0, show_open_warn: true },
+    )
+    let ch_sc = build_m5c1_analyzer_scaffold(
+        aps,
+        M5C1AnalyzerConfig { active_tab: 1, selected_row: 0, show_open_warn: false },
+    )
+
+    let nodes = tinyblood.ui.count_scaffold_nodes(list_sc)
+    let ui_sram = tinyblood.ui.estimate_ui_sram_bytes(spec, nodes)
+    let total_sram: u64 = 49152 + ui_sram
+    let flash_used: u64 = 356352
+    let budget_alert = tinyblood.ui.check_ui_memory_budget(
+        .Esp32,
+        spec,
+        49152,
+        flash_used,
+        nodes,
+        "demo/m5stack_c1_wifi_analyzer_ui.blood",
+        164,
+        "tinyblood.ui.layout_scaffold(list_sc, state, spec)",
+    )
+    let _ = budget_alert
+
+    session.stage_image(
+        total_sram,
+        flash_used,
+        "demo/m5stack_c1_wifi_analyzer_ui.blood",
+        177,
+        "tinyblood.ui.layout_scaffold(list_sc, state, spec)",
+    )
+    let _ = session.record_pin_telemetry(
+        "GPIO15",
+        "SPI2_ST7735S_MOSI",
+        631,
+        "SPI_LCD",
+        3290,
+        22,
+        "160x80 RGB565",
+        ui_sram,
+        "demo/m5stack_c1_wifi_analyzer_ui.blood",
+        185,
+        "display.flush_strip()",
+    )
+    let _ = session.record_pin_telemetry(
+        "GPIO21",
+        "I2C0_AXP192_BL",
+        632,
+        "I2C_PMIC",
+        3280,
+        16,
+        "LDO2_90% VBAT=4.04V",
+        64,
+        "demo/m5stack_c1_wifi_analyzer_ui.blood",
+        198,
+        "axp192.set_backlight(90)",
+    )
+    let _ = session.record_pin_telemetry(
+        "GPIO39",
+        "BTN_A_SCAN",
+        633,
+        "INPUT",
+        3280,
+        1,
+        "SCAN_TRIGGER",
+        16,
+        "demo/m5stack_c1_wifi_analyzer_ui.blood",
+        211,
+        "gpio.read(GPIO39)",
+    )
+
+    let rt = tinyblood.ui.UiRuntime.new(.Auto, true, 1000)
+    let f_list = rt.step(list_sc, 1000, .Some(21))
+    let f_skip = rt.step(list_sc, 2000, .Some(21))
+    let f_ch = rt.step(ch_sc, 3500, .Some(21))
+    let f_dim = rt.step(ch_sc, 21000, .Some(21))
+
+    let out = ""
+    let l1 = session.ingest_line(
+        .Info,
+        "demo/m5stack_c1_wifi_analyzer_ui.blood",
+        224,
+        total_sram,
+        flash_used,
+        "M5Stack C1 WiFi UI active aps=${aps.len()} peak=${aps[0].ssid}(${aps[0].rssi_dbm}dBm) cmds=${f_list.command_count} ui_sram=${ui_sram}B",
+    )
+    let l2 = session.ingest_line(
+        .Info,
+        "demo/m5stack_c1_wifi_analyzer_ui.blood",
+        231,
+        total_sram,
+        flash_used,
+        "M5Stack C1 WiFi UI dirty_skip=${f_skip.skipped} ch_cmds=${f_ch.command_count} idle_dim=${f_dim.brightness_pct}%",
+    )
+    let l3 = session.ingest_line(
+        .Warn,
+        "demo/m5stack_c1_wifi_analyzer_ui.blood",
+        238,
+        total_sram,
+        flash_used,
+        "M5Stack C1 WiFi UI alert=OPEN_AP ssid=Lab-Open-Net ch=6 rssi=-59dBm",
+    )
+    out.push("${l1}\n${l2}\n${l3}\n\n${session.hardware_table()}")
+    out
+}
+
+priv fn write_line(text: str) -> () needs { std.sys.Stdio } fails { std.sys.IoError } {
+    std.sys.Stdio.write_out("${text}\n")?
+}
+
+priv fn read_command_line() -> Option<str> needs { std.sys.Stdio } fails { std.sys.IoError, std.Malformed } {
+    let buf = std.bytes.Bytes.new()
+    let n = std.sys.Stdio.read_in(mut buf)?
+    if n == 0 { .None } else { .Some(buf.to_str()?) }
+}
+
+pub fn main() fails { std.sys.IoError, std.Malformed } {
+    provide {
+        std.sys.Host,
+        tinyblood.monitor.SimUploader,
+        SimM5C1WifiRadio,
+        tinyblood.ui.SimM5StackC1DisplayDriver,
+        tinyblood.ui.SimInputDriver,
+        tinyblood.ui.SimDarkAmbientSensor,
+    } {
+        let session = tinyblood.monitor.MonitorSession.new(
+            "m5stack-c1-wifi-analyzer-ui",
+            .Esp32,
+            "/dev/cu.usbserial-m5c102",
+        )
+        write_line(session.banner())?
+        write_line(run_m5c1_wifi_analyzer(mut session))?
+        while session.running {
+            let prompt = tinyblood.i18n.text(session.locale(), .PromptLabel)
+            std.sys.Stdio.write_out(prompt)?
+            match read_command_line()? {
+                .None => { session.running = false },
+                .Some(chunk) => {
+                    for line in chunk.lines() {
+                        let trimmed = line.trim()
+                        if !trimmed.is_empty() && session.running {
+                            let step = session.handle_input(trimmed)
+                            write_line(step.output)?
+                            if step.should_exit { session.running = false }
+                        }
+                    }
+                },
+            }
+        }
+    }
+}

@@ -1,0 +1,181 @@
+namespace tinyblood.demo.lilygo_tdeck_webserver_log
+
+@derive(Eq, Show)
+pub struct HttpRequestLog {
+    pub method: str,
+    pub path: str,
+    pub status: u32,
+    pub client_ip: str,
+    pub payload_bytes: u64,
+    pub latency_us: u32,
+}
+
+pub service TDeckHttpServer {
+    fn poll_requests() -> Vec<HttpRequestLog>;
+}
+
+pub layer SimTDeckHttpServer: TDeckHttpServer {
+    fn poll_requests() -> Vec<HttpRequestLog> {
+        let reqs: Vec<HttpRequestLog> = []
+        reqs.push(HttpRequestLog {
+            method: "GET",
+            path: "/health",
+            status: 200,
+            client_ip: "192.168.4.12",
+            payload_bytes: 96,
+            latency_us: 340,
+        })
+        reqs.push(HttpRequestLog {
+            method: "GET",
+            path: "/api/telemetry",
+            status: 200,
+            client_ip: "192.168.4.12",
+            payload_bytes: 640,
+            latency_us: 810,
+        })
+        reqs.push(HttpRequestLog {
+            method: "POST",
+            path: "/api/lora/tx",
+            status: 202,
+            client_ip: "192.168.4.25",
+            payload_bytes: 256,
+            latency_us: 1120,
+        })
+        reqs.push(HttpRequestLog {
+            method: "GET",
+            path: "/metrics",
+            status: 200,
+            client_ip: "192.168.4.18",
+            payload_bytes: 1280,
+            latency_us: 950,
+        })
+        reqs
+    }
+}
+
+pub fn run_tdeck_webserver(
+    mut session: tinyblood.monitor.MonitorSession,
+) -> str needs { TDeckHttpServer, std.sys.Clock } {
+    let base_sram: u64 = 38400
+    let flash_used: u64 = 294912
+    session.stage_image(
+        base_sram,
+        flash_used,
+        "demo/lilygo_tdeck_webserver_log.blood",
+        59,
+        "TDeckHttpServer.poll_requests()",
+    )
+    let _ = session.record_pin_telemetry(
+        "GPIO10",
+        "PWR_BOARD_EN",
+        601,
+        "OUTPUT",
+        3300,
+        18,
+        "HEADLESS_ON",
+        64,
+        "demo/lilygo_tdeck_webserver_log.blood",
+        68,
+        "gpio.write(GPIO10, HIGH)",
+    )
+    let _ = session.record_pin_telemetry(
+        "GPIO42",
+        "SPI2_ST7789_BL",
+        602,
+        "PWM_OFF",
+        0,
+        0,
+        "UI_DISABLED",
+        0,
+        "demo/lilygo_tdeck_webserver_log.blood",
+        81,
+        "display.backlight_off()",
+    )
+    let _ = session.record_pin_telemetry(
+        "GPIO4",
+        "ADC1_BAT_DIV",
+        603,
+        "ADC",
+        2060,
+        1,
+        "VBAT=4.12V",
+        32,
+        "demo/lilygo_tdeck_webserver_log.blood",
+        94,
+        "adc.read_mv(GPIO4)",
+    )
+
+    let reqs = TDeckHttpServer.poll_requests()
+    let out = ""
+    let boot = session.ingest_line(
+        .Info,
+        "demo/lilygo_tdeck_webserver_log.blood",
+        107,
+        base_sram,
+        flash_used,
+        "LILYGO T-Deck HTTP server listening http://192.168.4.1:8080 mode=headless_log_only ui=disabled",
+    )
+    out.push("${boot}\n")
+
+    let running_sram = base_sram
+    let idx: u32 = 0
+    for req in reqs {
+        running_sram = running_sram + req.payload_bytes
+        let line = session.ingest_line(
+            .Info,
+            "demo/lilygo_tdeck_webserver_log.blood",
+            118 + idx,
+            running_sram,
+            flash_used,
+            "HTTP ${req.method} ${req.path} -> ${req.status} ip=${req.client_ip} bytes=${req.payload_bytes}B latency=${req.latency_us}us",
+        )
+        out.push("${line}\n")
+        idx = idx + 1
+    }
+
+    out.push("\n${session.hardware_table()}")
+    out
+}
+
+priv fn write_line(text: str) -> () needs { std.sys.Stdio } fails { std.sys.IoError } {
+    std.sys.Stdio.write_out("${text}\n")?
+}
+
+priv fn read_command_line() -> Option<str> needs { std.sys.Stdio } fails { std.sys.IoError, std.Malformed } {
+    let buf = std.bytes.Bytes.new()
+    let n = std.sys.Stdio.read_in(mut buf)?
+    if n == 0 { .None } else { .Some(buf.to_str()?) }
+}
+
+pub fn main() fails { std.sys.IoError, std.Malformed } {
+    provide {
+        std.sys.Host,
+        tinyblood.monitor.SimUploader,
+        SimTDeckHttpServer,
+    } {
+        let session = tinyblood.monitor.MonitorSession.new(
+            "lilygo-tdeck-webserver-log",
+            .Esp32S3,
+            "/dev/cu.usbmodem-tdeck01",
+        )
+        write_line(session.banner())?
+        write_line(run_tdeck_webserver(mut session))?
+        while session.running {
+            let prompt = tinyblood.i18n.text(session.locale(), .PromptLabel)
+            std.sys.Stdio.write_out(prompt)?
+            match read_command_line()? {
+                .None => { session.running = false },
+                .Some(chunk) => {
+                    for line in chunk.lines() {
+                        let trimmed = line.trim()
+                        if !trimmed.is_empty() && session.running {
+                            let step = session.handle_input(trimmed)
+                            write_line(step.output)?
+                            if step.should_exit { session.running = false }
+                        }
+                    }
+                },
+            }
+        }
+    }
+}
