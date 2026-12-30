@@ -251,7 +251,9 @@ export const UI_PLAYGROUND_PRESETS: UiPlaygroundPreset[] = [
 
 pub fn build_screen() -> tinyblood.ui.Scaffold {
     let runtime = tinyblood.ui.UiRuntime.new(.Auto, true, 1000)
-    let spec = tinyblood.ui.DisplaySpec.from_preset(.LilygoTDisplayS3)
+    let spec = tinyblood.ui.DisplaySpec.from_preset(
+        .LilygoTDisplayS3,
+    )
 
     let app_bar = tinyblood.ui.AppBar {
         title: "TinyBlood S3 HUD",
@@ -351,7 +353,9 @@ pub fn build_screen() -> tinyblood.ui.Scaffold {
 
 pub fn build_screen() -> tinyblood.ui.Scaffold {
     let runtime = tinyblood.ui.UiRuntime.new(.Dark, true, 1000)
-    let spec = tinyblood.ui.DisplaySpec.from_preset(.M5StackCardputer)
+    let spec = tinyblood.ui.DisplaySpec.from_preset(
+        .M5StackCardputer,
+    )
 
     let app_bar = tinyblood.ui.AppBar {
         title: "Cardputer RF",
@@ -433,7 +437,9 @@ pub fn build_screen() -> tinyblood.ui.Scaffold {
 
 pub fn build_screen() -> tinyblood.ui.Scaffold {
     let runtime = tinyblood.ui.UiRuntime.new(.Light, true, 1000)
-    let spec = tinyblood.ui.DisplaySpec.from_preset(.M5StackCore2)
+    let spec = tinyblood.ui.DisplaySpec.from_preset(
+        .M5StackCore2,
+    )
 
     let app_bar = tinyblood.ui.AppBar {
         title: "M5Core2 Power Guard",
@@ -523,7 +529,9 @@ pub fn build_screen() -> tinyblood.ui.Scaffold {
 
 pub fn build_screen() -> tinyblood.ui.Scaffold {
     let runtime = tinyblood.ui.UiRuntime.new(.Dark, true, 1000)
-    let spec = tinyblood.ui.DisplaySpec.from_preset(.Ssd1306Oled)
+    let spec = tinyblood.ui.DisplaySpec.from_preset(
+        .Ssd1306Oled,
+    )
 
     let app_bar = tinyblood.ui.AppBar {
         title: "OLED 128x64",
@@ -833,7 +841,7 @@ export function parseUiBloodCode(
   fallbackPreset: DisplayPresetKey,
 ): ParsedUiDocument {
   const presetMatch = source.match(
-    /from_preset\(\s*\.(LilygoTDisplayS3|M5StackCardputer|M5StackCore2|Ssd1306Oled)\s*\)/,
+    /from_preset\(\s*\.(LilygoTDisplayS3|M5StackCardputer|M5StackCore2|Ssd1306Oled)\s*,?\s*\)/,
   );
   const preset: DisplayPresetKey = presetMatch
     ? (presetMatch[1] as DisplayPresetKey)
@@ -1212,8 +1220,8 @@ export const UI_PLAYGROUND_COPY: Record<
     editorTitle: "tinyblood.ui 声明式代码（双向实时同步）",
     editorHint: "支持修改 .Auto/.Light/.Dark、visible、checked、height、radius、0xRGB565 颜色",
     deviceTitle: "实时虚拟硬件屏幕",
-    luxLabel: "BH1750 环境光传感器",
-    idleLabel: "空闲时长模拟（自动调暗 / 息屏）",
+    luxLabel: "BH1750 环境光",
+    idleLabel: "空闲自动调暗",
     wakeBtn: "触控唤醒",
     resetBtn: "重置预设",
     themeResolvedLabel: "解析主题",
@@ -1248,8 +1256,8 @@ export const UI_PLAYGROUND_COPY: Record<
     editorTitle: "tinyblood.ui Declarative Blood Source (Live Sync)",
     editorHint: "Edit .Auto/.Light/.Dark, visible, checked, height, radius, or 0xRGB565 colors",
     deviceTitle: "Live Virtual Hardware Display",
-    luxLabel: "BH1750 Ambient Light Sensor",
-    idleLabel: "Idle Timer Simulation (Auto Dim / Sleep)",
+    luxLabel: "BH1750 Lux",
+    idleLabel: "Idle Dimmer",
     wakeBtn: "Touch Wake",
     resetBtn: "Reset Preset",
     themeResolvedLabel: "Resolved Theme",

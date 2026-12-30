@@ -7,6 +7,7 @@ interface BloodEditorProps {
   onChange: (next: string) => void;
   faultLines?: number[];
   locale?: Locale;
+  className?: string;
 }
 
 export function BloodEditor({
@@ -14,6 +15,7 @@ export function BloodEditor({
   onChange,
   faultLines = [],
   locale = "zh",
+  className = "relative h-[320px]",
 }: BloodEditorProps) {
   const preRef = useRef<HTMLPreElement | null>(null);
   const gutterRef = useRef<HTMLDivElement | null>(null);
@@ -51,7 +53,7 @@ export function BloodEditor({
   };
 
   return (
-    <div className="relative flex w-full h-[320px] overflow-hidden bg-zinc-50 font-mono text-[13px] leading-6 dark:bg-[#0c0e14]">
+    <div className={`flex w-full overflow-hidden bg-zinc-50 font-mono text-[12.5px] leading-6 dark:bg-[#0c0e14] ${className}`}>
       <div
         ref={gutterRef}
         aria-hidden="true"

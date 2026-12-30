@@ -2,7 +2,6 @@ import { useEffect, useMemo, useState } from "react";
 import {
   AlertTriangle,
   Battery,
-  Bolt,
   CheckCircle2,
   ChevronLeft,
   Cpu,
@@ -125,7 +124,7 @@ function SmallIcon({ name, className }: { name: string; className?: string }) {
     case "Settings":
       return <Settings className={cls} />;
     case "Bolt":
-      return <Bolt className={cls} />;
+      return <Zap className={cls} />;
     case "Memory":
       return <MemoryStick className={cls} />;
     case "Terminal":
@@ -244,8 +243,8 @@ export function UiPlayground({ locale }: UiPlaygroundProps) {
 
   const handleSelectDisplayPreset = (key: DisplayPresetKey) => {
     const nextCode = code.replace(
-      /from_preset\(\s*\.[A-Za-z0-9_]+\s*\)/,
-      `from_preset(.${key})`,
+      /from_preset\(\s*\.[A-Za-z0-9_]+\s*,?\s*\)/,
+      `from_preset(\n        .${key},\n    )`,
     );
     setCode(nextCode);
     setStripOffset(0);
@@ -339,10 +338,10 @@ export function UiPlayground({ locale }: UiPlaygroundProps) {
             }}
           >
             <span
-              className="inline-block size-3 rounded-full transition-transform"
+              className="inline-block size-3 rounded-full shadow-xs transition-transform"
               style={{
                 backgroundColor: palette.onPrimary,
-                transform: checked ? "translateX(15px)" : "translateX(2px)",
+                transform: checked ? "translateX(16px)" : "translateX(2px)",
                 transitionDuration: `${w.animateMs}ms`,
               }}
             />
@@ -368,25 +367,44 @@ export function UiPlayground({ locale }: UiPlaygroundProps) {
             <span>{w.label}</span>
             <span className="font-mono font-semibold">{val}</span>
           </div>
-          <input
-            type="range"
-            min={w.min}
-            max={w.max}
-            step={w.step}
-            value={val}
-            disabled={!w.enabled}
-            onChange={(e) => {
-              const next = Number.parseInt(e.target.value, 10);
-              setSliderOverrides((prev) => ({ ...prev, [w.actionId]: next }));
-              pushAction(`UiAction(id=${w.actionId}) Slider "${w.label}" -> ${next}`);
-            }}
-            aria-label={w.label}
-            className="h-1.5 w-full cursor-pointer accent-current"
-            style={{
-              color: w.enabled ? palette.primary : palette.outline,
-              background: `linear-gradient(to right, ${palette.primary} ${pct}%, ${palette.surface} ${pct}%)`,
-            }}
-          />
+          <div className="relative flex h-4 items-center">
+            <div
+              className="h-1.5 w-full overflow-hidden rounded-full"
+              style={{ backgroundColor: palette.surface }}
+            >
+              <div
+                className="h-full rounded-full"
+                style={{
+                  width: `${pct}%`,
+                  backgroundColor: w.enabled ? palette.primary : palette.outline,
+                }}
+              />
+            </div>
+            <div
+              aria-hidden="true"
+              className="pointer-events-none absolute top-1/2 size-3 -translate-x-1/2 -translate-y-1/2 rounded-full border shadow"
+              style={{
+                left: `${pct}%`,
+                backgroundColor: w.enabled ? palette.primary : palette.outline,
+                borderColor: palette.onPrimary,
+              }}
+            />
+            <input
+              type="range"
+              min={w.min}
+              max={w.max}
+              step={w.step}
+              value={val}
+              disabled={!w.enabled}
+              onChange={(e) => {
+                const next = Number.parseInt(e.target.value, 10);
+                setSliderOverrides((prev) => ({ ...prev, [w.actionId]: next }));
+                pushAction(`UiAction(id=${w.actionId}) Slider "${w.label}" -> ${next}`);
+              }}
+              aria-label={w.label}
+              className="absolute inset-0 h-full w-full cursor-pointer opacity-0 disabled:cursor-not-allowed"
+            />
+          </div>
         </div>
       );
     }
@@ -573,8 +591,8 @@ export function UiPlayground({ locale }: UiPlaygroundProps) {
         </Button>
       </div>
 
-      <div className="grid gap-6 lg:grid-cols-12">
-        <Card className="overflow-hidden lg:col-span-6">
+      <div className="grid gap-6 lg:grid-cols-12 items-stretch">
+        <Card className="flex flex-col overflow-hidden lg:col-span-6">
           <CardHeader className="border-b border-border/70 py-3 space-y-2.5">
             <div className="flex flex-wrap items-center justify-between gap-2">
               <CardTitle className="text-sm">{copy.editorTitle}</CardTitle>
@@ -669,8 +687,15 @@ export function UiPlayground({ locale }: UiPlaygroundProps) {
             </div>
           </CardHeader>
 
-          <CardContent className="p-0">
-            <BloodEditor value={code} onChange={setCode} locale={locale} />
+          <CardContent className="flex flex-1 flex-col p-0">
+            <div className="relative flex-1 min-h-[540px]">
+              <BloodEditor
+                value={code}
+                onChange={setCode}
+                locale={locale}
+                className="absolute inset-0 h-full"
+              />
+            </div>
             <div className="flex flex-wrap items-center gap-2 border-t border-border/70 bg-muted/30 px-4 py-2.5 text-xs">
               <span className="font-medium text-muted-foreground">
                 {copy.presetsLabel}:
@@ -809,6 +834,12 @@ export function UiPlayground({ locale }: UiPlaygroundProps) {
                           className="relative flex-1 overflow-y-auto space-y-1.5"
                           style={{
                             padding: parsed.safeArea ? "6px 8px" : "3px 4px",
+                            paddingBottom:
+                              parsed.fab?.visible || parsed.snackBar?.visible
+                                ? "32px"
+                                : parsed.safeArea
+                                  ? "8px"
+                                  : "4px",
                           }}
                         >
                           {parsed.bottomNav && activeBottomIdx === 1 ? (
@@ -1002,9 +1033,9 @@ export function UiPlayground({ locale }: UiPlaygroundProps) {
                               `UiAction(id=${parsed.fab?.actionId}) FAB (.${parsed.fab?.icon}) pressed`,
                             )
                           }
-                          className="absolute right-2.5 flex items-center justify-center rounded-full shadow-lg cursor-pointer transition-transform active:scale-90"
+                          className="absolute right-2 flex items-center justify-center rounded-full shadow-lg cursor-pointer transition-transform active:scale-90"
                           style={{
-                            bottom: parsed.bottomNav ? "38px" : "10px",
+                            bottom: parsed.bottomNav ? "34px" : "8px",
                             width: `${parsed.fab.size}px`,
                             height: `${parsed.fab.size}px`,
                             backgroundColor:
