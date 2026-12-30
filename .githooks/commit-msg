@@ -18,6 +18,13 @@ if printf "%s\n" "$CLEAN_MSG" | grep -E -i -w "$ENGLISH_VULGARITY" >/dev/null 2>
     exit 1
 fi
 
+BANNED_AGENT_PATTERN='co-authored-by:[[:space:]]*.*claude|noreply@anthropic\.com|generated[[:space:]]+(with|by)[[:space:]]+.*claude|claude[-_ ]?code|\bclaude\b|\banthropic\b'
+if printf "%s\n" "$CLEAN_MSG" | grep -E -i "$BANNED_AGENT_PATTERN" >/dev/null 2>&1; then
+    printf "\n[commit-msg] Commit rejected: Claude / Claude Code / Anthropic contributions are banned under TinyBlood MITNC-1.1 policy.\n" >&2
+    printf "[commit-msg] 提交被拒绝：本项目采用 MITNC-1.1 协议，严禁使用 Claude / Claude Code 提交代码。\n" >&2
+    exit 1
+fi
+
 SUBJECT="$(printf "%s\n" "$CLEAN_MSG" | head -n 1 | sed 's/^[[:space:]]*//;s/[[:space:]]*$//')"
 SUBJECT_PLAIN="$(printf "%s" "$SUBJECT" | sed 's/^\[ai-assisted\][[:space:]]*//')"
 

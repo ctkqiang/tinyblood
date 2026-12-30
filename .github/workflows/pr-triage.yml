@@ -43,6 +43,84 @@ jobs:
               per_page: 100,
             });
 
+            const commits = await github.paginate(github.rest.pulls.listCommits, {
+              owner,
+              repo,
+              pull_number,
+              per_page: 100,
+            });
+
+            const bannedPathRe = /(?:^|\/)(?:\.claude(?:\/|$)|claude\.md$)/i;
+            const bannedTextRe = /(?:co-authored-by\s*:\s*.*claude|noreply@anthropic\.com|generated\s+(?:with|by)\s+.*claude|\bclaude[-_\s]?code\b|\bclaude\b|\banthropic\b)/i;
+            const bannedReasons = [];
+            for (const f of files) {
+              if (bannedPathRe.test(f.filename || "")) {
+                bannedReasons.push(`path \`${f.filename}\``);
+              }
+            }
+            if (bannedTextRe.test(pr.title || "")) {
+              bannedReasons.push("PR title");
+            }
+            if (bannedTextRe.test(pr.body || "")) {
+              bannedReasons.push("PR description");
+            }
+            if (bannedTextRe.test((pr.head && pr.head.ref) || "")) {
+              bannedReasons.push(`branch \`${pr.head.ref}\``);
+            }
+            for (const c of commits) {
+              const msg = (c.commit && c.commit.message) || "";
+              const authorName = (c.commit && c.commit.author && c.commit.author.name) || "";
+              const authorEmail = (c.commit && c.commit.author && c.commit.author.email) || "";
+              if (bannedTextRe.test(msg) || bannedTextRe.test(authorName) || bannedTextRe.test(authorEmail)) {
+                bannedReasons.push(`commit \`${(c.sha || "").slice(0, 7)}\``);
+                break;
+              }
+            }
+
+            if (bannedReasons.length > 0) {
+              const rejectLabel = "rejected/banned-agent";
+              try {
+                await github.rest.issues.createLabel({
+                  owner,
+                  repo,
+                  name: rejectLabel,
+                  color: "b60205",
+                  description: "Rejected: uses banned Claude / Claude Code tooling under MITNC-1.1",
+                });
+              } catch (_) {}
+              await github.rest.issues.addLabels({
+                owner,
+                repo,
+                issue_number: pull_number,
+                labels: [rejectLabel],
+              });
+              await github.rest.issues.createComment({
+                owner,
+                repo,
+                issue_number: pull_number,
+                body: [
+                  "<!-- tinyblood-banned-agent-reject -->",
+                  "### PR 已自动拒绝并关闭 / Pull Request Automatically Rejected",
+                  "",
+                  `检测到禁止工具特征（${bannedReasons.join(", ")}）。TinyBlood 采用 **MITNC-1.1 (`LicenseRef-MITNC-1.1`)** 协议，全面禁止使用 **Claude / Claude Code / Anthropic** 参与贡献或提交代码。`,
+                  "",
+                  `Detected banned tooling signals (${bannedReasons.join(", ")}). TinyBlood is licensed under **MITNC-1.1 (`LicenseRef-MITNC-1.1`)** and strictly rejects any PR or commit created with **Claude / Claude Code / Anthropic** tooling.`,
+                  "",
+                  "请使用其他受支持的工具或手动重新编写并提交新 PR。 / Please re-implement without banned tooling and open a fresh PR.",
+                ].join("\n"),
+              });
+              if (pr.state === "open") {
+                await github.rest.pulls.update({
+                  owner,
+                  repo,
+                  pull_number,
+                  state: "closed",
+                });
+              }
+              core.setFailed(`PR rejected: banned Claude / Claude Code usage detected (${bannedReasons.join(", ")})`);
+              return;
+            }
+
             const areaRules = [
               ["firmware", /^(?:monitor|logger|package\.blood)/],
               ["i18n", /^i18n\//],

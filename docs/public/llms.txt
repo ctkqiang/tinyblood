@@ -29,7 +29,7 @@ blood check && blood test && blood lint
 - **Pre-Flash Safety Guards (`check_memory_budget`)**: Blocks oversized firmware (e.g., 20 MB binary targeting a 4 MB ESP32) and flags electrical over-voltage (e.g., 4.95 V on a 3.30 V logic pin) with exact `file:line` source pointers before flashing.
 - **Event-Sourced Serial Monitor (`tinyblood.monitor.MonitorSession`)**: Instant keyboard shortcuts (`r` hot reload, `R` hot restart, `t` hardware table, `m` memory summary, `l` Chinese/English locale toggle, `c` clear, `h` help, `q` quit).
 - **Browser WebSerial Flasher**: Built-in `esptool-js` flasher and live serial monitor supporting all 20 `/demo` firmwares and local `.bin` images directly in Chrome/Edge.
-- **AI Agent Skills (`skills/tinyblood`)**: Standards-compliant bilingual `SKILL.md` installable into OpenCode, Claude Code, Trae, Antigravity, Kiro CLI, Hermes Agent, Cursor, Codex, Windsurf, Cline, and GitHub Copilot.
+- **AI Agent Skills (`skills/tinyblood`)**: Standards-compliant bilingual `SKILL.md` installable into OpenCode, Trae, Antigravity, Kiro CLI, Hermes Agent, Cursor, Codex, Windsurf, Cline, and GitHub Copilot.
 - **Strict Benchmark Suite (`benchmark/`)**: Reproducible runtime-seeded comparison of Blood (`--release`), C11 (`-O2`), and Python 3 across 5 embedded workloads with bit-for-bit cross-language checksum verification.
 
 ## Public Namespaces

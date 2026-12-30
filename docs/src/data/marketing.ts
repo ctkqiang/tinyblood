@@ -70,11 +70,11 @@ export const HERO_METRICS: MetricHighlight[] = [
     subEn: "One package install to build & test",
   },
   {
-    value: "12",
+    value: "11",
     labelZh: "AI 编程智能体",
     labelEn: "AI Agent Harnesses",
-    subZh: "OpenCode / Claude / Trae / Antigravity",
-    subEn: "OpenCode / Claude / Trae / Antigravity",
+    subZh: "OpenCode / Trae / Antigravity / Cursor",
+    subEn: "OpenCode / Trae / Antigravity / Cursor",
   },
 ];
 
@@ -260,10 +260,10 @@ export const FAQ_ITEMS: FaqItem[] = [
   },
   {
     id: "faq-ai-skills",
-    qZh: "能否让 Claude Code、OpenCode、Trae、Antigravity 或 Cursor 直接学会编写 TinyBlood 代码？",
-    qEn: "Can AI coding agents like Claude Code, OpenCode, Trae, Antigravity, or Cursor write valid TinyBlood code?",
-    aZh: "可以。仓库内置了符合开放 Agent Skills 标准的 skills/tinyblood 双语技能包，包含 Blood 语法铁律、全部 API 参数与 20 款开发板规格。运行 npx skills add ctkqiang/tinyblood --skill tinyblood 或 ./skills/install.sh 即可一键安装到 12 款主流 AI 编程工具。",
-    aEn: "Yes. The repository includes a standards-compliant bilingual Agent Skill at skills/tinyblood covering Blood language rules, full API signatures, and all 20 board specs. Run npx skills add ctkqiang/tinyblood --skill tinyblood or ./skills/install.sh to install it across 12 AI coding harnesses.",
+    qZh: "能否让 OpenCode、Trae、Antigravity、Cursor 或 Codex 直接学会编写 TinyBlood 代码？",
+    qEn: "Can AI coding agents like OpenCode, Trae, Antigravity, Cursor, or Codex write valid TinyBlood code?",
+    aZh: "可以。仓库内置了符合开放 Agent Skills 标准的 skills/tinyblood 双语技能包，包含 Blood 语法铁律、全部 API 参数与 20 款开发板规格。运行 npx skills add ctkqiang/tinyblood --skill tinyblood 或 ./skills/install.sh 即可一键安装到 11 款主流 AI 编程工具。",
+    aEn: "Yes. The repository includes a standards-compliant bilingual Agent Skill at skills/tinyblood covering Blood language rules, full API signatures, and all 20 board specs. Run npx skills add ctkqiang/tinyblood --skill tinyblood or ./skills/install.sh to install it across 11 AI coding harnesses.",
   },
 ];
 

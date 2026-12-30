@@ -16,6 +16,6 @@ body:
     id: proposal
     attributes:
       label: 设计方案与约束考量 / Proposed Design & Constraints
-      description: 说明对 Flash/SRAM 占用、零遥测及 GPL-3.0 兼容性的影响。
+      description: 说明对 Flash/SRAM 占用、零遥测及 MITNC-1.1 协议兼容性的影响。
     validations:
       required: true

@@ -26,11 +26,13 @@ for path in (
     "ci/jobs/biweekly_dev_to_main.py",
     "ci/jobs/triage_issue.py",
     "ci/jobs/verify_cross_platform.py",
+    "ci/jobs/check_banned_agents.py",
 ):
     ast.parse(pathlib.Path(path).read_text(encoding="utf-8"), filename=path)
 PY
 
 python3 ci/jobs/verify_ci_mirror.py
+python3 ci/jobs/check_banned_agents.py --mode repo
 
 cc -O2 -std=c11 -Wall -Wextra -Werror benchmark/bench_native.c -o /tmp/tinyblood_bench_check
 rm -f /tmp/tinyblood_bench_check
