@@ -1,15 +1,18 @@
 # TinyBlood
 
-> Embedded firmware engineering package for the Blood programming language. One package install brings per-line SRAM/Flash memory profiling, hardware-engineer pin/voltage/PIO/PID live tables, pre-flash overflow and over-voltage safety guards, hot reload/restart serial monitoring, browser WebSerial flashing, 20 built-in microcontroller profiles, and cross-harness AI Agent Skills.
+> Embedded firmware engineering package for the Blood programming language. One package install brings per-line SRAM/Flash memory profiling, hardware-engineer pin/voltage/PIO/PID live tables, pre-flash overflow and over-voltage safety guards, hot reload/restart serial monitoring, USB auto-detect browser WebSerial flashing, a pure-Blood Material embedded screen UI (`tinyblood.ui`), 20 built-in microcontroller profiles, 33 runnable `/demo` firmwares, and cross-harness AI Agent Skills.
 >
-> TinyBlood 是面向 Blood 编程语言的嵌入式固件开发包：单包安装即可获得逐行 SRAM/Flash 内存分析、硬件工程师引脚/电压/PIO/PID 实时表视图、烧录前容量溢出与过压拦截、热重载/热重启串口监视器、浏览器 WebSerial 一键烧录、20 款内置微控制器硬件规格与跨平台 AI Agent 技能包。
+> TinyBlood 是面向 Blood 编程语言的开源嵌入式固件开发包：单包安装即可获得逐行 SRAM/Flash 内存分析、硬件工程师引脚/电压/PIO/PID 实时表视图、烧录前容量溢出与过压拦截、热重载/热重启串口监视器、USB 即插即识别浏览器 WebSerial 烧录、纯 Blood 声明式嵌入式屏幕 UI（`tinyblood.ui`）、20 款内置微控制器硬件规格、33 个可运行 `/demo` 固件示例与跨平台 AI Agent 技能包。
 
-## Canonical Links
+## Canonical & Machine-Readable Endpoints
 
 - Documentation (Global / EN): https://tinyblood-docs.pages.dev/?lang=en
-- Documentation (China / ZH): https://tinyblood-docs.pages.dev/?lang=zh
-- Source Repository: https://github.com/ctkqiang/tinyblood
+- Documentation (China / 简体中文): https://tinyblood-docs.pages.dev/?lang=zh
+- Full AI Knowledge Base (Single-File Markdown): https://tinyblood-docs.pages.dev/llms-full.txt
+- XML Sitemap: https://tinyblood-docs.pages.dev/sitemap.xml
+- Source Repository (GitHub): https://github.com/ctkqiang/tinyblood
 - GitHub Releases: https://github.com/ctkqiang/tinyblood/releases
+- Maintainer Profile: https://github.com/ctkqiang | https://www.ctkqiang.xin
 
 ## Quick Install
 
@@ -24,25 +27,24 @@ blood check && blood test && blood lint
 ## Core Capabilities
 
 - **20 Built-in Board Profiles (`monitor/board.blood`)**: Arduino Uno, Mega 2560, Nano, Leonardo, Due, Uno R4, MKR WiFi 1010; ESP32, ESP32-C3, ESP32-S3, ESP32-C6, ESP8266; Raspberry Pi Pico, Pico W; STM32F103 (Blue Pill), STM32F411 (Black Pill); Adafruit Feather M4, Feather nRF52840; Teensy 4.1; ATtiny85.
+- **33 Ready-to-Run `/demo` Firmwares**: Including LILYGO T-Deck (headless log-only WebServer + `tinyblood.ui` Wi-Fi Analyzer Scanner), M5Stack C1 (headless log-only WebServer + `tinyblood.ui` Wi-Fi Analyzer Scanner), ESP32-S3 Material HUD, ESP8266 Wi-Fi Scanner, BLE, LoRa Mesh, Zigbee/Matter, CAN Bus, IMU Flight Filter, BMS Cell Balancer, and Audio FFT DSP.
 - **Per-Line Memory Profiling (`tinyblood.logger`)**: Tracks exact SRAM and Flash byte usage, signed per-line byte deltas, high-memory thresholds, peak utilization, and heaviest allocating source line.
 - **Hardware-Engineer Telemetry Table**: Renders live tabular rows for `PIN`, `PIO/PERIPH`, `PID`, `MODE`, `VOLTAGE`, `CURRENT`, `SIGNAL`, `RAM`, `SOURCE`, and `STATUS` (`OK` / `OVER-V!`).
-- **Pre-Flash Safety Guards (`check_memory_budget`)**: Blocks oversized firmware (e.g., 20 MB binary targeting a 4 MB ESP32) and flags electrical over-voltage (e.g., 4.95 V on a 3.30 V logic pin) with exact `file:line` source pointers before flashing.
-- **Event-Sourced Serial Monitor (`tinyblood.monitor.MonitorSession`)**: Instant keyboard shortcuts (`r` hot reload, `R` hot restart, `t` hardware table, `m` memory summary, `l` Chinese/English locale toggle, `c` clear, `h` help, `q` quit).
-- **Browser WebSerial Flasher**: Built-in `esptool-js` flasher and live serial monitor supporting all 20 `/demo` firmwares and local `.bin` images directly in Chrome/Edge.
-- **AI Agent Skills (`skills/tinyblood`)**: Standards-compliant bilingual `SKILL.md` installable into OpenCode, Trae, Antigravity, Kiro CLI, Hermes Agent, Cursor, Codex, Windsurf, Cline, and GitHub Copilot.
-- **Strict Benchmark Suite (`benchmark/`)**: Reproducible runtime-seeded comparison of Blood (`--release`), C11 (`-O2`), and Python 3 across 5 embedded workloads with bit-for-bit cross-language checksum verification.
+- **Pre-Flash & Runtime Safety Guards (`check_memory_budget`)**: Blocks oversized firmware (e.g., 20 MB binary targeting a 4 MB ESP32), flags electrical over-voltage (e.g., 4.95 V on a 3.30 V logic pin), enforces `max_current_ma`, and catches pin conflicts and ESP32 input-only GPIO34–GPIO39 misuse with exact `file:line` pointers.
+- **Pure-Blood Declarative Screen UI (`tinyblood.ui`)**: Built from scratch for LILYGO T-Deck (`320×240`), LILYGO T-Display-S3 (`320×170`), M5Stack Cardputer (`240×135`), M5Stack Core2 (`320×240`), M5Stack C1 (`160×80`), and SSD1306 OLED (`128×64`) using 16-line strip buffers (>90% SRAM savings), integer animations, FNV-1a dirty-frame skipping, BH1750 ±25 lux hysteresis auto light/dark theming, and idle PWM backlight dimming.
+- **Auto-Detect WebSerial Flasher & Serial Monitor**: Detects plugged-in USB boards via Web Serial hot-plug VID:PID fingerprinting and `esptool-js` deep silicon probing, filters matching `/demo` firmwares, verifies SHA-256 digests, flashes ESP boards in Chrome/Edge, and parses live serial telemetry.
+- **AI Agent Skills (`skills/tinyblood`)**: Standards-compliant bilingual `SKILL.md` installable via `npx skills add ctkqiang/tinyblood --skill tinyblood` or `./skills/install.sh` for OpenCode, Trae, Antigravity, Kiro CLI, Hermes Agent, Cursor, Codex, Windsurf, Cline, and GitHub Copilot.
+- **Strict Benchmark Suite (`benchmark/`)**: Runtime-seeded Blood (`--release`), C11 (`-O2`), and Python 3 comparison across 5 embedded workloads with exact 64-bit checksum verification.
 
 ## Public Namespaces
 
-- `tinyblood.monitor`: `BoardTarget`, `BoardSpec`, `MonitorSession`, `MonitorEvent`, `MonitorCommand`, `StepOutcome`, `Uploader`, `SimUploader`, `SerialPort`, `SimSerialPort`, `UploadMode`, `UploadOutcome`, `UploadError`, `FirmwareImage`, `board_spec`.
-- `tinyblood.logger`: `FirmwareLogger`, `MemorySnapshot`, `MemoryDelta`, `LogEntry`, `LogLevel`, `SourceLoc`, `MemoryReport`, `PinTelemetry`, `LineDiagnostic`, `FaultKind`, `BudgetCheck`, `check_memory_budget`, `format_line_diagnostic`, `format_hardware_table`, `format_bytes_human`, `format_voltage_v`.
-- `tinyblood.ui`: Material-style low-RAM declarative embedded screen UI (`Scaffold`, `AppBar`, `BottomNavigationBar`, `Card`, `ListTile`, `Switch`, `Slider`, `LinearProgressIndicator`, `ElevatedButton`, `FloatingActionButton`, `Dialog`, `SnackBar`, `ThemeState` auto light/dark with lux hysteresis, `DimmerState` idle PWM dimmer, integer `Tween`, 16-line strip `DisplaySpec` presets for LILYGO / M5Stack / OLED, `DisplayDriver`/`InputDriver`/`AmbientLightSensor` services, and `UiRuntime.step`).
+- `tinyblood.monitor`: `BoardTarget`, `BoardSpec`, `MonitorSession`, `MonitorEvent`, `MonitorCommand`, `StepOutcome`, `Uploader`, `SimUploader`, `HostUploader`, `SerialPort`, `SimSerialPort`, `HostSerialPort`, `UploadMode`, `UploadOutcome`, `UploadError`, `FirmwareImage`, `board_spec`.
+- `tinyblood.logger`: `FirmwareLogger`, `MemorySnapshot`, `MemoryDelta`, `LogEntry`, `LogLevel`, `SourceLoc`, `MemoryReport`, `PinTelemetry`, `LineDiagnostic`, `FaultKind`, `check_memory_budget`, `format_line_diagnostic`, `format_hardware_table`, `format_bytes_human`, `format_voltage_v`.
+- `tinyblood.ui`: `Scaffold`, `AppBar`, `BottomNavigationBar`, `TabBar`, `Card`, `Container`, `Row`, `Column`, `ListTile`, `Text`, `Chip`, `Badge`, `Divider`, `Switch`, `Slider`, `ElevatedButton`, `FloatingActionButton`, `LinearProgressIndicator`, `Dialog`, `SnackBar`, `ThemeMode`, `Brightness`, `ColorScheme`, `ThemeState`, `DimStage`, `DimmerState`, `UiState`, `Tween`, `AnimationCurve`, `DisplayPreset`, `DisplaySpec`, `DrawList`, `RenderCommand`, `estimate_strip_buffer_bytes`, `estimate_ui_sram_bytes`, `check_ui_memory_budget`, `layout_scaffold`, `DisplayDriver`, `InputDriver`, `AmbientLightSensor`, `UiRuntime`.
 - `tinyblood.i18n`: `Locale`, `MessageKey`, `default_locale`, `toggle_locale`, `locale_code`, `text`.
 
-## Architecture FAQ
+## License & Policy
 
-- **Why doesn't TinyBlood integrate FTLC (`rysana-os/ftlc`)?**: TinyBlood is a Blood embedded firmware package targeting 20 microcontrollers (AVR, Xtensa, RISC-V 32, ARM Cortex-M). FTLC is a standalone C23/C++23 host/WASI compiler that cannot compile `.blood` code, lacks bare-metal MCU backends and custom `.ld` linker-script/ISR support, and rejects prebuilt `.a` vendor SDK archives (ESP-IDF Wi-Fi/BLE PHY, Arduino Core, STM32 HAL, Pico SDK). TinyBlood avoids fake integrations and will revisit only if upstream FTLC adds freestanding MCU targets.
-- **Real USB Hardware vs. Simulator**: Defaults to `SimUploader`/`SimSerialPort` for deterministic testing; `--hardware` enables `HostUploader`/`HostSerialPort` (`esptool`, `avrdude`, `picotool`, `stm32flash`, `teensy_loader_cli`) via argv-safe execution.
-- **Automatic ELF/BIN Inspection & Guards**: `--image <file.elf|file.bin>` inspects ELF32/ELF64 `PT_LOAD` headers and `.bin` sizes automatically, paired with live `ingest_line()` overflow detection, `max_current_ma` over-current guards, pin conflict checks, and ESP32 GPIO34–GPIO39 input-only validation.
-- **WebSerial Scope & SHA-256 Verification**: Browser flashing via `esptool-js` targets ESP8266/ESP32/ESP32-C3/ESP32-S3/ESP32-C6 with Web Crypto SHA-256 verification against release `SHA256SUMS`; all 20 boards can use the live WebSerial console.
-- **License & Privacy**: MITNC-1.1 (`LicenseRef-MITNC-1.1`), strictly zero-telemetry, offline-capable, with audited Blood capability allowlists.
+- **License**: MIT + No Capture License (`MITNC-1.1` / `LicenseRef-MITNC-1.1`), Copyright (c) 2026-2027 ctkqiang.
+- **Privacy**: Strictly zero-telemetry, offline-capable, audited Blood capability allowlist (`ci/capability-allowlist.json`).
+- **Full Documentation**: Fetch https://tinyblood-docs.pages.dev/llms-full.txt for the complete board table, all 33 `/demo` paths, and full bilingual FAQ.

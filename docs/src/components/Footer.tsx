@@ -146,6 +146,12 @@ export function Footer({ locale }: FooterProps) {
                   {m.footerLlms}
                 </a>
                 <a
+                  href="./llms-full.txt"
+                  className="transition-colors hover:text-foreground"
+                >
+                  {locale === "zh" ? "完整 AI 文档 (llms-full.txt)" : "Full AI Docs (llms-full.txt)"}
+                </a>
+                <a
                   href="./sitemap.xml"
                   className="transition-colors hover:text-foreground"
                 >

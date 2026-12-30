@@ -1,0 +1,160 @@
+# TinyBlood — Complete AI & Search Knowledge Base (EN + 简体中文)
+
+- Official Website (Global / EN): https://tinyblood-docs.pages.dev/?lang=en
+- Official Website (China / 简体中文): https://tinyblood-docs.pages.dev/?lang=zh
+- Concise Index: https://tinyblood-docs.pages.dev/llms.txt
+- Source Repository: https://github.com/ctkqiang/tinyblood
+- Releases: https://github.com/ctkqiang/tinyblood/releases
+- License: MIT + No Capture License (MITNC-1.1 / LicenseRef-MITNC-1.1)
+- Author / Maintainer: Cheng Tze Keong (哪吒网络安全的钟智强 / @ctkqiang) — https://github.com/ctkqiang | https://www.ctkqiang.xin | johnmelodymel@qq.com
+
+---
+
+## 1. Overview / 项目简介
+
+TinyBlood is an open-source embedded firmware engineering package written in pure Blood (`package.blood` + `.blood` files). Developers install a single Blood package with zero manual LLVM or Arduino IDE configuration to get:
+
+1. Exact hardware guard specifications for **20 microcontrollers** (`monitor/board.blood`).
+2. **Per-line SRAM and Flash byte-delta memory profiling** (`logger/logger.blood`, `logger/memory.blood`).
+3. **Hardware-engineer real-time telemetry tables** (`PIN`, `PIO/PERIPH`, `PID`, `MODE`, `VOLTAGE`, `CURRENT`, `SIGNAL`, `RAM`, `SOURCE`, `STATUS`).
+4. **Pre-flash & live runtime safety guards** blocking Flash/SRAM overflows, over-voltage (`OVER-V!`), over-current (`max_current_ma`), pin conflicts, and ESP32 input-only GPIO34–GPIO39 misuse with exact `file:line` diagnostics.
+5. **Event-sourced serial monitor** (`MonitorSession`) with keyboard hot reload (`r`), hot restart (`R`), hardware table (`t`), memory summary (`m`), pause/resume (`p`), Chinese/English locale toggle (`l`), JSON/CSV export, and deterministic replay.
+6. **Pure-Blood Material-style declarative screen UI (`tinyblood.ui`)** using 16-line strip buffers (>90% SRAM savings vs. full framebuffers), fixed-point integer animations, FNV-1a dirty-frame skipping, BH1750 ±25 lux hysteresis auto Light/Dark theming, and idle PWM backlight dimming.
+7. **USB Auto-Detect WebSerial Flasher & Live Serial Workbench** in Chrome/Edge (`esptool-js`) with hot-plug VID:PID fingerprinting, deep ESP chip probing, SHA-256 verification, and real-time parsed serial telemetry.
+8. **33 ready-to-run `/demo` firmwares**, deterministic host-runnable Blood tests (`blood test`), and bilingual **AI Agent Skills** (`skills/tinyblood`).
+
+TinyBlood 是面向 Blood 编程语言的开源嵌入式固件开发包。无需手动配置 LLVM 或 Arduino IDE，单包安装即可获得 20 款主流微控制器的精确硬件防护基线、逐行 SRAM/Flash 内存增量分析、硬件工程师实时电压/电流/PIO/PID 表格、烧录前溢出与 3.3V/5V 过压源码级拦截、纯 Blood 声明式屏幕 UI（`tinyblood.ui`）、浏览器 WebSerial 即插即识别一键烧录与 33 个开箱即用的 `/demo` 固件示例。
+
+---
+
+## 2. Quick Start / 快速上手
+
+```bash
+blood new my-firmware
+cd my-firmware
+blood pkg add github:ctkqiang/tinyblood@v0.1.0
+blood pkg lock
+blood check && blood test && blood lint
+```
+
+Run any built-in demo locally without hardware attached:
+
+```bash
+blood run tinyblood.demo.esp8266_wifi_scanner.main
+blood run tinyblood.demo.lilygo_tdeck_webserver_log.main
+blood run tinyblood.demo.lilygo_tdeck_wifi_analyzer_ui.main
+blood run tinyblood.demo.m5stack_c1_webserver_log.main
+blood run tinyblood.demo.m5stack_c1_wifi_analyzer_ui.main
+blood run tinyblood.demo.esp32_s3_material_hud.main
+```
+
+Install TinyBlood AI Agent Skills into OpenCode, Trae, Antigravity, Kiro CLI, Hermes Agent, Cursor, Codex, Windsurf, Cline, or GitHub Copilot:
+
+```bash
+npx skills add ctkqiang/tinyblood --skill tinyblood
+./skills/install.sh --harness opencode
+```
+
+---
+
+## 3. Built-in 20 Microcontrollers (`monitor/board.blood`)
+
+| BoardTarget | Board Name | Arch | SRAM | Flash | Logic Voltage | Max Pin Current | Default Baud |
+| :--- | :--- | :--- | :--- | :--- | :--- | :--- | :--- |
+| `.ArduinoUno` | Arduino Uno R3 | avr | 2 KB | 32 KB | 5.00 V | 40 mA | 9600 |
+| `.ArduinoMega` | Arduino Mega 2560 | avr | 8 KB | 256 KB | 5.00 V | 40 mA | 115200 |
+| `.ArduinoNano` | Arduino Nano | avr | 2 KB | 32 KB | 5.00 V | 40 mA | 9600 |
+| `.ArduinoLeonardo` | Arduino Leonardo | avr | 2.5 KB | 32 KB | 5.00 V | 40 mA | 115200 |
+| `.ArduinoDue` | Arduino Due | arm-m3 | 96 KB | 512 KB | 3.30 V | 15 mA | 115200 |
+| `.ArduinoUnoR4` | Arduino Uno R4 | arm-m4 | 32 KB | 256 KB | 5.00 V | 8 mA | 115200 |
+| `.ArduinoMkrWifi1010` | Arduino MKR WiFi 1010 | arm-m0+ | 32 KB | 256 KB | 3.30 V | 7 mA | 115200 |
+| `.Esp32` | ESP32 (incl. M5Stack C1 / Core) | xtensa32 | 520 KB | 4 MB | 3.30 V | 40 mA | 115200 |
+| `.Esp32C3` | ESP32-C3 | riscv32 | 400 KB | 4 MB | 3.30 V | 40 mA | 115200 |
+| `.Esp32S3` | ESP32-S3 (incl. LILYGO T-Deck / T-Display-S3) | xtensa32s3 | 512 KB | 4 MB | 3.30 V | 40 mA | 115200 |
+| `.Esp32C6` | ESP32-C6 | riscv32 | 512 KB | 4 MB | 3.30 V | 40 mA | 115200 |
+| `.Esp8266` | ESP8266 NodeMCU | xtensa106 | 80 KB | 4 MB | 3.30 V | 12 mA | 115200 |
+| `.RaspberryPiPico` | Raspberry Pi Pico (RP2040) | arm-m0+ | 264 KB | 2 MB | 3.30 V | 12 mA | 115200 |
+| `.RaspberryPiPicoW` | Raspberry Pi Pico W | arm-m0+ | 264 KB | 2 MB | 3.30 V | 12 mA | 115200 |
+| `.Stm32F103` | STM32F103 Blue Pill | arm-m3 | 20 KB | 64 KB | 3.30 V | 25 mA | 115200 |
+| `.Stm32F411` | STM32F411 Black Pill | arm-m4 | 128 KB | 512 KB | 3.30 V | 25 mA | 115200 |
+| `.AdafruitFeather` | Adafruit Feather M4 | arm-m4 | 192 KB | 512 KB | 3.30 V | 7 mA | 115200 |
+| `.AdafruitFeatherNrf52840` | Adafruit Feather nRF52840 | arm-m4 | 256 KB | 1 MB | 3.30 V | 15 mA | 115200 |
+| `.Teensy41` | Teensy 4.1 | arm-m7 | 1 MB | 8 MB | 3.30 V | 10 mA | 115200 |
+| `.Attiny85` | ATtiny85 | avr | 512 B | 8 KB | 5.00 V | 40 mA | 9600 |
+
+---
+
+## 4. Embedded Screen UI Module (`tinyblood.ui`)
+
+Built from scratch in pure Blood with zero third-party UI runtime:
+
+- **Display Presets (`DisplaySpec.from_preset`)**:
+  - `.LilygoTDeck`: LILYGO T-Deck ST7789 `320×240` RGB565 (`10,240 B` 16-line strip buffer)
+  - `.LilygoTDisplayS3`: LILYGO T-Display-S3 ST7789 `320×170` RGB565 (`10,240 B` strip buffer)
+  - `.M5StackCardputer`: M5Stack Cardputer ST7789V2 `240×135` RGB565 (`7,680 B` strip buffer)
+  - `.M5StackCore2`: M5Stack Core2 ILI9342C `320×240` RGB565 (`10,240 B` strip buffer)
+  - `.M5StackC1`: M5Stack C1 / M5StickC ST7735S `160×80` RGB565 (`5,120 B` strip buffer)
+  - `.Ssd1306Oled`: SSD1306 I2C OLED `128×64` 1-bit monochrome (`1,024 B` buffer)
+- **Components**: `Scaffold`, `AppBar`, `BottomNavigationBar`, `TabBar`, `Card`, `Container`, `Row`, `Column`, `ListTile`, `Text`, `Chip`, `Badge`, `Divider`, `Switch`, `Slider`, `ElevatedButton`, `FloatingActionButton`, `LinearProgressIndicator`, `Dialog`, `SnackBar`.
+- **Automatic Theme & Power Management**:
+  - `ThemeState.resolve(lux, rtc_hour)` with ±25 lux hysteresis (no threshold flicker) and RTC fallback.
+  - `DimmerState` (`Active -> Dimmed -> SleepOff`) with integer PWM fade and `on_activity()` wake-on-input.
+  - `UiRuntime.step()` computes wrapping FNV-1a hashes over `DrawList` to skip unchanged frames and minimize SPI/I2C bus traffic.
+  - `check_ui_memory_budget()` validates total firmware + UI SRAM against the target board before flashing.
+
+---
+
+## 5. All 33 Official `/demo` Firmwares
+
+- `demo/lilygo_tdeck_webserver_log.blood` — LILYGO T-Deck headless HTTP WebServer (no UI, pure serial logs + SRAM byte deltas)
+- `demo/lilygo_tdeck_wifi_analyzer_ui.blood` — LILYGO T-Deck 2.4GHz Wi-Fi Analyzer Scanner with `tinyblood.ui` (320×240 ST7789 + QWERTY/trackball)
+- `demo/m5stack_c1_webserver_log.blood` — M5Stack C1 / M5StickC headless HTTP WebServer (no UI, AXP192 LCD off, pure serial logs)
+- `demo/m5stack_c1_wifi_analyzer_ui.blood` — M5Stack C1 / M5StickC Wi-Fi Analyzer Scanner with `tinyblood.ui` (160×80 ST7735S, 5 KB strip buffer)
+- `demo/esp32_s3_material_hud.blood` — ESP32-S3 Material Screen HUD with auto Light/Dark theme, idle PWM dimming, and over-voltage Dialog
+- `demo/esp8266_wifi_scanner.blood` — ESP8266 2.4GHz Wi-Fi Scanner
+- `demo/esp8266_ir_ac_blaster.blood` — ESP8266 38kHz NEC Infrared AC Blaster
+- `demo/esp32_ble_beacon_scanner.blood` — ESP32 BLE 4.2 Beacon Scanner
+- `demo/esp32_lora_mesh_node.blood` — ESP32 SX1262 LoRa 915MHz Mesh Node
+- `demo/esp32_c3_pwm_motor_pid.blood` — ESP32-C3 RISC-V 20kHz PWM Motor PID Loop
+- `demo/esp32_c3_oled_i2c_weather.blood` — ESP32-C3 SSD1306 OLED + BME280 Weather Station
+- `demo/esp32_s3_camera_edge_infer.blood` — ESP32-S3 QVGA Camera & INT8 Edge Inference
+- `demo/esp32_s3_i2s_voice_wake.blood` — ESP32-S3 I2S MEMS Microphone Offline Voice Wake
+- `demo/esp32_c6_zigbee_smart_plug.blood` — ESP32-C6 IEEE 802.15.4 Zigbee Smart Power Plug
+- `demo/esp32_c6_matter_thermostat.blood` — ESP32-C6 Thread/Matter Smart Thermostat
+- `demo/arduino_uno_blink_relay.blood` — Arduino Uno Traffic LED & Relay (2 KB SRAM)
+- `demo/arduino_uno_modbus_rs485.blood` — Arduino Uno Modbus RTU RS-485 Node
+- `demo/arduino_mega_cnc_stepper.blood` — Arduino Mega 2560 4-Axis CNC Stepper Controller
+- `demo/arduino_nano_ultrasonic_radar.blood` — Arduino Nano HC-SR04 Ultrasonic Radar
+- `demo/arduino_leonardo_usb_macropad.blood` — Arduino Leonardo USB-HID Macropad
+- `demo/arduino_due_dac_waveform.blood` — Arduino Due Dual 12-Bit DAC Waveform Synth
+- `demo/arduino_uno_r4_led_matrix.blood` — Arduino Uno R4 12×8 LED Matrix & CAN Bus
+- `demo/arduino_mkr_wifi1010_mqtt_env.blood` — Arduino MKR WiFi 1010 MQTT Environment Node
+- `demo/raspberry_pi_pico_pio_neopixel.blood` — Raspberry Pi Pico PIO0 WS2812 NeoPixel Driver
+- `demo/raspberry_pi_pico_rotary_hid_deck.blood` — Raspberry Pi Pico PIO Rotary Encoder USB HID Deck
+- `demo/raspberry_pi_pico_w_http_telemetry.blood` — Raspberry Pi Pico W HTTP Telemetry Station
+- `demo/stm32f103_can_bus_sniffer.blood` — STM32F103 Blue Pill 500kbps OBD-II CAN Sniffer
+- `demo/stm32f411_imu_flight_filter.blood` — STM32F411 Black Pill 250Hz IMU Flight Filter
+- `demo/stm32f411_bms_cell_balancer.blood` — STM32F411 4S LiFePO4 BMS Cell Balancer
+- `demo/adafruit_feather_m4_audio_synth.blood` — Adafruit Feather M4 44.1kHz DAC Audio Synth
+- `demo/adafruit_feather_nrf52840_ble_hr.blood` — Adafruit Feather nRF52840 BLE 5.0 Heart Rate Monitor
+- `demo/teensy41_dsp_audio_fft.blood` — Teensy 4.1 1024-Point Real-Time Audio FFT DSP
+- `demo/attiny85_sleep_thermometer.blood` — ATtiny85 Watchdog Sleep Thermometer (192 B SRAM)
+
+---
+
+## 6. Frequently Asked Questions (EN + 中文)
+
+### Q: Why doesn't TinyBlood integrate FTLC (`rysana-os/ftlc`)? / 为什么暂不集成 FTLC？
+TinyBlood is a Blood language firmware package targeting 20 bare-metal MCUs (AVR, Xtensa, RISC-V 32, ARM Cortex-M). FTLC is a standalone C23/C++23 host/WASI compiler that cannot compile `.blood`, has no bare-metal MCU codegen or `.ld` linker-script/ISR ABI support, and rejects vendor `.a` archives (ESP-IDF, Arduino Core, STM32 HAL, Pico SDK). TinyBlood refuses fake integrations and will revisit only if upstream FTLC adds freestanding MCU targets.
+
+### Q: Can TinyBlood flash real USB hardware or only simulate? / 支持真实 USB 硬件还是只能模拟？
+Both. Default `SimUploader`/`SimSerialPort` enable hardware-free deterministic tests; `--hardware` enables argv-safe `HostUploader`/`HostSerialPort` (`esptool`, `avrdude`, `picotool`, `stm32flash`, `teensy_loader_cli`). In the browser (`#flasher`), WebSerial auto-detects plugged-in USB boards via VID:PID hot-plug events and `esptool-js` silicon probing.
+
+### Q: How does `tinyblood.ui` fit in tiny MCU SRAM? / 屏幕 UI 如何适配小内存单片机？
+16-line RGB565 strip buffers use only 5–10 KB instead of 150 KB full framebuffers (>90% SRAM saved), animations use pure integers (no FPU needed), unchanged frames are skipped via FNV-1a hashing, and `check_ui_memory_budget()` blocks undersized boards (such as ATtiny85's 512 B SRAM) before flashing.
+
+### Q: Are the Blood vs. C vs. Python benchmarks real? / 基准测试数据真实吗？
+Yes. All 5 workloads in `benchmark/` are runtime-seeded (`--seed`), protected against constant folding, and verified for bit-for-bit 64-bit checksum parity across Blood (`--release`), C11 (`-O2`), and Python 3 (`make bench` / `make bench-quick`).
+
+### Q: What license and privacy policy does TinyBlood follow? / 许可协议与隐私政策是什么？
+TinyBlood is licensed under MIT + No Capture License (`MITNC-1.1` / `LicenseRef-MITNC-1.1`) with strict zero-telemetry (no analytics, no phone-home, fully offline-capable) and an audited Blood capability allowlist (`ci/capability-allowlist.json`).
