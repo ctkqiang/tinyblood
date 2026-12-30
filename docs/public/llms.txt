@@ -37,3 +37,11 @@ blood check && blood test && blood lint
 - `tinyblood.monitor`: `BoardTarget`, `BoardSpec`, `MonitorSession`, `MonitorEvent`, `MonitorCommand`, `StepOutcome`, `Uploader`, `SimUploader`, `SerialPort`, `SimSerialPort`, `UploadMode`, `UploadOutcome`, `UploadError`, `FirmwareImage`, `board_spec`.
 - `tinyblood.logger`: `FirmwareLogger`, `MemorySnapshot`, `MemoryDelta`, `LogEntry`, `LogLevel`, `SourceLoc`, `MemoryReport`, `PinTelemetry`, `LineDiagnostic`, `FaultKind`, `BudgetCheck`, `check_memory_budget`, `format_line_diagnostic`, `format_hardware_table`, `format_bytes_human`, `format_voltage_v`.
 - `tinyblood.i18n`: `Locale`, `MessageKey`, `default_locale`, `toggle_locale`, `locale_code`, `text`.
+
+## Architecture FAQ
+
+- **Why doesn't TinyBlood integrate FTLC (`rysana-os/ftlc`)?**: TinyBlood is a Blood embedded firmware package targeting 20 microcontrollers (AVR, Xtensa, RISC-V 32, ARM Cortex-M). FTLC is a standalone C23/C++23 host/WASI compiler that cannot compile `.blood` code, lacks bare-metal MCU backends and custom `.ld` linker-script/ISR support, and rejects prebuilt `.a` vendor SDK archives (ESP-IDF Wi-Fi/BLE PHY, Arduino Core, STM32 HAL, Pico SDK). TinyBlood avoids fake integrations and will revisit only if upstream FTLC adds freestanding MCU targets.
+- **Real USB Hardware vs. Simulator**: Defaults to `SimUploader`/`SimSerialPort` for deterministic testing; `--hardware` enables `HostUploader`/`HostSerialPort` (`esptool`, `avrdude`, `picotool`, `stm32flash`, `teensy_loader_cli`) via argv-safe execution.
+- **Automatic ELF/BIN Inspection & Guards**: `--image <file.elf|file.bin>` inspects ELF32/ELF64 `PT_LOAD` headers and `.bin` sizes automatically, paired with live `ingest_line()` overflow detection, `max_current_ma` over-current guards, pin conflict checks, and ESP32 GPIO34–GPIO39 input-only validation.
+- **WebSerial Scope & SHA-256 Verification**: Browser flashing via `esptool-js` targets ESP8266/ESP32/ESP32-C3/ESP32-S3/ESP32-C6 with Web Crypto SHA-256 verification against release `SHA256SUMS`; all 20 boards can use the live WebSerial console.
+- **License & Privacy**: GNU GPL-3.0, strictly zero-telemetry, offline-capable, with audited Blood capability allowlists.

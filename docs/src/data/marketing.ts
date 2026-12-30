@@ -39,12 +39,19 @@ export interface ComparisonRow {
   platformioEn: string;
 }
 
+export type FaqCategory = "architecture" | "hardware" | "workflow" | "ecosystem";
+
 export interface FaqItem {
   id: string;
+  category: FaqCategory;
+  badgeZh?: string;
+  badgeEn?: string;
   qZh: string;
   qEn: string;
   aZh: string;
   aEn: string;
+  pointsZh?: string[];
+  pointsEn?: string[];
 }
 
 export const HERO_METRICS: MetricHighlight[] = [
@@ -224,14 +231,78 @@ export const COMPARISON_ROWS: ComparisonRow[] = [
 
 export const FAQ_ITEMS: FaqItem[] = [
   {
+    id: "faq-ftlc",
+    category: "architecture",
+    badgeZh: "近期高频 · 架构决策",
+    badgeEn: "Recent · Architecture",
+    qZh: "为什么 TinyBlood 目前不集成 FTLC（Faster Than Light Compiler）？",
+    qEn: "Why doesn't TinyBlood integrate FTLC (Faster Than Light Compiler)?",
+    aZh: "社区近期经常问到 TinyBlood 是否会接入 FTLC（rysana-os/ftlc）。我们严格核对过 FTLC 的架构与目标平台：基于零膨胀与工程诚实原则，在 FTLC 真正支持裸机微控制器之前，TinyBlood 核心不会强行集成它。",
+    aEn: "Developers frequently ask whether TinyBlood will integrate FTLC (rysana-os/ftlc). After auditing FTLC's compiler model and target backends, we intentionally keep it out of TinyBlood's firmware core to uphold zero bloat and engineering honesty until upstream adds bare-metal MCU support.",
+    pointsZh: [
+      "抽象层不同：TinyBlood 是面向 Blood 语言的嵌入式固件开发包，由 blood 工具链编译；FTLC 是独立的 C23/C++23 编译器，无法编译 .blood 源码，也不是 Blood 的后端。",
+      "缺少裸机 MCU 目标后端：TinyBlood 面向 AVR、Xtensa、RISC-V 32 与 ARM Cortex-M 共 20 款开发板；FTLC 目前仅面向宿主机与 WASI（x86-64 Linux、实验性 ARM64 与 WASI），缺乏微控制器代码生成、自定义 .ld 链接脚本控制与 ISR 中断 ABI 支持。",
+      "封闭式编译模型不兼容厂商 SDK：FTLC 刻意不支持链接预编译静态库（.a），而 ESP-IDF（Wi-Fi/BLE PHY 二进制库）、Arduino Core、STM32 HAL 与 Pico SDK 均强依赖厂商 .a 静态库与 newlib-nano。",
+      "拒绝虚假适配：强行包装一个无法真正烧录微控制器的宿主机编译器只会引入无效代码与误导性承诺；未来若上游 FTLC 正式支持裸机 MCU 后端与链接脚本，我们会重新评估接入。",
+    ],
+    pointsEn: [
+      "Wrong abstraction layer: TinyBlood is an embedded firmware package written in Blood and compiled by the blood toolchain. FTLC is a standalone C23/C++23 compiler—it cannot compile .blood code and is not a Blood compiler backend.",
+      "Zero bare-metal MCU backends: TinyBlood targets 20 microcontrollers across AVR, Xtensa, RISC-V 32, and ARM Cortex-M. FTLC currently targets host and WASI environments only (x86-64 Linux, experimental ARM64, x64 Windows, WASI) with no MCU codegen, custom .ld linker-script layouts, or interrupt/ISR ABI support.",
+      "Closed-world linking breaks vendor SDKs: FTLC intentionally rejects prebuilt static archives (.a) in favor of whole-program source builds with its own runtime. Real ESP-IDF (Wi-Fi/BLE PHY blobs), Arduino Core, STM32 HAL, and Pico SDK builds depend on vendor .a archives and newlib-nano.",
+      "Zero-bloat honesty: Bolting on an experimental host-only compiler just because it is trending would add maintenance overhead and mislead hardware engineers. We will revisit integration only if upstream FTLC adds freestanding bare-metal MCU targets and linker-script support.",
+    ],
+  },
+  {
     id: "faq-what-is-tinyblood",
+    category: "architecture",
     qZh: "TinyBlood 是什么？它和 TinyGo、Arduino IDE 或 PlatformIO 有什么区别？",
     qEn: "What is TinyBlood, and how does it differ from TinyGo, Arduino IDE, or PlatformIO?",
     aZh: "TinyBlood 是面向 Blood 编程语言的嵌入式固件包。与传统工具仅在编译结束显示总容量不同，TinyBlood 将逐行 SRAM/Flash 内存变化、硬件工程师引脚电压/PIO/PID 实时表格、烧录前容量溢出与过压拦截，以及按键热重载/热重启全部整合在一个包里，且通过 Blood 的 service/layer 依赖注入在无真实开发板时也能跑完确定性测试。",
     aEn: "TinyBlood is an embedded firmware package built for the Blood programming language. Rather than only reporting final build size, TinyBlood unifies per-line SRAM/Flash byte deltas, hardware-engineer pin/voltage/PIO/PID live tables, pre-flash overflow and over-voltage guards, and keyboard hot-reload/restart inside one package—plus hardware-free deterministic testing via Blood service/layer DI.",
   },
   {
+    id: "faq-real-hardware-vs-sim",
+    category: "hardware",
+    badgeZh: "近期高频 · 真机与模拟",
+    badgeEn: "Recent · Hardware & Sim",
+    qZh: "TinyBlood 只能模拟运行，还是可以连接真实的 USB 开发板？",
+    qEn: "Can TinyBlood talk to real USB hardware, or is it only a simulator?",
+    aZh: "两者都原生支持，并通过 Blood 的 service / layer 边界严格解耦，让你在开发机与真机之间零改动切换。",
+    aEn: "Both are built in and cleanly separated through Blood's service / layer dependency boundary so the same firmware logic runs in tests and on real benches.",
+    pointsZh: [
+      "默认安全模拟层（SimUploader / SimSerialPort）：无需插板即可在本地或测试环境验证串口交互、内存预算与故障诊断，不会误刷设备。",
+      "真实硬件适配器（--hardware）：启用 HostUploader 与 HostSerialPort，通过无 Shell 注入的 argv 调用对应板型烧录工具（esptool、avrdude、picotool、stm32flash、teensy_loader_cli）并读写宿主串口。",
+      "自定义命令行参数：支持 --board、--port、--baud、--firmware、--image 与 --locale，换板换口无需修改源码重新编译。",
+    ],
+    pointsEn: [
+      "Safe simulator defaults (SimUploader / SimSerialPort): verify serial sessions, memory budgets, and fault diagnostics deterministically without physical hardware attached.",
+      "Real host hardware adapters (--hardware): switches to HostUploader and HostSerialPort, invoking each board's uploader (esptool, avrdude, picotool, stm32flash, teensy_loader_cli) via argv-safe execution with zero shell interpolation.",
+      "Zero-edit CLI targeting: pass --board, --port, --baud, --firmware, --image, and --locale directly from the command line without editing source files.",
+    ],
+  },
+  {
+    id: "faq-elf-auto-guard",
+    category: "hardware",
+    badgeZh: "内存与电气安全",
+    badgeEn: "Memory & Electrical",
+    qZh: "烧录前容量守卫必须手动填字节数吗？能不能直接解析真实 ELF 或 BIN 固件？",
+    qEn: "Do I have to enter Flash/SRAM byte counts manually, or can TinyBlood inspect real ELF/BIN binaries?",
+    aZh: "不需要手填。TinyBlood 内置了零外部依赖的 ELF32 / ELF64 与原始 .bin 镜像解析器，并同时在烧录前与运行时做双重拦截。",
+    aEn: "Manual byte counts are never required. TinyBlood ships a zero-dependency ELF32/ELF64 and raw .bin inspector paired with both pre-flash and live runtime guards.",
+    pointsZh: [
+      "ELF / BIN 自动解析（--image <file.elf|file.bin>）：自动解析 ELF 的 PT_LOAD 段，将可执行/只读段归类为 Flash 占用、可写段（PF_W）归类为 SRAM 占用，直接载入容量守卫。",
+      "运行时实时溢出检测：不仅烧录前拦截，ingest_line() 在运行日志流中一旦检测到 SRAM 或 Flash 突破开发板上限，也会立即发出 FaultDetected 诊断。",
+      "完整电气与引脚防护：除 3.3V/5V 过压（OVER-V!）外，还会校验单引脚电流上限（max_current_ma）、同引脚模式冲突，以及 ESP32 仅输入引脚（GPIO34–GPIO39）误配输出错误。",
+    ],
+    pointsEn: [
+      "Automatic ELF / BIN sizing (--image <file.elf|file.bin>): parses ELF32/ELF64 PT_LOAD headers to classify executable/read-only segments as Flash and writable (PF_W) segments as SRAM automatically.",
+      "Live runtime overflow guard: in addition to pre-flash checks, ingest_line() immediately raises a FaultDetected diagnostic whenever live SRAM or Flash usage exceeds board limits.",
+      "Electrical & pin capability checks: beyond 3.3V/5V over-voltage (OVER-V!), TinyBlood guards per-pin current limits (max_current_ma), duplicate pin-mode conflicts, and ESP32 input-only GPIO34–GPIO39 output misconfigurations.",
+    ],
+  },
+  {
     id: "faq-no-llvm",
+    category: "workflow",
     qZh: "开发者使用 TinyBlood 需要手动安装 LLVM 或 Arduino IDE 吗？",
     qEn: "Do developers need to manually install LLVM or the Arduino IDE?",
     aZh: "不需要。开发者只需安装 Blood CLI 并通过 blood pkg add github:ctkqiang/tinyblood@v0.1.0 引入包，即可在 macOS、Linux、Windows 上编写、类型检查、运行内置硬件模拟测试，或直接在本页面通过浏览器 WebSerial 烧录固件。",
@@ -239,6 +310,7 @@ export const FAQ_ITEMS: FaqItem[] = [
   },
   {
     id: "faq-boards",
+    category: "hardware",
     qZh: "目前内置支持哪些微控制器和开发板？",
     qEn: "Which microcontrollers and development boards are supported out of the box?",
     aZh: "monitor/board.blood 内置了 20 款常用开发板的精确硬件规格，涵盖 Arduino（Uno、Mega 2560、Nano、Leonardo、Due、Uno R4、MKR WiFi 1010）、ESP（ESP8266、ESP32、ESP32-C3、ESP32-S3、ESP32-C6）、Raspberry Pi Pico / Pico W、STM32F103 Blue Pill、STM32F411 Black Pill、Adafruit Feather M4 / nRF52840、Teensy 4.1 与 ATtiny85，并附带 20 个对应 /demo 示例。",
@@ -246,6 +318,7 @@ export const FAQ_ITEMS: FaqItem[] = [
   },
   {
     id: "faq-safety-guards",
+    category: "hardware",
     qZh: "烧录前内存溢出和引脚过压拦截具体如何保护硬件？",
     qEn: "How do the pre-flash memory overflow and pin over-voltage guards protect hardware?",
     aZh: "调用 stage_image() 与 check_memory_budget() 时，TinyBlood 会用目标板精确的 SRAM 与 Flash 上限进行预检——例如试图向 4MB Flash 的 ESP32 写入 20MB 模型权重会被立即拦截并指出 file:line 源码位置。调用 record_pin_telemetry() 时若检测到引脚电压超过逻辑耐压（例如 4.95V 接入 3.30V 引脚），系统立即标记 OVER-V! 并输出硬件安全诊断告警。",
@@ -253,17 +326,85 @@ export const FAQ_ITEMS: FaqItem[] = [
   },
   {
     id: "faq-webserial",
+    category: "workflow",
     qZh: "如何在浏览器里直接烧录固件并查看串口输出？",
     qEn: "How does browser WebSerial flashing and serial monitoring work?",
     aZh: "在 Chrome、Edge 或 Arc 浏览器中滚动到本页“WebSerial 烧录”区域，从 20 个官方 /demo 固件或本地 .bin 文件中选择镜像，连接 USB 数据线点击“安装并烧录固件”，内置的 esptool-js 会自动握手写入并在烧录完成后直接切入实时串口监视器。",
     aEn: "Open the WebSerial Flash section in Chrome, Edge, or Arc, pick any of the 20 official /demo firmwares or load a local .bin file, connect your board over USB, and click Install & Flash. Built-in esptool-js flashes the device and automatically transitions into the live serial monitor console.",
   },
   {
+    id: "faq-webserial-scope",
+    category: "workflow",
+    badgeZh: "烧录范围与完整性",
+    badgeEn: "Flash Scope & Integrity",
+    qZh: "浏览器 WebSerial 支持烧录全部 20 款板子吗？写入前会校验固件哈希吗？",
+    qEn: "Does browser WebSerial flash all 20 boards, and how is firmware integrity verified?",
+    aZh: "我们明确区分浏览器烧录协议与通用串口监视能力，不夸大浏览器端支持范围，并在写入芯片前强制校验镜像完整性。",
+    aEn: "We stay transparent about browser flashing protocols versus serial monitoring, and verify firmware integrity before writing bytes to flash.",
+    pointsZh: [
+      "浏览器一键烧录（esptool-js）：面向 ESP8266、ESP32、ESP32-C3、ESP32-S3 与 ESP32-C6，按芯片家族使用对应的正确 Flash 烧录偏移（如 ESP8266 为 0x0、ESP32 应用分区为 0x10000）。",
+      "SHA-256 烧录前校验：发布产物附带 SHA256SUMS 与清单摘要，浏览器在调用 Web Crypto 校验下载镜像 SHA-256 通过后才允许写入设备。",
+      "其他 15 款非 ESP 开发板：可直接使用页面内的 WebSerial 实时串口控制台查看日志与发送指令，固件烧录则通过 CLI 的 --hardware 模式调用 avrdude、picotool、stm32flash 或 teensy_loader_cli 完成。",
+    ],
+    pointsEn: [
+      "Browser flashing (esptool-js): targets ESP8266, ESP32, ESP32-C3, ESP32-S3, and ESP32-C6 using board-appropriate flash offsets (such as 0x0 for ESP8266 and 0x10000 for ESP32 app images).",
+      "Pre-flash SHA-256 verification: release bundles ship SHA256SUMS and manifest digests; the browser checks the downloaded binary with Web Crypto SHA-256 before flashing.",
+      "Other 15 non-ESP boards: use the same in-browser WebSerial console for live telemetry and serial I/O, and flash via the CLI --hardware mode using avrdude, picotool, stm32flash, or teensy_loader_cli.",
+    ],
+  },
+  {
+    id: "faq-benchmarks-real",
+    category: "architecture",
+    badgeZh: "性能与校验",
+    badgeEn: "Benchmarks & Parity",
+    qZh: "Blood / C / Python 基准测试数据是真的吗？会不会有编译器常量折叠作弊？",
+    qEn: "Are the Blood vs. C vs. Python benchmark numbers real, and how do you prevent compiler cheating?",
+    aZh: "所有基准都在 benchmark/ 下可一键复现（make bench / make bench-quick），严禁造假数据，并强制跨语言逐位核对结果。",
+    aEn: "Every number is reproducible locally from benchmark/ (make bench / make bench-quick), with strict anti-cheating safeguards and zero fabricated metrics.",
+    pointsZh: [
+      "反作弊设计：全部 5 项嵌入式负载均由运行时 --seed 驱动、使用防优化 sink，输出多轮采样的中位数（ns/op）与变异系数（CV%）。",
+      "5/5 跨语言 Checksum 严格一致：Blood (--release)、Clang/GCC (-O2) 与 Python 3 必须产出完全一致的 64 位校验和并与 benchmark/baseline.json 核对，任何不一致直接判定失败。",
+      "诚实呈现优劣：在 Apple M2 实测中，Blood 在开发板查询、安全守卫、日志记录与事件管道 4 项负载上优于 C11 -O2（并领先 Python 4.6×–57×），而在高强度字符串拼接的硬件表格渲染上 C11 -O2 更快（~2.35 µs vs ~3.77 µs）。",
+    ],
+    pointsEn: [
+      "Anti-folding methodology: all 5 embedded workloads take a runtime --seed, feed volatile/blackhole sinks, and report multi-sample medians (ns/op) alongside coefficient of variation (CV%).",
+      "Exact 5/5 cross-language checksum parity: Blood (--release), Clang/GCC (-O2), and Python 3 must produce identical 64-bit checksums validated against benchmark/baseline.json, or the run fails.",
+      "Honest strengths and trade-offs: on Apple M2, Blood (--release) edges out C11 -O2 on 4 of 5 workloads (and beats Python by 4.6×–57×), while C11 -O2 remains faster on string-heavy hardware table rendering (~2.35 µs vs. ~3.77 µs).",
+    ],
+  },
+  {
+    id: "faq-export-replay",
+    category: "workflow",
+    qZh: "长时间开着串口监视器会内存泄漏吗？支持日志过滤、导出和回放吗？",
+    qEn: "Will long-running serial sessions leak memory, and can engineers filter, export, or replay logs?",
+    aZh: "不会。MonitorSession 与 FirmwareLogger 内置有界环形保留上限（max_entries / max_events）与单行 1024 字节 UART 截断防护，防止异常设备刷屏拖垮宿主机内存；同时支持按日志级别过滤、关键字搜索、暂停/恢复（p）、JSON/CSV 报告导出（export_json / export_csv）以及基于事件溯源的确定性离线回放（replay_events）。",
+    aEn: "No. MonitorSession and FirmwareLogger enforce bounded ring retention (max_entries / max_events) plus a 1024-byte UART line cap so noisy or faulty hardware cannot exhaust host RAM. Engineers can filter by log level, search keywords, pause/resume (p), export JSON or CSV reports (export_json / export_csv), and deterministically replay recorded MonitorEvent streams (replay_events).",
+  },
+  {
+    id: "faq-zero-telemetry-license",
+    category: "ecosystem",
+    badgeZh: "协议与隐私",
+    badgeEn: "License & Privacy",
+    qZh: "TinyBlood 使用什么开源协议？会采集遥测数据或要求登录账号吗？",
+    qEn: "What license does TinyBlood use, and does it collect any telemetry?",
+    aZh: "TinyBlood 遵循 GNU GPL-3.0 开源协议，严格执行零遥测（Zero Telemetry）与最小权限审计原则：不包含任何埋点、上报、广告或账号登录墙，离线环境亦可完整运行；仓库内每一处 Blood 能力声明（needs / provide / service / layer）都必须登记在能力白名单中并通过自动化审计。",
+    aEn: "TinyBlood is released under the GNU GPL-3.0 license with a strict zero-telemetry guarantee: no analytics, no phone-home requests, and no login walls, working fully offline. Every Blood capability grant (needs / provide / service / layer) is explicitly tracked in an allowlist and verified automatically.",
+  },
+  {
     id: "faq-ai-skills",
-    qZh: "能否让 OpenCode、Trae、Antigravity、Cursor 或 Codex 直接学会编写 TinyBlood 代码？",
-    qEn: "Can AI coding agents like OpenCode, Trae, Antigravity, Cursor, or Codex write valid TinyBlood code?",
-    aZh: "可以。仓库内置了符合开放 Agent Skills 标准的 skills/tinyblood 双语技能包，包含 Blood 语法铁律、全部 API 参数与 20 款开发板规格。运行 npx skills add ctkqiang/tinyblood --skill tinyblood 或 ./skills/install.sh 即可一键安装到 11 款主流 AI 编程工具。",
-    aEn: "Yes. The repository includes a standards-compliant bilingual Agent Skill at skills/tinyblood covering Blood language rules, full API signatures, and all 20 board specs. Run npx skills add ctkqiang/tinyblood --skill tinyblood or ./skills/install.sh to install it across 11 AI coding harnesses.",
+    category: "ecosystem",
+    qZh: "能否让 Claude Code、OpenCode、Trae、Antigravity 或 Cursor 直接学会编写 TinyBlood 代码？",
+    qEn: "Can AI coding agents like Claude Code, OpenCode, Trae, Antigravity, or Cursor write valid TinyBlood code?",
+    aZh: "可以。仓库内置了符合开放 Agent Skills 标准的 skills/tinyblood 双语技能包，包含 Blood 语法铁律、全部 API 参数与 20 款开发板规格。运行 npx skills add ctkqiang/tinyblood --skill tinyblood 或 ./skills/install.sh 即可一键安装到 12 款主流 AI 编程工具。",
+    aEn: "Yes. The repository includes a standards-compliant bilingual Agent Skill at skills/tinyblood covering Blood language rules, full API signatures, and all 20 board specs. Run npx skills add ctkqiang/tinyblood --skill tinyblood or ./skills/install.sh to install it across 12 AI coding harnesses.",
+  },
+  {
+    id: "faq-contribute-ai",
+    category: "ecosystem",
+    qZh: "如何贡献新的开发板、演示固件或 Bug 修复？允许使用 AI 写 PR 吗？",
+    qEn: "How can I contribute a new board, demo, or bug fix—and are AI-assisted PRs allowed?",
+    aZh: "欢迎所有高质量贡献，包括使用 AI 辅助开发，但明确拒绝未经验证的“AI 垃圾代码（AI slop）”。提交前请先阅读仓库根目录的 CONTRIBUTING.md，安装 skills/tinyblood 让 AI 严格遵循现有 Blood 架构与安全守卫，把全部测试放进 test/ 目录，并在本地跑通 blood check、blood lint 与 blood test。",
+    aEn: "High-quality contributions are welcome—including AI-assisted PRs—but unverified AI slop is rejected. Before opening a PR, read CONTRIBUTING.md, load skills/tinyblood so your agent follows TinyBlood's architecture and safety guards, place all tests under test/, and verify locally with blood check, blood lint, and blood test.",
   },
 ];
 
@@ -304,10 +445,10 @@ export const MARKETING_COPY: Record<
     colArduino: "Arduino IDE",
     colMicroPython: "MicroPython",
     colPlatformIO: "PlatformIO",
-    faqEyebrow: "常见问题解答 (FAQ)",
-    faqTitle: "关于 TinyBlood、硬件支持与开发流程的高频问题",
+    faqEyebrow: "常见问题与近期问答 (FAQ)",
+    faqTitle: "近期高频问答与架构设计说明",
     faqSubtitle:
-      "快速了解 TinyBlood 的零配置体验、20 款开发板防护机制、WebSerial 烧录与 AI Agent Skills 集成。",
+      "涵盖社区近期热议的技术决策（如为何暂不集成 FTLC）、零配置上手、20 款开发板防护机制、WebSerial 烧录与 AI Agent Skills。",
     heroImageCaption: "面向 Arduino、ESP32/ESP8266、RP2040 与 STM32 的统一 Blood 嵌入式工具链",
     heroImageBadge: "实时串口遥测 · 3.3V/5V 防护",
     footerRepo: "GitHub 仓库",
@@ -328,10 +469,10 @@ export const MARKETING_COPY: Record<
     colArduino: "Arduino IDE",
     colMicroPython: "MicroPython",
     colPlatformIO: "PlatformIO",
-    faqEyebrow: "DEVELOPER FAQ",
-    faqTitle: "Frequently Asked Questions About TinyBlood",
+    faqEyebrow: "RECENT & DEVELOPER FAQ",
+    faqTitle: "Recent Questions & Engineering Decisions",
     faqSubtitle:
-      "Straight answers on zero-LLVM setup, 20 built-in board profiles, electrical and memory guards, WebSerial flashing, and AI Agent Skills.",
+      "Direct technical answers to recent community questions—including why TinyBlood does not integrate FTLC—alongside zero-LLVM setup, 20 board profiles, safety guards, WebSerial flashing, and AI Agent Skills.",
     heroImageCaption: "Unified Blood embedded workflow across Arduino, ESP32/ESP8266, RP2040, and STM32",
     heroImageBadge: "Live Serial Telemetry · 3.3V/5V Guards",
     footerRepo: "GitHub Repo",
