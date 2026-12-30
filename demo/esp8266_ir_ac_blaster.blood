@@ -1,0 +1,125 @@
+namespace tinyblood.demo.esp8266_ir_ac_blaster
+
+@derive(Eq, Show)
+pub struct IrCommand {
+    pub protocol: str,
+    pub code_hex: str,
+    pub carrier_khz: u32,
+    pub action: str,
+}
+
+pub service IrTransceiver {
+    fn queued_commands() -> Vec<IrCommand>;
+}
+
+pub layer SimEsp8266Ir: IrTransceiver {
+    fn queued_commands() -> Vec<IrCommand> {
+        let cmds: Vec<IrCommand> = []
+        cmds.push(IrCommand {
+            protocol: "NEC",
+            code_hex: "0x20DF10EF",
+            carrier_khz: 38,
+            action: "AC_POWER_ON",
+        })
+        cmds.push(IrCommand {
+            protocol: "NEC",
+            code_hex: "0x20DF40BF",
+            carrier_khz: 38,
+            action: "AC_TEMP_24C",
+        })
+        cmds
+    }
+}
+
+pub fn run_ir_blaster(
+    mut session: tinyblood.monitor.MonitorSession,
+) -> str needs { IrTransceiver, std.sys.Clock } {
+    session.stage_image(
+        32768,
+        294912,
+        "demo/esp8266_ir_ac_blaster.blood",
+        37,
+        "IrTransceiver.queued_commands()",
+    )
+    let _ = session.record_pin_telemetry(
+        "GPIO14",
+        "PWM_IR_38KHZ",
+        441,
+        "PWM",
+        3280,
+        11,
+        "38kHz 33%",
+        256,
+        "demo/esp8266_ir_ac_blaster.blood",
+        45,
+        "ir.emit_carrier(GPIO14)",
+    )
+    let _ = session.record_pin_telemetry(
+        "GPIO12",
+        "GPIO_VS1838B",
+        442,
+        "INPUT_PU",
+        3290,
+        2,
+        "RX IDLE",
+        128,
+        "demo/esp8266_ir_ac_blaster.blood",
+        58,
+        "ir.capture_edge(GPIO12)",
+    )
+    let out = ""
+    let ram: u64 = 28672
+    for cmd in IrTransceiver.queued_commands() {
+        ram = ram + 96
+        let line = session.ingest_line(
+            .Info,
+            "demo/esp8266_ir_ac_blaster.blood",
+            74,
+            ram,
+            294912,
+            "IR proto=${cmd.protocol} code=${cmd.code_hex} carrier=${cmd.carrier_khz}kHz cmd=${cmd.action}",
+        )
+        out.push("${line}\n")
+    }
+    out.push("\n${session.hardware_table()}")
+    out
+}
+
+priv fn write_line(text: str) -> () needs { std.sys.Stdio } fails { std.sys.IoError } {
+    std.sys.Stdio.write_out("${text}\n")?
+}
+
+priv fn read_command_line() -> Option<str> needs { std.sys.Stdio } fails { std.sys.IoError, std.Malformed } {
+    let buf = std.bytes.Bytes.new()
+    let n = std.sys.Stdio.read_in(mut buf)?
+    if n == 0 { .None } else { .Some(buf.to_str()?) }
+}
+
+pub fn main() fails { std.sys.IoError, std.Malformed } {
+    provide { std.sys.Host, tinyblood.monitor.SimUploader, SimEsp8266Ir } {
+        let session = tinyblood.monitor.MonitorSession.new(
+            "esp8266-ir-ac-blaster",
+            .Esp8266,
+            "/dev/cu.usbserial-ir",
+        )
+        write_line(session.banner())?
+        write_line(run_ir_blaster(mut session))?
+        while session.running {
+            let prompt = tinyblood.i18n.text(session.locale(), .PromptLabel)
+            std.sys.Stdio.write_out(prompt)?
+            match read_command_line()? {
+                .None => { session.running = false },
+                .Some(chunk) => {
+                    for line in chunk.lines() {
+                        let trimmed = line.trim()
+                        if !trimmed.is_empty() && session.running {
+                            let step = session.handle_input(trimmed)
+                            write_line(step.output)?
+                            if step.should_exit { session.running = false }
+                        }
+                    }
+                },
+            }
+        }
+    }
+}

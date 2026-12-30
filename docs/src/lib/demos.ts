@@ -165,6 +165,54 @@ const DEMO_META_MAP: Record<string, DemoMetaCopy> = {
     descZh: "极限压缩至 192B SRAM / 2.5KB Flash，每 8 秒看门狗唤醒采样 NTC 温度。",
     descEn: "Fits in 192B SRAM / 2.5KB Flash, waking via 8s watchdog timer to sample NTC temperature.",
   },
+  "esp32_lora_mesh_node.blood": {
+    titleZh: "ESP32 SX1262 LoRa 915MHz Mesh 中继节点",
+    titleEn: "ESP32 SX1262 LoRa 915MHz Mesh Node",
+    descZh: "通过 SPI2 驱动 SX1262 射频收发器与 DIO1 中断，实时监控 SNR、RSSI 与多跳路由。",
+    descEn: "Drives an SX1262 LoRa transceiver over SPI2 with DIO1 IRQ, logging SNR, RSSI, and mesh hops.",
+  },
+  "esp32_s3_i2s_voice_wake.blood": {
+    titleZh: "ESP32-S3 I2S 麦克风离线语音唤醒",
+    titleEn: "ESP32-S3 I2S Offline Voice Wake",
+    descZh: "以 16kHz I2S DMA 采集 INMP441 麦克风音频并联动 RMT WS2812 状态灯实时输出唤醒置信度。",
+    descEn: "Streams 16kHz PCM from an INMP441 MEMS mic over I2S DMA with RMT WS2812 wake-word feedback.",
+  },
+  "esp32_c3_oled_i2c_weather.blood": {
+    titleZh: "ESP32-C3 I2C OLED 气象与电池监测站",
+    titleEn: "ESP32-C3 I2C OLED Weather & Battery",
+    descZh: "在 400kHz I2C0 上同步刷新 SSD1306 128×64 屏幕与 BME280 温湿气压，并经 ADC1 监测锂电池。",
+    descEn: "Refreshes a 128x64 SSD1306 OLED with BME280 readings over 400kHz I2C0 plus ADC1 LiPo voltage.",
+  },
+  "esp32_c6_matter_thermostat.blood": {
+    titleZh: "ESP32-C6 Thread/Matter 智能温控器",
+    titleEn: "ESP32-C6 Thread/Matter Thermostat",
+    descZh: "采集 10K NTC 温度并驱动 HVAC 继电器回差控制，通过 IEEE 802.15.4 Thread 路由同步状态。",
+    descEn: "Samples a 10K NTC thermistor with hysteresis HVAC relay control over an IEEE 802.15.4 Thread mesh.",
+  },
+  "esp8266_ir_ac_blaster.blood": {
+    titleZh: "ESP8266 38kHz 红外空调遥控网关",
+    titleEn: "ESP8266 38kHz Infrared AC Blaster",
+    descZh: "在 80KB SRAM 与 12mA 单脚电流上限内以 38kHz PWM 发射 NEC 红外编码并监听 VS1838B 接收。",
+    descEn: "Transmits 38kHz NEC infrared frames within ESP8266's 80KB SRAM and 12mA pin budget.",
+  },
+  "arduino_uno_modbus_rs485.blood": {
+    titleZh: "Arduino Uno 工业 Modbus RTU RS-485 节点",
+    titleEn: "Arduino Uno Modbus RTU RS-485 Node",
+    descZh: "在 2KB SRAM 内控制 MAX485 半双工收发方向并轮询 9600bps 工业电压电流保持寄存器。",
+    descEn: "Controls MAX485 half-duplex direction within 2KB SRAM to poll 9600bps Modbus RTU registers.",
+  },
+  "raspberry_pi_pico_rotary_hid_deck.blood": {
+    titleZh: "Raspberry Pi Pico PIO 旋钮与 USB HID 控台",
+    titleEn: "Raspberry Pi Pico PIO Rotary HID Deck",
+    descZh: "利用 PIO0 硬件四倍频解码旋转编码器并经 PIO1 同步灯环色相，输出 USB HID 媒体与时间轴控制。",
+    descEn: "Decodes 4x quadrature rotary steps in PIO0 while updating a PIO1 LED ring and USB HID media reports.",
+  },
+  "stm32f411_bms_cell_balancer.blood": {
+    titleZh: "STM32F411 4S 磷酸铁锂 BMS 电芯均衡器",
+    titleEn: "STM32F411 4S LiFePO4 BMS Balancer",
+    descZh: "通过 ADC1 监测 4 串电芯毫伏电压并由 TIM3 PWM 驱动泄放均衡管，实时跟踪电芯压差。",
+    descEn: "Monitors 4-series cell voltages on ADC1 and drives TIM3 bleed MOSFET PWM to balance cell delta-mV.",
+  },
 };
 
 function detectBoardKey(source: string): SandboxBoardKey {

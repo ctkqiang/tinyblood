@@ -1,0 +1,128 @@
+namespace tinyblood.demo.stm32f411_bms_cell_balancer
+
+@derive(Eq, Show)
+pub struct CellPackSnapshot {
+    pub c1_mv: u32,
+    pub c2_mv: u32,
+    pub c3_mv: u32,
+    pub c4_mv: u32,
+    pub balance_state: str,
+}
+
+pub service BmsMonitor {
+    fn sample_pack() -> Vec<CellPackSnapshot>;
+}
+
+pub layer SimBlackPillBms: BmsMonitor {
+    fn sample_pack() -> Vec<CellPackSnapshot> {
+        let packs: Vec<CellPackSnapshot> = []
+        packs.push(CellPackSnapshot {
+            c1_mv: 3342,
+            c2_mv: 3318,
+            c3_mv: 3320,
+            c4_mv: 3319,
+            balance_state: "BLEED_C1",
+        })
+        packs.push(CellPackSnapshot {
+            c1_mv: 3324,
+            c2_mv: 3320,
+            c3_mv: 3321,
+            c4_mv: 3320,
+            balance_state: "BALANCED",
+        })
+        packs
+    }
+}
+
+pub fn run_bms_balancer(
+    mut session: tinyblood.monitor.MonitorSession,
+) -> str needs { BmsMonitor, std.sys.Clock } {
+    session.stage_image(
+        24576,
+        98304,
+        "demo/stm32f411_bms_cell_balancer.blood",
+        39,
+        "BmsMonitor.sample_pack()",
+    )
+    let _ = session.record_pin_telemetry(
+        "PA0",
+        "ADC1_CELL_DIV",
+        471,
+        "ADC_IN",
+        2490,
+        2,
+        "4S 13.28V",
+        512,
+        "demo/stm32f411_bms_cell_balancer.blood",
+        47,
+        "adc1.scan_4s_cells(PA0)",
+    )
+    let _ = session.record_pin_telemetry(
+        "PB0",
+        "TIM3_BLEED_FET",
+        472,
+        "PWM",
+        3290,
+        14,
+        "BLEED 20%",
+        128,
+        "demo/stm32f411_bms_cell_balancer.blood",
+        60,
+        "tim3.set_bleed(PB0)",
+    )
+    let out = ""
+    let ram: u64 = 18432
+    for pack in BmsMonitor.sample_pack() {
+        ram = ram + 128
+        let line = session.ingest_line(
+            .Info,
+            "demo/stm32f411_bms_cell_balancer.blood",
+            76,
+            ram,
+            98304,
+            "BMS c1=${pack.c1_mv}mV c2=${pack.c2_mv}mV c3=${pack.c3_mv}mV c4=${pack.c4_mv}mV state=${pack.balance_state}",
+        )
+        out.push("${line}\n")
+    }
+    out.push("\n${session.hardware_table()}")
+    out
+}
+
+priv fn write_line(text: str) -> () needs { std.sys.Stdio } fails { std.sys.IoError } {
+    std.sys.Stdio.write_out("${text}\n")?
+}
+
+priv fn read_command_line() -> Option<str> needs { std.sys.Stdio } fails { std.sys.IoError, std.Malformed } {
+    let buf = std.bytes.Bytes.new()
+    let n = std.sys.Stdio.read_in(mut buf)?
+    if n == 0 { .None } else { .Some(buf.to_str()?) }
+}
+
+pub fn main() fails { std.sys.IoError, std.Malformed } {
+    provide { std.sys.Host, tinyblood.monitor.SimUploader, SimBlackPillBms } {
+        let session = tinyblood.monitor.MonitorSession.new(
+            "stm32f411-bms-cell-balancer",
+            .Stm32F411,
+            "/dev/cu.usbmodem-f411bms",
+        )
+        write_line(session.banner())?
+        write_line(run_bms_balancer(mut session))?
+        while session.running {
+            let prompt = tinyblood.i18n.text(session.locale(), .PromptLabel)
+            std.sys.Stdio.write_out(prompt)?
+            match read_command_line()? {
+                .None => { session.running = false },
+                .Some(chunk) => {
+                    for line in chunk.lines() {
+                        let trimmed = line.trim()
+                        if !trimmed.is_empty() && session.running {
+                            let step = session.handle_input(trimmed)
+                            write_line(step.output)?
+                            if step.should_exit { session.running = false }
+                        }
+                    }
+                },
+            }
+        }
+    }
+}

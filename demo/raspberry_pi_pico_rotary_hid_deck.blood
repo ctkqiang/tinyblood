@@ -1,0 +1,122 @@
+namespace tinyblood.demo.raspberry_pi_pico_rotary_hid_deck
+
+@derive(Eq, Show)
+pub struct RotaryEvent {
+    pub detent_delta: i32,
+    pub hid_usage: str,
+    pub led_hue: u16,
+}
+
+pub service RotaryDeckInput {
+    fn poll_rotary_events() -> Vec<RotaryEvent>;
+}
+
+pub layer SimPicoRotaryDeck: RotaryDeckInput {
+    fn poll_rotary_events() -> Vec<RotaryEvent> {
+        let events: Vec<RotaryEvent> = []
+        events.push(RotaryEvent {
+            detent_delta: 2,
+            hid_usage: "VOLUME_UP",
+            led_hue: 120,
+        })
+        events.push(RotaryEvent {
+            detent_delta: -1,
+            hid_usage: "TIMELINE_JOG",
+            led_hue: 210,
+        })
+        events
+    }
+}
+
+pub fn run_rotary_deck(
+    mut session: tinyblood.monitor.MonitorSession,
+) -> str needs { RotaryDeckInput, std.sys.Clock } {
+    session.stage_image(
+        28672,
+        163840,
+        "demo/raspberry_pi_pico_rotary_hid_deck.blood",
+        35,
+        "RotaryDeckInput.poll_rotary_events()",
+    )
+    let _ = session.record_pin_telemetry(
+        "GP2",
+        "PIO0_QDEC",
+        461,
+        "PIO_IN",
+        3290,
+        2,
+        "QUAD 4X",
+        256,
+        "demo/raspberry_pi_pico_rotary_hid_deck.blood",
+        43,
+        "pio0.read_qdec(GP2)",
+    )
+    let _ = session.record_pin_telemetry(
+        "GP16",
+        "PIO1_LED_RING",
+        462,
+        "PIO_OUT",
+        3300,
+        10,
+        "800kHz RING",
+        192,
+        "demo/raspberry_pi_pico_rotary_hid_deck.blood",
+        56,
+        "pio1.put_rgb(GP16)",
+    )
+    let out = ""
+    let ram: u64 = 24576
+    for ev in RotaryDeckInput.poll_rotary_events() {
+        ram = ram + 128
+        let line = session.ingest_line(
+            .Info,
+            "demo/raspberry_pi_pico_rotary_hid_deck.blood",
+            72,
+            ram,
+            163840,
+            "HID_DECK delta=${ev.detent_delta} usage=${ev.hid_usage} hue=${ev.led_hue}",
+        )
+        out.push("${line}\n")
+    }
+    out.push("\n${session.hardware_table()}")
+    out
+}
+
+priv fn write_line(text: str) -> () needs { std.sys.Stdio } fails { std.sys.IoError } {
+    std.sys.Stdio.write_out("${text}\n")?
+}
+
+priv fn read_command_line() -> Option<str> needs { std.sys.Stdio } fails { std.sys.IoError, std.Malformed } {
+    let buf = std.bytes.Bytes.new()
+    let n = std.sys.Stdio.read_in(mut buf)?
+    if n == 0 { .None } else { .Some(buf.to_str()?) }
+}
+
+pub fn main() fails { std.sys.IoError, std.Malformed } {
+    provide { std.sys.Host, tinyblood.monitor.SimUploader, SimPicoRotaryDeck } {
+        let session = tinyblood.monitor.MonitorSession.new(
+            "pico-rotary-hid-deck",
+            .RaspberryPiPico,
+            "/dev/cu.usbmodem-picodeck",
+        )
+        write_line(session.banner())?
+        write_line(run_rotary_deck(mut session))?
+        while session.running {
+            let prompt = tinyblood.i18n.text(session.locale(), .PromptLabel)
+            std.sys.Stdio.write_out(prompt)?
+            match read_command_line()? {
+                .None => { session.running = false },
+                .Some(chunk) => {
+                    for line in chunk.lines() {
+                        let trimmed = line.trim()
+                        if !trimmed.is_empty() && session.running {
+                            let step = session.handle_input(trimmed)
+                            write_line(step.output)?
+                            if step.should_exit { session.running = false }
+                        }
+                    }
+                },
+            }
+        }
+    }
+}
