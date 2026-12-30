@@ -1,0 +1,195 @@
+name: Annual License Copyright Year Update
+
+on:
+  schedule:
+    - cron: "5 0 1 1 *"
+  workflow_dispatch:
+    inputs:
+      year:
+        description: "Optional explicit target year (leave blank for current UTC year)"
+        required: false
+        type: string
+        default: ""
+
+permissions:
+  contents: write
+  pull-requests: write
+  issues: write
+
+concurrency:
+  group: update-license-year
+  cancel-in-progress: false
+
+jobs:
+  update-license-year:
+    name: Update LICENSE Copyright Year
+    runs-on: ubuntu-latest
+    timeout-minutes: 10
+    steps:
+      - name: Checkout repository
+        uses: actions/checkout@v4
+        with:
+          ref: main
+          fetch-depth: 0
+
+      - name: Run shared license year updater
+        id: update
+        env:
+          INPUT_YEAR: ${{ github.event_name == 'workflow_dispatch' && inputs.year || '' }}
+        run: |
+          set -euo pipefail
+          year_args=()
+          if [ -n "${INPUT_YEAR}" ]; then
+            if ! printf "%s" "${INPUT_YEAR}" | grep -Eq '^[0-9]{4}$'; then
+              echo "Invalid year input: ${INPUT_YEAR}" >&2
+              exit 1
+            fi
+            year_args=(--year "${INPUT_YEAR}")
+          fi
+
+          python3 ci/jobs/update_license_year.py \
+            "${year_args[@]}" \
+            --json-out license-year-result.json
+
+          python3 - <<'PY' >> "${GITHUB_OUTPUT}"
+          import json
+          data = json.loads(open("license-year-result.json", encoding="utf-8").read())
+          print(f"changed={'true' if data['changed'] else 'false'}")
+          print(f"target_year={data['target_year']}")
+          print(f"updated_line={data['updated_line']}")
+          PY
+
+      - name: Commit and push updated LICENSE (fallback to PR if protected)
+        id: publish
+        if: steps.update.outputs.changed == 'true'
+        env:
+          TARGET_YEAR: ${{ steps.update.outputs.target_year }}
+          UPDATED_LINE: ${{ steps.update.outputs.updated_line }}
+          GITLAB_PUSH_TOKEN: ${{ secrets.GITLAB_PUSH_TOKEN }}
+          GITLAB_REPO_URL: ${{ vars.GITLAB_REPO_URL || 'https://gitlab.com/ctkqiang/tinyblood.git' }}
+          GITLAB_USERNAME: ${{ vars.GITLAB_USERNAME || 'oauth2' }}
+        run: |
+          set -euo pipefail
+
+          git config user.name "github-actions[bot]"
+          git config user.email "41898282+github-actions[bot]@users.noreply.github.com"
+
+          git add LICENSE
+          if git diff --cached --quiet; then
+            echo "mode=noop" >> "${GITHUB_OUTPUT}"
+            exit 0
+          fi
+
+          MAIN_BEFORE="$(git rev-parse HEAD)"
+          COMMIT_MSG="$(printf "chore(license): extend MITNC-1.1 copyright year to %s\n\nAutomatically extend the MIT + No Capture License (MITNC-1.1) copyright notice year range in LICENSE through %s via the scheduled annual license maintenance workflow while preserving the original inception year and license terms verbatim.\n" "${TARGET_YEAR}" "${TARGET_YEAR}")"
+          git commit -m "${COMMIT_MSG}"
+
+          if git push origin HEAD:refs/heads/main; then
+            echo "mode=direct" >> "${GITHUB_OUTPUT}"
+            echo "Updated LICENSE directly on main: \`${UPDATED_LINE}\`" >> "${GITHUB_STEP_SUMMARY}"
+
+            DEV_UPDATED="false"
+            if git ls-remote --exit-code --heads origin dev >/dev/null 2>&1; then
+              git fetch origin dev:refs/remotes/origin/dev
+              if [ "$(git rev-parse refs/remotes/origin/dev)" = "${MAIN_BEFORE}" ]; then
+                if git push origin HEAD:refs/heads/dev; then
+                  DEV_UPDATED="true"
+                fi
+              fi
+            fi
+
+            if [ -n "${GITLAB_PUSH_TOKEN}" ]; then
+              askpass="$(mktemp)"
+              trap 'rm -f "${askpass}"' EXIT
+              chmod 700 "${askpass}"
+              cat > "${askpass}" <<'EOF'
+          #!/bin/sh
+          case "$1" in
+            *Username*) printf '%s\n' "${GITLAB_USERNAME}" ;;
+            *) printf '%s\n' "${GITLAB_PUSH_TOKEN}" ;;
+          esac
+          EOF
+              export GIT_ASKPASS="${askpass}"
+              export GIT_TERMINAL_PROMPT=0
+              git push "${GITLAB_REPO_URL}" HEAD:refs/heads/main || true
+              if [ "${DEV_UPDATED}" = "true" ]; then
+                git push "${GITLAB_REPO_URL}" HEAD:refs/heads/dev || true
+              fi
+            fi
+          else
+            BRANCH="chore/license-year-${TARGET_YEAR}"
+            git checkout -B "${BRANCH}"
+            git push --force-with-lease origin "HEAD:refs/heads/${BRANCH}"
+            echo "mode=pr" >> "${GITHUB_OUTPUT}"
+            echo "branch=${BRANCH}" >> "${GITHUB_OUTPUT}"
+          fi
+
+      - name: Open or update fallback Pull Request
+        if: steps.update.outputs.changed == 'true' && steps.publish.outputs.mode == 'pr'
+        uses: actions/github-script@v7
+        env:
+          TARGET_YEAR: ${{ steps.update.outputs.target_year }}
+          UPDATED_LINE: ${{ steps.update.outputs.updated_line }}
+          PR_BRANCH: ${{ steps.publish.outputs.branch }}
+        with:
+          script: |
+            const { owner, repo } = context.repo;
+            const year = process.env.TARGET_YEAR;
+            const updatedLine = process.env.UPDATED_LINE;
+            const branch = process.env.PR_BRANCH;
+            const title = `chore(license): extend MITNC-1.1 copyright year to ${year}`;
+            const body = [
+              `## Annual License Copyright Year Update (${year})`,
+              "",
+              `- Updated notice: \`${updatedLine}\``,
+              "- Triggered automatically because `main` requires Pull Request review.",
+              "- Preserves the original inception year and verbatim MITNC-1.1 (`LicenseRef-MITNC-1.1`) terms.",
+            ].join("\n");
+
+            const existing = await github.rest.pulls.list({
+              owner,
+              repo,
+              state: "open",
+              head: `${owner}:${branch}`,
+              base: "main",
+            });
+
+            let prNumber;
+            if (existing.data.length > 0) {
+              const updated = await github.rest.pulls.update({
+                owner,
+                repo,
+                pull_number: existing.data[0].number,
+                title,
+                body,
+              });
+              prNumber = updated.data.number;
+            } else {
+              const created = await github.rest.pulls.create({
+                owner,
+                repo,
+                title,
+                head: branch,
+                base: "main",
+                body,
+              });
+              prNumber = created.data.number;
+            }
+
+            try {
+              await github.rest.issues.addAssignees({
+                owner,
+                repo,
+                issue_number: prNumber,
+                assignees: ["ctkqiang"],
+              });
+            } catch (_) {}
+
+            core.summary.addHeading("Annual License Copyright Year PR Ready");
+            core.summary.addRaw(`Opened/updated PR #${prNumber} for \`${updatedLine}\`.`);
+            await core.summary.write();
+
+      - name: Summarize no-op run
+        if: steps.update.outputs.changed != 'true'
+        run: |
+          echo "LICENSE copyright notice is already up to date: \`${{ steps.update.outputs.updated_line }}\`" >> "${GITHUB_STEP_SUMMARY}"

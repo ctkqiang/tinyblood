@@ -19,6 +19,7 @@ REQUIRED_SHARED_JOBS = (
     "ci/jobs/summarize_sarif.py",
     "ci/jobs/biweekly_dev_to_main.py",
     "ci/jobs/verify_cross_platform.py",
+    "ci/jobs/update_license_year.py",
 )
 
 REQUIRED_TARGETS = (

@@ -27,6 +27,7 @@ for path in (
     "ci/jobs/triage_issue.py",
     "ci/jobs/verify_cross_platform.py",
     "ci/jobs/check_banned_agents.py",
+    "ci/jobs/update_license_year.py",
 ):
     ast.parse(pathlib.Path(path).read_text(encoding="utf-8"), filename=path)
 PY

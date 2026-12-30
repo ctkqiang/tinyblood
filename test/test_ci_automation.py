@@ -14,6 +14,7 @@ import biweekly_dev_to_main  # noqa: E402
 import check_banned_agents  # noqa: E402
 import summarize_sarif  # noqa: E402
 import triage_issue  # noqa: E402
+import update_license_year  # noqa: E402
 
 
 class TestIssueTriageAntiSpam(unittest.TestCase):
@@ -234,6 +235,70 @@ class TestBannedAgentAndLicensePolicy(unittest.TestCase):
     def test_repo_passes_mitnc_and_banned_agent_scan(self) -> None:
         violations = check_banned_agents.scan_repo(ROOT)
         self.assertEqual(violations, [])
+
+
+class TestLicenseYearAutomation(unittest.TestCase):
+    SAMPLE_SINGLE = (
+        "MIT + No Capture License (MITNC-1.1)\n"
+        "SPDX-License-Identifier: LicenseRef-MITNC-1.1\n\n"
+        "Copyright (c) 2026 ctkqiang\n\n"
+        "Body text.\n"
+    )
+
+    def test_extends_single_year_to_range_and_advances_annually(self) -> None:
+        updated_2027, res_2027 = update_license_year.compute_updated_license(self.SAMPLE_SINGLE, 2027)
+        self.assertTrue(res_2027["changed"])
+        self.assertEqual(res_2027["updated_line"], "Copyright (c) 2026-2027 ctkqiang")
+        self.assertIn("Copyright (c) 2026-2027 ctkqiang", updated_2027)
+        self.assertIn("Body text.\n", updated_2027)
+
+        updated_2028, res_2028 = update_license_year.compute_updated_license(updated_2027, 2028)
+        self.assertTrue(res_2028["changed"])
+        self.assertEqual(res_2028["updated_line"], "Copyright (c) 2026-2028 ctkqiang")
+
+    def test_is_idempotent_and_never_downgrades(self) -> None:
+        updated_2027, _ = update_license_year.compute_updated_license(self.SAMPLE_SINGLE, 2027)
+
+        same_text, same_res = update_license_year.compute_updated_license(updated_2027, 2027)
+        self.assertFalse(same_res["changed"])
+        self.assertEqual(same_text, updated_2027)
+
+        older_text, older_res = update_license_year.compute_updated_license(updated_2027, 2026)
+        self.assertFalse(older_res["changed"])
+        self.assertEqual(older_text, updated_2027)
+
+    def test_cli_check_and_write_modes(self) -> None:
+        with tempfile.TemporaryDirectory() as tmp:
+            lic = Path(tmp) / "LICENSE"
+            lic.write_text(self.SAMPLE_SINGLE, encoding="utf-8")
+
+            check_behind = subprocess.run(
+                [sys.executable, str(ROOT / "ci" / "jobs" / "update_license_year.py"), "--license", str(lic), "--year", "2027", "--check"],
+                capture_output=True,
+                text=True,
+            )
+            self.assertEqual(check_behind.returncode, 1)
+            self.assertEqual(lic.read_text(encoding="utf-8"), self.SAMPLE_SINGLE)
+
+            apply_run = subprocess.run(
+                [sys.executable, str(ROOT / "ci" / "jobs" / "update_license_year.py"), "--license", str(lic), "--year", "2027"],
+                capture_output=True,
+                text=True,
+            )
+            self.assertEqual(apply_run.returncode, 0)
+            self.assertIn("Copyright (c) 2026-2027 ctkqiang", lic.read_text(encoding="utf-8"))
+
+            check_ok = subprocess.run(
+                [sys.executable, str(ROOT / "ci" / "jobs" / "update_license_year.py"), "--license", str(lic), "--year", "2027", "--check"],
+                capture_output=True,
+                text=True,
+            )
+            self.assertEqual(check_ok.returncode, 0)
+
+    def test_repo_license_covers_2027(self) -> None:
+        result = update_license_year.update_license_file(ROOT / "LICENSE", target_year=2027, dry_run=True)
+        self.assertFalse(result["changed"])
+        self.assertEqual(result["updated_line"], "Copyright (c) 2026-2027 ctkqiang")
 
 
 if __name__ == "__main__":
