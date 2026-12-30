@@ -1043,6 +1043,128 @@ export function parseUiBloodCode(
   };
 }
 
+export interface Rgb565Swatch {
+  id: string;
+  label: string;
+  hex565: string | null;
+  css: string;
+}
+
+export const RGB565_SWATCHES: Rgb565Swatch[] = [
+  { id: "theme", label: ".None", hex565: null, css: "#F43F5E" },
+  { id: "ocean", label: "0x19B6", hex565: "0x19B6", css: "#1836B5" },
+  { id: "emerald", label: "0x1D08", hex565: "0x1D08", css: "#18A242" },
+  { id: "amber", label: "0xEC60", hex565: "0xEC60", css: "#EE8C00" },
+  { id: "violet", label: "0x799F", hex565: "0x799F", css: "#7B33FF" },
+];
+
+export interface TargetBudgetCheck {
+  boardName: string;
+  sramLimitBytes: number;
+  usedBytes: number;
+  ok: boolean;
+  pct: number;
+}
+
+export function evaluateTargetBudgets(
+  estimatedUiSramBytes: number,
+): TargetBudgetCheck[] {
+  const targets: Array<{ name: string; sram: number; base: number }> = [
+    { name: "ESP32-S3", sram: 524288, base: 52428 },
+    { name: "ESP8266", sram: 81920, base: 24576 },
+    { name: "STM32F103", sram: 20480, base: 6144 },
+    { name: "ATtiny85", sram: 512, base: 128 },
+  ];
+  return targets.map((t) => {
+    const used = t.base + estimatedUiSramBytes;
+    const pct = Math.min(999, Math.round((used * 100) / t.sram));
+    return {
+      boardName: t.name,
+      sramLimitBytes: t.sram,
+      usedBytes: used,
+      ok: used <= t.sram,
+      pct,
+    };
+  });
+}
+
+export function rewriteThemeModeInCode(source: string, mode: UiThemeMode): string {
+  if (/UiRuntime\.new\(\s*\.(Auto|Light|Dark)/.test(source)) {
+    return source.replace(
+      /(UiRuntime\.new\(\s*)\.(Auto|Light|Dark)/,
+      `$1.${mode}`,
+    );
+  }
+  return source;
+}
+
+export function rewriteAutoDimInCode(source: string, autoDim: boolean): string {
+  if (/UiRuntime\.new\(\s*\.(Auto|Light|Dark)\s*,\s*(true|false)/.test(source)) {
+    return source.replace(
+      /(UiRuntime\.new\(\s*\.(?:Auto|Light|Dark)\s*,\s*)(true|false)/,
+      `$1${autoDim ? "true" : "false"}`,
+    );
+  }
+  return source;
+}
+
+export function rewriteAppBarBoolInCode(
+  source: string,
+  field: "center_title" | "show_back" | "show_sram_badge",
+  value: boolean,
+): string {
+  const re = new RegExp(`(${field}\\s*:\\s*)(true|false)`);
+  if (re.test(source)) {
+    return source.replace(re, `$1${value ? "true" : "false"}`);
+  }
+  return source;
+}
+
+export function rewriteAppBarColorInCode(
+  source: string,
+  hex565: string | null,
+): string {
+  const replacement = hex565 ? `.Some(${hex565})` : ".None";
+  const blockMatch = source.match(/AppBar\s*\{[\s\S]*?\}/);
+  if (!blockMatch) return source;
+  const oldBlock = blockMatch[0];
+  const updatedBlock = oldBlock.replace(
+    /(bg_color\s*:\s*)(?:\.Some\([^)]*\)|\.None|0x[0-9a-fA-F]+)/,
+    `$1${replacement}`,
+  );
+  return source.replace(oldBlock, updatedBlock);
+}
+
+export function rewriteOverlayVisibleInCode(
+  source: string,
+  widgetName: "SnackBar" | "Dialog",
+  visible: boolean,
+): string {
+  const blockRe = new RegExp(`${widgetName}\\s*\\{[\\s\\S]*?\\}`);
+  const match = source.match(blockRe);
+  if (match) {
+    const oldBlock = match[0];
+    const updatedBlock = oldBlock.replace(
+      /(visible\s*:\s*)(true|false)/,
+      `$1${visible ? "true" : "false"}`,
+    );
+    return source.replace(oldBlock, updatedBlock);
+  }
+  if (!visible) return source;
+  const insertSnippet =
+    widgetName === "Dialog"
+      ? `\n    let dialog = tinyblood.ui.Dialog {\n        title: "Over-Voltage Guard",\n        message: "GPIO5 reached 4.95V (> 3.30V). Cut rail?",\n        confirm_label: "CUTOFF",\n        cancel_label: .Some("HOLD"),\n        visible: true,\n    }\n`
+      : `\n    let snack_bar = tinyblood.ui.SnackBar {\n        message: "3.30V Guard OK",\n        tone: .Success,\n        visible: true,\n    }\n`;
+  return source.replace(/(\n\s*tinyblood\.ui\.Scaffold\s*\{)/, `${insertSnippet}$1`);
+}
+
+export function rewriteSelectedIndexInCode(source: string, index: number): string {
+  if (/selected_index\s*:\s*\d+/.test(source)) {
+    return source.replace(/(selected_index\s*:\s*)\d+/, `$1${index}`);
+  }
+  return source;
+}
+
 export const UI_PLAYGROUND_COPY: Record<
   Locale,
   {
@@ -1067,44 +1189,68 @@ export const UI_PLAYGROUND_COPY: Record<
     noEvents: string;
     sramSafe: string;
     sramBudgetNote: string;
+    quickControlsLabel: string;
+    playIdleBtn: string;
+    pauseIdleBtn: string;
+    stripScanLabel: string;
+    accentColorLabel: string;
+    centerTitleLabel: string;
+    autoDimLabel: string;
+    snackBarLabel: string;
+    dialogLabel: string;
+    boardBudgetTitle: string;
+    triggerOverVBtn: string;
+    hwBtnHint: string;
   }
 > = {
   zh: {
     sectionBadge: "嵌入式屏幕 UI",
-    title: "Material 风格嵌入式 UI 实时演练场（零框架依赖）",
+    title: "Material 风格嵌入式 UI 演练场",
     subtitle:
-      "面向 LILYGO、M5Stack 与 I2C OLED 开发板的原生 Blood 声明式 UI。直接修改左侧代码里的 width、height、radius、bg_color、visible、animate_ms 或 ThemeMode，右侧虚拟单片机屏幕即时渲染，并可拖动环境光传感器与空闲调暗滑块体验状态机。",
+      "面向 LILYGO、M5Stack 与 I2C OLED 开发板的原生 Blood 声明式 UI。直接修改左侧代码或点击快捷参数开关，右侧真实硬件外壳与虚拟屏幕即时同步渲染，并可体验环境光自动浅深色切换、空闲调暗回放、16 行条带扫描与多板卡 SRAM 预算校验。",
     presetsLabel: "硬件屏幕预设",
-    editorTitle: "tinyblood.ui 声明式代码（实时可编辑）",
+    editorTitle: "tinyblood.ui 声明式代码（双向实时同步）",
     editorHint: "支持修改 .Auto/.Light/.Dark、visible、checked、height、radius、0xRGB565 颜色",
     deviceTitle: "实时虚拟硬件屏幕",
     luxLabel: "BH1750 环境光传感器",
     idleLabel: "空闲时长模拟（自动调暗 / 息屏）",
-    wakeBtn: "模拟触控唤醒",
-    resetBtn: "重置当前预设",
-    themeResolvedLabel: "当前解析主题",
-    dimStageLabel: "调光状态",
+    wakeBtn: "触控唤醒",
+    resetBtn: "重置预设",
+    themeResolvedLabel: "解析主题",
+    dimStageLabel: "调光阶段",
     backlightLabel: "PWM 背光",
-    stripRamLabel: "16 行条带缓冲",
-    totalUiRamLabel: "UI 总 SRAM 估算",
-    drawListTab: "DrawList 绘制指令",
+    stripRamLabel: "条带缓冲",
+    totalUiRamLabel: "UI 总 SRAM",
+    drawListTab: "DrawList 指令",
     eventsTab: "交互事件流 (UiAction)",
-    noEvents: "点击右侧屏幕上的 Switch、Slider、按钮或底部导航栏触发 UiAction 与背光唤醒。",
+    noEvents: "点击右侧屏幕控件或外壳物理按键触发 UiAction 与背光唤醒。",
     sramSafe: "ESP32-S3 预算通过",
-    sramBudgetNote: "对比全帧 320×240 RGB565（150 KB），条带渲染节省超过 90% SRAM。",
+    sramBudgetNote: "对比全帧 320×240 RGB565（150 KB），16 行条带渲染节省超过 90% SRAM。",
+    quickControlsLabel: "实时改代码",
+    playIdleBtn: "自动演示调暗",
+    pauseIdleBtn: "暂停计时",
+    stripScanLabel: "16 行条带扫描",
+    accentColorLabel: "RGB565 主题色",
+    centerTitleLabel: "标题居中",
+    autoDimLabel: "自动调暗",
+    snackBarLabel: "SnackBar",
+    dialogLabel: "过压弹窗",
+    boardBudgetTitle: "多目标板烧录前 SRAM 预算实时校验",
+    triggerOverVBtn: "模拟 GPIO5 4.95V 过压",
+    hwBtnHint: "可直接点击外壳上的实体按键或电容触控点",
   },
   en: {
     sectionBadge: "Embedded Screen UI",
-    title: "Material-Style Embedded UI Live Playground (Zero Bloat)",
+    title: "Material Embedded UI Playground",
     subtitle:
-      "Native declarative Blood UI built from scratch for LILYGO, M5Stack, and I2C OLED boards. Edit width, height, radius, bg_color, visible, animate_ms, or ThemeMode on the left to see the virtual microcontroller display update live, and test auto light/dark lux hysteresis and idle backlight dimming.",
+      "Native declarative Blood UI built from scratch for LILYGO, M5Stack, and I2C OLED boards. Edit the Blood code or click live parameter toggles on the left to watch the hardware-bezel screen update immediately—complete with lux hysteresis auto-theming, animated idle dimming playback, 16-line strip scan visualization, and multi-board SRAM guards.",
     presetsLabel: "Hardware Screen Presets",
-    editorTitle: "tinyblood.ui Declarative Blood Source (Editable)",
-    editorHint: "Try editing .Auto/.Light/.Dark, visible, checked, height, radius, or 0xRGB565 colors",
+    editorTitle: "tinyblood.ui Declarative Blood Source (Live Sync)",
+    editorHint: "Edit .Auto/.Light/.Dark, visible, checked, height, radius, or 0xRGB565 colors",
     deviceTitle: "Live Virtual Hardware Display",
     luxLabel: "BH1750 Ambient Light Sensor",
     idleLabel: "Idle Timer Simulation (Auto Dim / Sleep)",
-    wakeBtn: "Simulate Touch Wake",
+    wakeBtn: "Touch Wake",
     resetBtn: "Reset Preset",
     themeResolvedLabel: "Resolved Theme",
     dimStageLabel: "Dimmer Stage",
@@ -1113,8 +1259,20 @@ export const UI_PLAYGROUND_COPY: Record<
     totalUiRamLabel: "Estimated UI SRAM",
     drawListTab: "DrawList Commands",
     eventsTab: "Interaction Log (UiAction)",
-    noEvents: "Click any Switch, Slider, Button, FAB, or BottomNavigationBar tab on the virtual screen to emit UiAction and wake the dimmer.",
+    noEvents: "Click widgets on the virtual screen or physical bezel buttons to emit UiAction and wake the dimmer.",
     sramSafe: "ESP32-S3 Budget OK",
-    sramBudgetNote: "Strip rendering saves >90% SRAM compared to a 150 KB full 320x240 RGB565 framebuffer.",
+    sramBudgetNote: "16-line strip rendering saves >90% SRAM compared to a 150 KB full 320x240 RGB565 framebuffer.",
+    quickControlsLabel: "Live Code Tweaks",
+    playIdleBtn: "Play Auto-Dim",
+    pauseIdleBtn: "Pause",
+    stripScanLabel: "16-Line Strip Scan",
+    accentColorLabel: "RGB565 Accent",
+    centerTitleLabel: "Center Title",
+    autoDimLabel: "Auto Dim",
+    snackBarLabel: "SnackBar",
+    dialogLabel: "Safety Dialog",
+    boardBudgetTitle: "Live Pre-Flash SRAM Budget Across Targets",
+    triggerOverVBtn: "Simulate GPIO5 4.95V Spike",
+    hwBtnHint: "Try clicking the physical bezel buttons or capacitive touch dots",
   },
 };

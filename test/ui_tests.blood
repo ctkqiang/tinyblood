@@ -86,7 +86,14 @@ test "ui layout respects strip sram budget visibility and command cap" {
     let oled = tinyblood.ui.DisplaySpec.ssd1306_oled()
     assert tinyblood.ui.estimate_strip_buffer_bytes(oled) == 1024
 
-    let scaffold = tinyblood.demo.esp32_s3_material_hud.build_hud_scaffold(true, 75, 0)
+    let scaffold = tinyblood.demo.esp32_s3_material_hud.build_hud_scaffold(
+        tinyblood.demo.esp32_s3_material_hud.HudConfig {
+            wifi_enabled: true,
+            pwm_duty: 75,
+            active_tab: 0,
+            over_voltage_alert: false,
+        },
+    )
     let state = tinyblood.ui.UiState.new(.Dark, true, 0)
     let draw_list = tinyblood.ui.layout_scaffold(scaffold, state, lilygo)
     assert draw_list.commands.len() > 10
@@ -137,7 +144,14 @@ test "ui runtime skips clean frames wakes on button press and runs s3 hud demo" 
         tinyblood.ui.SimBrightAmbientSensor,
     } {
         let rt = tinyblood.ui.UiRuntime.new(.Auto, true, 1000)
-        let sc = tinyblood.demo.esp32_s3_material_hud.build_hud_scaffold(true, 80, 0)
+        let sc = tinyblood.demo.esp32_s3_material_hud.build_hud_scaffold(
+            tinyblood.demo.esp32_s3_material_hud.HudConfig {
+                wifi_enabled: true,
+                pwm_duty: 80,
+                active_tab: 0,
+                over_voltage_alert: false,
+            },
+        )
         let f1 = rt.step(sc, 1000, .None)
         assert f1.rendered
         assert !f1.skipped
@@ -161,7 +175,14 @@ test "ui runtime skips clean frames wakes on button press and runs s3 hud demo" 
         tinyblood.ui.SimDarkAmbientSensor,
     } {
         let rt = tinyblood.ui.UiRuntime.new(.Auto, true, 1000)
-        let sc = tinyblood.demo.esp32_s3_material_hud.build_hud_scaffold(false, 40, 1)
+        let sc = tinyblood.demo.esp32_s3_material_hud.build_hud_scaffold(
+            tinyblood.demo.esp32_s3_material_hud.HudConfig {
+                wifi_enabled: false,
+                pwm_duty: 40,
+                active_tab: 1,
+                over_voltage_alert: true,
+            },
+        )
         let f_wake = rt.step(sc, 25000, .None)
         assert f_wake.rendered
         assert f_wake.dim_stage == tinyblood.ui.DimStage.Active
@@ -185,7 +206,8 @@ test "ui runtime skips clean frames wakes on button press and runs s3 hud demo" 
         )
         let out = tinyblood.demo.esp32_s3_material_hud.run_material_hud(mut session)
         assert out.contains("HUD active")
-        assert out.contains("HUD idle dim")
+        assert out.contains("HUD dirty_skip=true")
+        assert out.contains("HUD safety_dialog")
         assert out.contains("SPI2_ST7789_BL")
     }
 }

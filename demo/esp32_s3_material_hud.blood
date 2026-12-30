@@ -1,52 +1,149 @@
 namespace tinyblood.demo.esp32_s3_material_hud
 
-pub fn build_hud_scaffold(wifi_enabled: bool, pwm_duty: i64, active_tab: u32) -> tinyblood.ui.Scaffold {
+@derive(Copy, Eq, Show)
+pub struct HudConfig {
+    pub wifi_enabled: bool,
+    pub pwm_duty: i64,
+    pub active_tab: u32,
+    pub over_voltage_alert: bool,
+}
+
+pub fn build_hud_scaffold(cfg: HudConfig) -> tinyblood.ui.Scaffold {
+    let wifi_enabled = cfg.wifi_enabled
+    let pwm_duty = cfg.pwm_duty
+    let active_tab = cfg.active_tab
+    let over_voltage_alert = cfg.over_voltage_alert
     let tabs: Vec<tinyblood.ui.NavItem> = []
     tabs.push(tinyblood.ui.NavItem.new("HUD", .Home, 10))
     tabs.push(tinyblood.ui.NavItem.new("Pins", .Cpu, 11))
     tabs.push(tinyblood.ui.NavItem.new("Setup", .Settings, 12))
 
-    let card_children: Vec<tinyblood.ui.UiNode> = []
-    card_children.push(tinyblood.ui.UiNode.SwitchNode(tinyblood.ui.Switch {
-        label: "WiFi Telemetry",
-        checked: wifi_enabled,
-        enabled: true,
-        active_color: .None,
-        action_id: 1,
-        animate_ms: 120,
-    }))
-    card_children.push(tinyblood.ui.UiNode.SliderNode(tinyblood.ui.Slider {
-        label: "PWM Backlight",
-        value: pwm_duty,
-        min: 0,
-        max: 100,
-        step: 5,
-        width: 204,
-        enabled: true,
-        action_id: 2,
-    }))
-
     let body: Vec<tinyblood.ui.UiNode> = []
-    body.push(tinyblood.ui.UiNode.CardNode(tinyblood.ui.Card {
-        title: .Some("ESP32-S3 Live Controls"),
-        width: 308,
-        height: 76,
-        padding: tinyblood.ui.EdgeInsets.all(6),
-        radius: 6,
-        outlined: true,
-        bg_color: .None,
-        visible: true,
-        children: card_children,
-    }))
-    body.push(tinyblood.ui.UiNode.ProgressNode(tinyblood.ui.LinearProgressIndicator {
-        value_pct: 32,
-        width: 308,
-        height: 8,
-        color: .None,
-        track_color: .None,
-        animate_ms: 160,
-        show_label: true,
-    }))
+
+    if active_tab == 1 {
+        let pin_rows: Vec<tinyblood.ui.UiNode> = []
+        pin_rows.push(tinyblood.ui.UiNode.ListTileNode(tinyblood.ui.ListTile {
+            title: "GPIO38 SPI2_ST7789_BL",
+            subtitle: .Some("PWM_BL 3.29V 24mA"),
+            leading_icon: .Bolt,
+            trailing_text: .Some("OK"),
+            dense: true,
+            selected: false,
+            enabled: true,
+            action_id: 21,
+        }))
+        pin_rows.push(tinyblood.ui.UiNode.ListTileNode(tinyblood.ui.ListTile {
+            title: "GPIO18 I2C0_BH1750",
+            subtitle: .Some("I2C_LUX 3.28V 2mA"),
+            leading_icon: .Cpu,
+            trailing_text: .Some(if over_voltage_alert { "4.95V!" } else { "OK" }),
+            dense: true,
+            selected: over_voltage_alert,
+            enabled: true,
+            action_id: 22,
+        }))
+        body.push(tinyblood.ui.UiNode.CardNode(tinyblood.ui.Card {
+            title: .Some("Hardware Pin Telemetry"),
+            width: 308,
+            height: 76,
+            padding: tinyblood.ui.EdgeInsets.all(6),
+            radius: 6,
+            outlined: true,
+            bg_color: .None,
+            visible: true,
+            children: pin_rows,
+        }))
+    } else if active_tab == 2 {
+        let setup_rows: Vec<tinyblood.ui.UiNode> = []
+        setup_rows.push(tinyblood.ui.UiNode.SwitchNode(tinyblood.ui.Switch {
+            label: "Auto Light/Dark (Lux)",
+            checked: true,
+            enabled: true,
+            active_color: .None,
+            action_id: 31,
+            animate_ms: 140,
+        }))
+        setup_rows.push(tinyblood.ui.UiNode.SwitchNode(tinyblood.ui.Switch {
+            label: "Auto Idle Dimmer (15s)",
+            checked: true,
+            enabled: true,
+            active_color: .None,
+            action_id: 32,
+            animate_ms: 140,
+        }))
+        body.push(tinyblood.ui.UiNode.CardNode(tinyblood.ui.Card {
+            title: .Some("Display & Power Policy"),
+            width: 308,
+            height: 76,
+            padding: tinyblood.ui.EdgeInsets.all(6),
+            radius: 6,
+            outlined: true,
+            bg_color: .None,
+            visible: true,
+            children: setup_rows,
+        }))
+    } else {
+        let card_children: Vec<tinyblood.ui.UiNode> = []
+        card_children.push(tinyblood.ui.UiNode.SwitchNode(tinyblood.ui.Switch {
+            label: "WiFi Telemetry",
+            checked: wifi_enabled,
+            enabled: true,
+            active_color: .None,
+            action_id: 1,
+            animate_ms: 120,
+        }))
+        card_children.push(tinyblood.ui.UiNode.SliderNode(tinyblood.ui.Slider {
+            label: "PWM Backlight",
+            value: pwm_duty,
+            min: 0,
+            max: 100,
+            step: 5,
+            width: 204,
+            enabled: true,
+            action_id: 2,
+        }))
+        body.push(tinyblood.ui.UiNode.CardNode(tinyblood.ui.Card {
+            title: .Some("ESP32-S3 Live Controls"),
+            width: 308,
+            height: 76,
+            padding: tinyblood.ui.EdgeInsets.all(6),
+            radius: 6,
+            outlined: true,
+            bg_color: .None,
+            visible: true,
+            children: card_children,
+        }))
+        body.push(tinyblood.ui.UiNode.ProgressNode(tinyblood.ui.LinearProgressIndicator {
+            value_pct: 32,
+            width: 308,
+            height: 8,
+            color: .None,
+            track_color: .None,
+            animate_ms: 160,
+            show_label: true,
+        }))
+    }
+
+    let dialog: Option<tinyblood.ui.Dialog> = if over_voltage_alert {
+        .Some(tinyblood.ui.Dialog {
+            title: "Over-Voltage Guard",
+            message: "GPIO5 reached 4.95V (> 3.30V). Cut rail?",
+            confirm_label: "CUTOFF",
+            cancel_label: .Some("HOLD"),
+            dismissible: false,
+            visible: true,
+            confirm_action_id: 99,
+        })
+    } else {
+        .None
+    }
+
+    let snack = tinyblood.ui.SnackBar {
+        message: if over_voltage_alert { "FAULT: OVER-VOLTAGE 4.95V" } else { "3.30V Guard OK" },
+        duration_ms: 3000,
+        tone: if over_voltage_alert { .Error } else { .Success },
+        visible: over_voltage_alert,
+    }
 
     tinyblood.ui.Scaffold {
         app_bar: .Some(tinyblood.ui.AppBar.new("TinyBlood S3 HUD")),
@@ -56,11 +153,11 @@ pub fn build_hud_scaffold(wifi_enabled: bool, pwm_duty: i64, active_tab: u32) ->
             icon: .Bolt,
             size: 26,
             bg_color: .None,
-            visible: true,
+            visible: !over_voltage_alert,
             action_id: 9,
         }),
-        dialog: .None,
-        snack_bar: .None,
+        dialog,
+        snack_bar: .Some(snack),
         safe_area: true,
     }
 }
@@ -69,8 +166,10 @@ pub fn run_material_hud(
     mut session: tinyblood.monitor.MonitorSession,
 ) -> str needs { tinyblood.ui.DisplayDriver, tinyblood.ui.InputDriver, tinyblood.ui.AmbientLightSensor, std.sys.Clock } {
     let spec = tinyblood.ui.DisplayDriver.spec()
-    let scaffold = build_hud_scaffold(true, 85, 0)
-    let nodes = tinyblood.ui.count_scaffold_nodes(scaffold)
+    let hud_screen = build_hud_scaffold(HudConfig { wifi_enabled: true, pwm_duty: 85, active_tab: 0, over_voltage_alert: false })
+    let pins_screen = build_hud_scaffold(HudConfig { wifi_enabled: true, pwm_duty: 85, active_tab: 1, over_voltage_alert: false })
+    let alert_screen = build_hud_scaffold(HudConfig { wifi_enabled: false, pwm_duty: 85, active_tab: 2, over_voltage_alert: true })
+    let nodes = tinyblood.ui.count_scaffold_nodes(hud_screen)
     let ui_sram = tinyblood.ui.estimate_ui_sram_bytes(spec, nodes)
     let total_sram: u64 = 52428 + ui_sram
     let budget_alert = tinyblood.ui.check_ui_memory_budget(
@@ -80,19 +179,19 @@ pub fn run_material_hud(
         368640,
         nodes,
         "demo/esp32_s3_material_hud.blood",
-        64,
-        "tinyblood.ui.layout_scaffold(scaffold, state, spec)",
+        166,
+        "tinyblood.ui.layout_scaffold(hud_screen, state, spec)",
     )
-    let _ = tinyblood.ui.DisplaySpec.from_preset(.M5StackCardputer)
-    let _ = tinyblood.ui.DisplaySpec.from_preset(.Ssd1306Oled)
+    let cardputer_sram = tinyblood.ui.estimate_strip_buffer_bytes(tinyblood.ui.DisplaySpec.from_preset(.M5StackCardputer))
+    let oled_sram = tinyblood.ui.estimate_strip_buffer_bytes(tinyblood.ui.DisplaySpec.from_preset(.Ssd1306Oled))
     let _ = budget_alert
 
     session.stage_image(
         total_sram,
         368640,
         "demo/esp32_s3_material_hud.blood",
-        64,
-        "tinyblood.ui.layout_scaffold(scaffold, state, spec)",
+        179,
+        "tinyblood.ui.layout_scaffold(hud_screen, state, spec)",
     )
     let _ = session.record_pin_telemetry(
         "GPIO38",
@@ -104,7 +203,7 @@ pub fn run_material_hud(
         "90% 320x170",
         ui_sram,
         "demo/esp32_s3_material_hud.blood",
-        74,
+        187,
         "display.set_backlight(90)",
     )
     let _ = session.record_pin_telemetry(
@@ -117,32 +216,44 @@ pub fn run_material_hud(
         "AUTO THEME",
         64,
         "demo/esp32_s3_material_hud.blood",
-        86,
+        200,
         "lux.read_lux()",
     )
 
     let runtime = tinyblood.ui.UiRuntime.new(.Auto, true, 1000)
-    let frame1 = runtime.step(scaffold, 1000, .Some(21))
-    let frame2 = runtime.step(scaffold, 18000, .Some(21))
+    let f_active = runtime.step(hud_screen, 1000, .Some(21))
+    let f_skip = runtime.step(hud_screen, 2500, .Some(21))
+    let f_pins = runtime.step(pins_screen, 4000, .Some(21))
+    let f_dim = runtime.step(pins_screen, 21000, .Some(21))
+    let f_sleep = runtime.step(pins_screen, 66000, .Some(21))
+    let f_alert = runtime.step(alert_screen, 67000, .Some(21))
 
     let out = ""
     let l1 = session.ingest_line(
         .Info,
         "demo/esp32_s3_material_hud.blood",
-        101,
+        214,
         total_sram,
         368640,
-        "HUD active cmds=${frame1.command_count} bl=${frame1.brightness_pct}% sram_ui=${frame1.estimated_sram_bytes}B",
+        "HUD active cmds=${f_active.command_count} bl=${f_active.brightness_pct}% sram_ui=${f_active.estimated_sram_bytes}B cardputer_strip=${cardputer_sram}B oled_strip=${oled_sram}B",
     )
     let l2 = session.ingest_line(
         .Info,
         "demo/esp32_s3_material_hud.blood",
-        102,
+        215,
         total_sram,
         368640,
-        "HUD idle dim cmds=${frame2.command_count} bl=${frame2.brightness_pct}% stage=${frame2.dim_stage}",
+        "HUD dirty_skip=${f_skip.skipped} pins_cmds=${f_pins.command_count} idle_dim=${f_dim.brightness_pct}% sleep=${f_sleep.dim_stage}",
     )
-    out.push("${l1}\n${l2}\n\n${session.hardware_table()}")
+    let l3 = session.ingest_line(
+        .Warn,
+        "demo/esp32_s3_material_hud.blood",
+        219,
+        total_sram,
+        368640,
+        "HUD safety_dialog cmds=${f_alert.command_count} stage=${f_alert.dim_stage} skipped_total=${runtime.state.skipped_frames}",
+    )
+    out.push("${l1}\n${l2}\n${l3}\n\n${session.hardware_table()}")
     out
 }
 
