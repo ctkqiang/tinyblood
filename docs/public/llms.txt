@@ -44,4 +44,4 @@ blood check && blood test && blood lint
 - **Real USB Hardware vs. Simulator**: Defaults to `SimUploader`/`SimSerialPort` for deterministic testing; `--hardware` enables `HostUploader`/`HostSerialPort` (`esptool`, `avrdude`, `picotool`, `stm32flash`, `teensy_loader_cli`) via argv-safe execution.
 - **Automatic ELF/BIN Inspection & Guards**: `--image <file.elf|file.bin>` inspects ELF32/ELF64 `PT_LOAD` headers and `.bin` sizes automatically, paired with live `ingest_line()` overflow detection, `max_current_ma` over-current guards, pin conflict checks, and ESP32 GPIO34–GPIO39 input-only validation.
 - **WebSerial Scope & SHA-256 Verification**: Browser flashing via `esptool-js` targets ESP8266/ESP32/ESP32-C3/ESP32-S3/ESP32-C6 with Web Crypto SHA-256 verification against release `SHA256SUMS`; all 20 boards can use the live WebSerial console.
-- **License & Privacy**: GNU GPL-3.0, strictly zero-telemetry, offline-capable, with audited Blood capability allowlists.
+- **License & Privacy**: MITNC-1.1 (`LicenseRef-MITNC-1.1`), strictly zero-telemetry, offline-capable, with audited Blood capability allowlists.
