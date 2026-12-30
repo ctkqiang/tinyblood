@@ -1,0 +1,345 @@
+namespace tinyblood.ui
+
+@derive(Copy, Eq, Show)
+pub struct EdgeInsets {
+    pub top: u32,
+    pub right: u32,
+    pub bottom: u32,
+    pub left: u32,
+}
+
+pub fn EdgeInsets.zero() -> EdgeInsets {
+    EdgeInsets { top: 0, right: 0, bottom: 0, left: 0 }
+}
+
+pub fn EdgeInsets.all(value: u32) -> EdgeInsets {
+    EdgeInsets { top: value, right: value, bottom: value, left: value }
+}
+
+pub fn EdgeInsets.symmetric(vertical: u32, horizontal: u32) -> EdgeInsets {
+    EdgeInsets { top: vertical, right: horizontal, bottom: vertical, left: horizontal }
+}
+
+@derive(Copy, Eq, Show)
+pub enum MainAxisAlign {
+    Start,
+    Center,
+    End,
+    SpaceBetween,
+}
+
+@derive(Copy, Eq, Show)
+pub enum CrossAxisAlign {
+    Start,
+    Center,
+    End,
+    Stretch,
+}
+
+@derive(Copy, Eq, Show)
+pub enum IconId {
+    None,
+    Wifi,
+    Bluetooth,
+    Battery,
+    Cpu,
+    Memory,
+    Bolt,
+    Settings,
+    Home,
+    Terminal,
+    Alert,
+    Check,
+    Plus,
+    Back,
+}
+
+@derive(Eq, Show)
+pub struct NavItem {
+    pub label: str,
+    pub icon: IconId,
+    pub badge_count: Option<u32>,
+    pub action_id: u32,
+}
+
+pub fn NavItem.new(label: str, icon: IconId, action_id: u32) -> NavItem {
+    NavItem {
+        label: label.clone(),
+        icon,
+        badge_count: .None,
+        action_id,
+    }
+}
+
+@derive(Eq, Show)
+pub struct AppBar {
+    pub title: str,
+    pub height: u32,
+    pub center_title: bool,
+    pub show_back: bool,
+    pub show_battery: bool,
+    pub show_sram_badge: bool,
+    pub bg_color: Option<u32>,
+    pub elevation: u32,
+}
+
+pub fn AppBar.new(title: str) -> AppBar {
+    AppBar {
+        title: title.clone(),
+        height: 28,
+        center_title: false,
+        show_back: false,
+        show_battery: true,
+        show_sram_badge: true,
+        bg_color: .None,
+        elevation: 1,
+    }
+}
+
+@derive(Eq, Show)
+pub struct BottomNavigationBar {
+    pub items: Vec<NavItem>,
+    pub selected_index: u32,
+    pub height: u32,
+    pub show_labels: bool,
+    pub indicator_color: Option<u32>,
+    pub animate_ms: u32,
+}
+
+pub fn BottomNavigationBar.new(
+    move items: Vec<NavItem>,
+    selected_index: u32,
+) -> BottomNavigationBar {
+    BottomNavigationBar {
+        items,
+        selected_index,
+        height: 28,
+        show_labels: true,
+        indicator_color: .None,
+        animate_ms: 140,
+    }
+}
+
+@derive(Eq, Show)
+pub struct TabBar {
+    pub tabs: Vec<str>,
+    pub selected_index: u32,
+    pub height: u32,
+    pub indicator_color: Option<u32>,
+}
+
+@derive(Copy, Eq, Show)
+pub struct Divider {
+    pub thickness: u32,
+    pub indent: u32,
+    pub color: Option<u32>,
+}
+
+pub fn Divider.standard() -> Divider {
+    Divider { thickness: 1, indent: 0, color: .None }
+}
+
+@derive(Eq, Show)
+pub struct Text {
+    pub content: str,
+    pub scale: u32,
+    pub color: Option<u32>,
+    pub bold: bool,
+    pub max_lines: u32,
+    pub ellipsis: bool,
+}
+
+pub fn Text.new(content: str) -> Text {
+    Text {
+        content: content.clone(),
+        scale: 1,
+        color: .None,
+        bold: false,
+        max_lines: 1,
+        ellipsis: true,
+    }
+}
+
+@derive(Eq, Show)
+pub struct Chip {
+    pub label: str,
+    pub tone: SemanticTone,
+    pub outlined: bool,
+    pub visible: bool,
+}
+
+@derive(Eq, Show)
+pub struct Badge {
+    pub label: str,
+    pub tone: SemanticTone,
+    pub visible: bool,
+}
+
+@derive(Copy, Eq, Show)
+pub struct LinearProgressIndicator {
+    pub value_pct: u32,
+    pub width: u32,
+    pub height: u32,
+    pub color: Option<u32>,
+    pub track_color: Option<u32>,
+    pub animate_ms: u32,
+    pub show_label: bool,
+}
+
+@derive(Eq, Show)
+pub struct ListTile {
+    pub title: str,
+    pub subtitle: Option<str>,
+    pub leading_icon: IconId,
+    pub trailing_text: Option<str>,
+    pub dense: bool,
+    pub selected: bool,
+    pub enabled: bool,
+    pub action_id: u32,
+}
+
+@derive(Eq, Show)
+pub struct ElevatedButton {
+    pub label: str,
+    pub width: u32,
+    pub height: u32,
+    pub bg_color: Option<u32>,
+    pub enabled: bool,
+    pub focused: bool,
+    pub action_id: u32,
+    pub animate_ms: u32,
+}
+
+@derive(Eq, Show)
+pub struct Switch {
+    pub label: str,
+    pub checked: bool,
+    pub enabled: bool,
+    pub active_color: Option<u32>,
+    pub action_id: u32,
+    pub animate_ms: u32,
+}
+
+@derive(Eq, Show)
+pub struct Slider {
+    pub label: str,
+    pub value: i64,
+    pub min: i64,
+    pub max: i64,
+    pub step: i64,
+    pub width: u32,
+    pub enabled: bool,
+    pub action_id: u32,
+}
+
+@derive(Copy, Eq, Show)
+pub struct FloatingActionButton {
+    pub icon: IconId,
+    pub size: u32,
+    pub bg_color: Option<u32>,
+    pub visible: bool,
+    pub action_id: u32,
+}
+
+@derive(Eq, Show)
+pub struct Dialog {
+    pub title: str,
+    pub message: str,
+    pub confirm_label: str,
+    pub cancel_label: Option<str>,
+    pub dismissible: bool,
+    pub visible: bool,
+    pub confirm_action_id: u32,
+}
+
+@derive(Eq, Show)
+pub struct SnackBar {
+    pub message: str,
+    pub duration_ms: u32,
+    pub tone: SemanticTone,
+    pub visible: bool,
+}
+
+@derive(Eq, Show)
+pub struct Container {
+    pub width: u32,
+    pub height: u32,
+    pub padding: EdgeInsets,
+    pub margin: EdgeInsets,
+    pub bg_color: Option<u32>,
+    pub border_color: Option<u32>,
+    pub radius: u32,
+    pub visible: bool,
+    pub animate_ms: u32,
+    pub child_label: Option<str>,
+}
+
+@derive(Eq, Show)
+pub struct Card {
+    pub title: Option<str>,
+    pub width: u32,
+    pub height: u32,
+    pub padding: EdgeInsets,
+    pub radius: u32,
+    pub outlined: bool,
+    pub bg_color: Option<u32>,
+    pub visible: bool,
+    pub children: Vec<UiNode>,
+}
+
+@derive(Eq, Show)
+pub struct Row {
+    pub gap: u32,
+    pub main_align: MainAxisAlign,
+    pub cross_align: CrossAxisAlign,
+    pub children: Vec<UiNode>,
+}
+
+@derive(Eq, Show)
+pub struct Column {
+    pub gap: u32,
+    pub main_align: MainAxisAlign,
+    pub cross_align: CrossAxisAlign,
+    pub children: Vec<UiNode>,
+}
+
+@derive(Eq, Show)
+pub enum UiNode {
+    TextNode(Text),
+    ContainerNode(Container),
+    CardNode(Card),
+    RowNode(Row),
+    ColumnNode(Column),
+    DividerNode(Divider),
+    ListTileNode(ListTile),
+    ChipNode(Chip),
+    BadgeNode(Badge),
+    ProgressNode(LinearProgressIndicator),
+    ButtonNode(ElevatedButton),
+    SwitchNode(Switch),
+    SliderNode(Slider),
+    TabBarNode(TabBar),
+}
+
+@derive(Eq, Show)
+pub struct Scaffold {
+    pub app_bar: Option<AppBar>,
+    pub body: Vec<UiNode>,
+    pub bottom_nav: Option<BottomNavigationBar>,
+    pub fab: Option<FloatingActionButton>,
+    pub dialog: Option<Dialog>,
+    pub snack_bar: Option<SnackBar>,
+    pub safe_area: bool,
+}
+
+pub fn Scaffold.new(move body: Vec<UiNode>) -> Scaffold {
+    Scaffold {
+        app_bar: .None,
+        body,
+        bottom_nav: .None,
+        fab: .None,
+        dialog: .None,
+        snack_bar: .None,
+        safe_area: true,
+    }
+}

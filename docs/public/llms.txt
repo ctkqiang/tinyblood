@@ -36,6 +36,7 @@ blood check && blood test && blood lint
 
 - `tinyblood.monitor`: `BoardTarget`, `BoardSpec`, `MonitorSession`, `MonitorEvent`, `MonitorCommand`, `StepOutcome`, `Uploader`, `SimUploader`, `SerialPort`, `SimSerialPort`, `UploadMode`, `UploadOutcome`, `UploadError`, `FirmwareImage`, `board_spec`.
 - `tinyblood.logger`: `FirmwareLogger`, `MemorySnapshot`, `MemoryDelta`, `LogEntry`, `LogLevel`, `SourceLoc`, `MemoryReport`, `PinTelemetry`, `LineDiagnostic`, `FaultKind`, `BudgetCheck`, `check_memory_budget`, `format_line_diagnostic`, `format_hardware_table`, `format_bytes_human`, `format_voltage_v`.
+- `tinyblood.ui`: Material-style low-RAM declarative embedded screen UI (`Scaffold`, `AppBar`, `BottomNavigationBar`, `Card`, `ListTile`, `Switch`, `Slider`, `LinearProgressIndicator`, `ElevatedButton`, `FloatingActionButton`, `Dialog`, `SnackBar`, `ThemeState` auto light/dark with lux hysteresis, `DimmerState` idle PWM dimmer, integer `Tween`, 16-line strip `DisplaySpec` presets for LILYGO / M5Stack / OLED, `DisplayDriver`/`InputDriver`/`AmbientLightSensor` services, and `UiRuntime.step`).
 - `tinyblood.i18n`: `Locale`, `MessageKey`, `default_locale`, `toggle_locale`, `locale_code`, `text`.
 
 ## Architecture FAQ

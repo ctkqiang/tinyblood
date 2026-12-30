@@ -1,0 +1,905 @@
+namespace tinyblood.ui
+
+@derive(Copy, Eq, Show)
+pub enum DisplayColorFormat {
+    Mono1Bit,
+    Rgb565,
+}
+
+@derive(Eq, Show)
+pub struct DisplaySpec {
+    pub name: str,
+    pub width: u32,
+    pub height: u32,
+    pub strip_lines: u32,
+    pub color_format: DisplayColorFormat,
+    pub max_draw_commands: u32,
+}
+
+pub fn DisplaySpec.lilygo_t_display_s3() -> DisplaySpec {
+    DisplaySpec {
+        name: "LILYGO T-Display-S3 (ST7789)",
+        width: 320,
+        height: 170,
+        strip_lines: 16,
+        color_format: .Rgb565,
+        max_draw_commands: 96,
+    }
+}
+
+pub fn DisplaySpec.m5stack_cardputer() -> DisplaySpec {
+    DisplaySpec {
+        name: "M5Stack Cardputer (ST7789V2)",
+        width: 240,
+        height: 135,
+        strip_lines: 16,
+        color_format: .Rgb565,
+        max_draw_commands: 80,
+    }
+}
+
+pub fn DisplaySpec.m5stack_core2() -> DisplaySpec {
+    DisplaySpec {
+        name: "M5Stack Core2 (ILI9342C)",
+        width: 320,
+        height: 240,
+        strip_lines: 16,
+        color_format: .Rgb565,
+        max_draw_commands: 128,
+    }
+}
+
+pub fn DisplaySpec.ssd1306_oled() -> DisplaySpec {
+    DisplaySpec {
+        name: "SSD1306 I2C OLED (128x64)",
+        width: 128,
+        height: 64,
+        strip_lines: 64,
+        color_format: .Mono1Bit,
+        max_draw_commands: 48,
+    }
+}
+
+@derive(Copy, Eq, Show)
+pub enum DisplayPreset {
+    LilygoTDisplayS3,
+    M5StackCardputer,
+    M5StackCore2,
+    Ssd1306Oled,
+}
+
+pub fn DisplaySpec.from_preset(preset: DisplayPreset) -> DisplaySpec {
+    match preset {
+        .LilygoTDisplayS3 => DisplaySpec.lilygo_t_display_s3(),
+        .M5StackCardputer => DisplaySpec.m5stack_cardputer(),
+        .M5StackCore2 => DisplaySpec.m5stack_core2(),
+        .Ssd1306Oled => DisplaySpec.ssd1306_oled(),
+    }
+}
+
+@derive(Copy, Eq, Show)
+pub struct Rect {
+    pub x: u32,
+    pub y: u32,
+    pub w: u32,
+    pub h: u32,
+}
+
+@derive(Eq, Show)
+pub enum RenderCommand {
+    Clear { color: u32 },
+    FillRect { rect: Rect, color: u32 },
+    FillRoundRect { rect: Rect, radius: u32, color: u32 },
+    StrokeRoundRect { rect: Rect, radius: u32, color: u32 },
+    DrawText { x: u32, y: u32, text: str, color: u32, scale: u32, bold: bool },
+    DrawHLine { x: u32, y: u32, width: u32, thickness: u32, color: u32 },
+    DrawIcon { x: u32, y: u32, icon: IconId, color: u32 },
+    SetBacklight { brightness_pct: u32 },
+}
+
+@derive(Eq, Show)
+pub struct DrawList {
+    pub commands: Vec<RenderCommand>,
+    pub dropped_commands: u32,
+    pub estimated_sram_bytes: u64,
+}
+
+pub fn estimate_strip_buffer_bytes(spec: DisplaySpec) -> u64 {
+    let pixels = spec.width.to_u64() * spec.strip_lines.to_u64()
+    match spec.color_format {
+        .Rgb565 => pixels * 2,
+        .Mono1Bit => (pixels + 7) / 8,
+    }
+}
+
+pub fn estimate_ui_sram_bytes(spec: DisplaySpec, node_count: u32) -> u64 {
+    let strip_bytes = estimate_strip_buffer_bytes(spec)
+    let cmd_bytes = spec.max_draw_commands.to_u64() * 40
+    let node_bytes = node_count.to_u64() * 48
+    let state_bytes: u64 = 128
+    strip_bytes + cmd_bytes + node_bytes + state_bytes
+}
+
+pub fn check_ui_memory_budget(
+    board: tinyblood.monitor.BoardTarget,
+    spec: DisplaySpec,
+    firmware_sram_bytes: u64,
+    firmware_flash_bytes: u64,
+    node_count: u32,
+    file: str,
+    line: u32,
+    expr: str,
+) -> Option<tinyblood.logger.LineDiagnostic> {
+    let ui_sram = estimate_ui_sram_bytes(spec, node_count)
+    let total_sram = firmware_sram_bytes + ui_sram
+    let b = board.spec()
+    let loc = tinyblood.logger.SourceLoc.new("ui", file, line)
+    tinyblood.logger.check_memory_budget(
+        b.name,
+        b.sram_bytes,
+        b.flash_bytes,
+        total_sram,
+        firmware_flash_bytes,
+        loc,
+        expr,
+    )
+}
+
+priv fn push_cmd(
+    mut list: DrawList,
+    max_cmds: u32,
+    move cmd: RenderCommand,
+) {
+    if list.commands.len().to_u32() >= max_cmds {
+        list.dropped_commands = list.dropped_commands + 1
+        return
+    }
+    list.commands.push(move cmd)
+}
+
+priv fn count_node(node: UiNode) -> u32 {
+    match node {
+        .CardNode(c) => {
+            let total: u32 = 1
+            for child in c.children {
+                total = total + count_node(child)
+            }
+            total
+        },
+        .RowNode(r) => {
+            let total: u32 = 1
+            for child in r.children {
+                total = total + count_node(child)
+            }
+            total
+        },
+        .ColumnNode(col) => {
+            let total: u32 = 1
+            for child in col.children {
+                total = total + count_node(child)
+            }
+            total
+        },
+        _ => 1,
+    }
+}
+
+pub fn count_scaffold_nodes(scaffold: Scaffold) -> u32 {
+    let total: u32 = 1
+    if scaffold.app_bar is .Some(_) { total = total + 1 }
+    if scaffold.bottom_nav is .Some(_) { total = total + 1 }
+    if scaffold.fab is .Some(_) { total = total + 1 }
+    if scaffold.dialog is .Some(_) { total = total + 1 }
+    if scaffold.snack_bar is .Some(_) { total = total + 1 }
+    for node in scaffold.body {
+        total = total + count_node(node)
+    }
+    total
+}
+
+priv fn emit_node(
+    mut list: DrawList,
+    max_cmds: u32,
+    node: UiNode,
+    scheme: ColorScheme,
+    focused_action_id: u32,
+    x: u32,
+    y: u32,
+    avail_w: u32,
+    max_y: u32,
+) -> u32 {
+    if y >= max_y {
+        return y
+    }
+    match node {
+        .TextNode(t) => {
+            let color = match t.color {
+                .Some(c) => c,
+                .None => scheme.on_surface,
+            }
+            let scale = if t.scale == 0 { 1 } else { t.scale }
+            let h = scale * 12
+            push_cmd(mut list, max_cmds, RenderCommand.DrawText {
+                x,
+                y,
+                text: t.content.clone(),
+                color,
+                scale,
+                bold: t.bold,
+            })
+            y + h + 4
+        },
+        .DividerNode(d) => {
+            let color = match d.color {
+                .Some(c) => c,
+                .None => scheme.outline,
+            }
+            let line_w = if avail_w > d.indent * 2 { avail_w - d.indent * 2 } else { avail_w }
+            let thick = if d.thickness == 0 { 1 } else { d.thickness }
+            push_cmd(mut list, max_cmds, RenderCommand.DrawHLine {
+                x: x + d.indent,
+                y: y + 2,
+                width: line_w,
+                thickness: thick,
+                color,
+            })
+            y + thick + 6
+        },
+        .ChipNode(c) => {
+            if !c.visible { return y }
+            let tone_c = scheme.tone_color(c.tone)
+            let w = if avail_w < 84 { avail_w } else { 84 }
+            let rect = Rect { x, y, w, h: 18 }
+            if c.outlined {
+                push_cmd(mut list, max_cmds, RenderCommand.StrokeRoundRect {
+                    rect,
+                    radius: 8,
+                    color: tone_c,
+                })
+            } else {
+                push_cmd(mut list, max_cmds, RenderCommand.FillRoundRect {
+                    rect,
+                    radius: 8,
+                    color: tone_c,
+                })
+            }
+            push_cmd(mut list, max_cmds, RenderCommand.DrawText {
+                x: x + 6,
+                y: y + 3,
+                text: c.label.clone(),
+                color: if c.outlined { tone_c } else { scheme.on_primary },
+                scale: 1,
+                bold: false,
+            })
+            y + 22
+        },
+        .BadgeNode(b) => {
+            if !b.visible { return y }
+            let tone_c = scheme.tone_color(b.tone)
+            push_cmd(mut list, max_cmds, RenderCommand.FillRoundRect {
+                rect: Rect { x, y, w: 54, h: 16 },
+                radius: 6,
+                color: tone_c,
+            })
+            push_cmd(mut list, max_cmds, RenderCommand.DrawText {
+                x: x + 5,
+                y: y + 2,
+                text: b.label.clone(),
+                color: scheme.on_primary,
+                scale: 1,
+                bold: true,
+            })
+            y + 20
+        },
+        .ProgressNode(p) => {
+            let pct = if p.value_pct > 100 { 100 } else { p.value_pct }
+            let w = if p.width == 0 || p.width > avail_w { avail_w } else { p.width }
+            let h = if p.height == 0 { 8 } else { p.height }
+            let track = match p.track_color {
+                .Some(c) => c,
+                .None => scheme.surface_container,
+            }
+            let bar = match p.color {
+                .Some(c) => c,
+                .None => scheme.primary,
+            }
+            push_cmd(mut list, max_cmds, RenderCommand.FillRoundRect {
+                rect: Rect { x, y, w, h },
+                radius: h / 2,
+                color: track,
+            })
+            let fill_w = (w * pct) / 100
+            if fill_w > 0 {
+                push_cmd(mut list, max_cmds, RenderCommand.FillRoundRect {
+                    rect: Rect { x, y, w: fill_w, h },
+                    radius: h / 2,
+                    color: bar,
+                })
+            }
+            if p.show_label {
+                push_cmd(mut list, max_cmds, RenderCommand.DrawText {
+                    x: x + 2,
+                    y: y + h + 2,
+                    text: "${pct}%",
+                    color: scheme.on_surface,
+                    scale: 1,
+                    bold: false,
+                })
+                return y + h + 16
+            }
+            y + h + 6
+        },
+        .ListTileNode(tile) => {
+            let h: u32 = if tile.dense { 20 } else { 28 }
+            let bg = if tile.selected { scheme.primary } else { scheme.surface_container }
+            let fg = if tile.selected {
+                scheme.on_primary
+            } else if tile.enabled {
+                scheme.on_surface
+            } else {
+                scheme.outline
+            }
+            push_cmd(mut list, max_cmds, RenderCommand.FillRoundRect {
+                rect: Rect { x, y, w: avail_w, h },
+                radius: 4,
+                color: bg,
+            })
+            let text_x = if tile.leading_icon == IconId.None {
+                x + 6
+            } else {
+                push_cmd(mut list, max_cmds, RenderCommand.DrawIcon {
+                    x: x + 5,
+                    y: y + 5,
+                    icon: tile.leading_icon,
+                    color: fg,
+                })
+                x + 22
+            }
+            push_cmd(mut list, max_cmds, RenderCommand.DrawText {
+                x: text_x,
+                y: y + 4,
+                text: tile.title.clone(),
+                color: fg,
+                scale: 1,
+                bold: tile.selected,
+            })
+            if tile.subtitle is .Some(sub) {
+                if !tile.dense {
+                    push_cmd(mut list, max_cmds, RenderCommand.DrawText {
+                        x: text_x,
+                        y: y + 15,
+                        text: sub.clone(),
+                        color: scheme.outline,
+                        scale: 1,
+                        bold: false,
+                    })
+                }
+            }
+            if tile.trailing_text is .Some(tr) {
+                let tx = if avail_w > 48 { x + avail_w - 46 } else { text_x }
+                push_cmd(mut list, max_cmds, RenderCommand.DrawText {
+                    x: tx,
+                    y: y + 4,
+                    text: tr.clone(),
+                    color: fg,
+                    scale: 1,
+                    bold: false,
+                })
+            }
+            y + h + 4
+        },
+        .ButtonNode(btn) => {
+            let w = if btn.width == 0 || btn.width > avail_w { avail_w } else { btn.width }
+            let h = if btn.height == 0 { 24 } else { btn.height }
+            let bg = if !btn.enabled {
+                scheme.outline
+            } else {
+                match btn.bg_color {
+                    .Some(c) => c,
+                    .None => scheme.primary,
+                }
+            }
+            let rect = Rect { x, y, w, h }
+            push_cmd(mut list, max_cmds, RenderCommand.FillRoundRect {
+                rect,
+                radius: 6,
+                color: bg,
+            })
+            let is_focused = btn.focused || (focused_action_id != 0 && focused_action_id == btn.action_id)
+            if is_focused {
+                push_cmd(mut list, max_cmds, RenderCommand.StrokeRoundRect {
+                    rect,
+                    radius: 6,
+                    color: scheme.on_surface,
+                })
+            }
+            push_cmd(mut list, max_cmds, RenderCommand.DrawText {
+                x: x + 8,
+                y: y + 6,
+                text: btn.label.clone(),
+                color: scheme.on_primary,
+                scale: 1,
+                bold: true,
+            })
+            y + h + 6
+        },
+        .SwitchNode(sw) => {
+            let h: u32 = 22
+            let active_c = match sw.active_color {
+                .Some(c) => c,
+                .None => scheme.primary,
+            }
+            let track_c = if !sw.enabled {
+                scheme.outline
+            } else if sw.checked {
+                active_c
+            } else {
+                scheme.surface_container
+            }
+            push_cmd(mut list, max_cmds, RenderCommand.DrawText {
+                x,
+                y: y + 4,
+                text: sw.label.clone(),
+                color: if sw.enabled { scheme.on_surface } else { scheme.outline },
+                scale: 1,
+                bold: false,
+            })
+            let tx = if avail_w > 34 { x + avail_w - 34 } else { x }
+            push_cmd(mut list, max_cmds, RenderCommand.FillRoundRect {
+                rect: Rect { x: tx, y: y + 2, w: 32, h: 16 },
+                radius: 8,
+                color: track_c,
+            })
+            let knob_x = if sw.checked { tx + 17 } else { tx + 3 }
+            push_cmd(mut list, max_cmds, RenderCommand.FillRoundRect {
+                rect: Rect { x: knob_x, y: y + 4, w: 12, h: 12 },
+                radius: 6,
+                color: scheme.on_primary,
+            })
+            y + h + 4
+        },
+        .SliderNode(sl) => {
+            let w = if sl.width == 0 || sl.width > avail_w { avail_w } else { sl.width }
+            push_cmd(mut list, max_cmds, RenderCommand.DrawText {
+                x,
+                y,
+                text: "${sl.label}: ${sl.value}",
+                color: if sl.enabled { scheme.on_surface } else { scheme.outline },
+                scale: 1,
+                bold: false,
+            })
+            let bar_y = y + 14
+            push_cmd(mut list, max_cmds, RenderCommand.FillRoundRect {
+                rect: Rect { x, y: bar_y, w, h: 6 },
+                radius: 3,
+                color: scheme.surface_container,
+            })
+            let span = if sl.max > sl.min { sl.max - sl.min } else { 1 }
+            let clamped = if sl.value < sl.min {
+                sl.min
+            } else if sl.value > sl.max {
+                sl.max
+            } else {
+                sl.value
+            }
+            let ratio_w = (((clamped - sl.min) * w.to_i64()) / span).to_u32()
+            if ratio_w > 0 {
+                push_cmd(mut list, max_cmds, RenderCommand.FillRoundRect {
+                    rect: Rect { x, y: bar_y, w: ratio_w, h: 6 },
+                    radius: 3,
+                    color: if sl.enabled { scheme.primary } else { scheme.outline },
+                })
+            }
+            y + 26
+        },
+        .TabBarNode(tb) => {
+            let h = if tb.height == 0 { 22 } else { tb.height }
+            push_cmd(mut list, max_cmds, RenderCommand.FillRect {
+                rect: Rect { x, y, w: avail_w, h },
+                color: scheme.surface_container,
+            })
+            let count = tb.tabs.len().to_u32()
+            if count > 0 {
+                let tab_w = avail_w / count
+                let idx: u32 = 0
+                for label in tb.tabs {
+                    let tx = x + idx * tab_w
+                    let is_sel = idx == tb.selected_index
+                    push_cmd(mut list, max_cmds, RenderCommand.DrawText {
+                        x: tx + 4,
+                        y: y + 4,
+                        text: label.clone(),
+                        color: if is_sel { scheme.primary } else { scheme.on_surface },
+                        scale: 1,
+                        bold: is_sel,
+                    })
+                    if is_sel {
+                        let ind_c = match tb.indicator_color {
+                            .Some(c) => c,
+                            .None => scheme.primary,
+                        }
+                        push_cmd(mut list, max_cmds, RenderCommand.DrawHLine {
+                            x: tx + 2,
+                            y: y + h - 2,
+                            width: if tab_w > 4 { tab_w - 4 } else { tab_w },
+                            thickness: 2,
+                            color: ind_c,
+                        })
+                    }
+                    idx = idx + 1
+                }
+            }
+            y + h + 4
+        },
+        .ContainerNode(c) => {
+            if !c.visible { return y }
+            let box_x = x + c.margin.left
+            let box_y = y + c.margin.top
+            let max_w = if avail_w > c.margin.left + c.margin.right {
+                avail_w - c.margin.left - c.margin.right
+            } else {
+                avail_w
+            }
+            let w = if c.width == 0 || c.width > max_w { max_w } else { c.width }
+            let h = if c.height == 0 { 28 } else { c.height }
+            let bg = match c.bg_color {
+                .Some(col) => col,
+                .None => scheme.surface_container,
+            }
+            let rect = Rect { x: box_x, y: box_y, w, h }
+            push_cmd(mut list, max_cmds, RenderCommand.FillRoundRect {
+                rect,
+                radius: c.radius,
+                color: bg,
+            })
+            if c.border_color is .Some(bc) {
+                push_cmd(mut list, max_cmds, RenderCommand.StrokeRoundRect {
+                    rect,
+                    radius: c.radius,
+                    color: bc,
+                })
+            }
+            if c.child_label is .Some(lbl) {
+                push_cmd(mut list, max_cmds, RenderCommand.DrawText {
+                    x: box_x + c.padding.left,
+                    y: box_y + c.padding.top,
+                    text: lbl.clone(),
+                    color: scheme.on_surface,
+                    scale: 1,
+                    bold: false,
+                })
+            }
+            box_y + h + c.margin.bottom + 4
+        },
+        .CardNode(card) => {
+            if !card.visible { return y }
+            let w = if card.width == 0 || card.width > avail_w { avail_w } else { card.width }
+            let h = if card.height == 0 { 56 } else { card.height }
+            let bg = match card.bg_color {
+                .Some(col) => col,
+                .None => scheme.surface_container,
+            }
+            let rect = Rect { x, y, w, h }
+            push_cmd(mut list, max_cmds, RenderCommand.FillRoundRect {
+                rect,
+                radius: card.radius,
+                color: bg,
+            })
+            if card.outlined {
+                push_cmd(mut list, max_cmds, RenderCommand.StrokeRoundRect {
+                    rect,
+                    radius: card.radius,
+                    color: scheme.outline,
+                })
+            }
+            let inner_x = x + card.padding.left
+            let inner_y = y + card.padding.top
+            let pad_h = card.padding.left + card.padding.right
+            let inner_w = if w > pad_h { w - pad_h } else { w }
+            let card_limit_y = if y + h < max_y { y + h } else { max_y }
+            if card.title is .Some(title_text) {
+                push_cmd(mut list, max_cmds, RenderCommand.DrawText {
+                    x: inner_x,
+                    y: inner_y,
+                    text: title_text.clone(),
+                    color: scheme.on_surface,
+                    scale: 1,
+                    bold: true,
+                })
+                inner_y = inner_y + 15
+            }
+            for child in card.children {
+                inner_y = emit_node(
+                    mut list,
+                    max_cmds,
+                    child,
+                    scheme,
+                    focused_action_id,
+                    inner_x,
+                    inner_y,
+                    inner_w,
+                    card_limit_y,
+                )
+            }
+            y + h + 6
+        },
+        .ColumnNode(col) => {
+            let cur_y = y
+            for child in col.children {
+                cur_y = emit_node(
+                    mut list,
+                    max_cmds,
+                    child,
+                    scheme,
+                    focused_action_id,
+                    x,
+                    cur_y,
+                    avail_w,
+                    max_y,
+                )
+                cur_y = cur_y + col.gap
+            }
+            cur_y
+        },
+        .RowNode(row) => {
+            let count = row.children.len().to_u32()
+            if count == 0 { return y }
+            let total_gap = if count > 1 { (count - 1) * row.gap } else { 0 }
+            let slot_w = if avail_w > total_gap { (avail_w - total_gap) / count } else { avail_w }
+            let cur_x = x
+            let max_end_y = y
+            for child in row.children {
+                let end_y = emit_node(
+                    mut list,
+                    max_cmds,
+                    child,
+                    scheme,
+                    focused_action_id,
+                    cur_x,
+                    y,
+                    slot_w,
+                    max_y,
+                )
+                if end_y > max_end_y { max_end_y = end_y }
+                cur_x = cur_x + slot_w + row.gap
+            }
+            max_end_y
+        },
+    }
+}
+
+pub fn layout_scaffold(
+    scaffold: Scaffold,
+    state: UiState,
+    spec: DisplaySpec,
+) -> DrawList {
+    let node_count = count_scaffold_nodes(scaffold)
+    let est_sram = estimate_ui_sram_bytes(spec, node_count)
+    let list = DrawList {
+        commands: [],
+        dropped_commands: 0,
+        estimated_sram_bytes: est_sram,
+    }
+    let max_cmds = spec.max_draw_commands
+    let scheme = state.theme.palette
+
+    push_cmd(mut list, max_cmds, RenderCommand.SetBacklight {
+        brightness_pct: state.dimmer.current_brightness,
+    })
+    push_cmd(mut list, max_cmds, RenderCommand.Clear { color: scheme.surface })
+
+    let margin: u32 = if scaffold.safe_area { 6 } else { 0 }
+    let top_y: u32 = 0
+    if scaffold.app_bar is .Some(bar) {
+        let bar_h = if bar.height == 0 { 24 } else { bar.height }
+        let bar_bg = match bar.bg_color {
+            .Some(c) => c,
+            .None => scheme.primary,
+        }
+        push_cmd(mut list, max_cmds, RenderCommand.FillRect {
+            rect: Rect { x: 0, y: 0, w: spec.width, h: bar_h },
+            color: bar_bg,
+        })
+        let title_x: u32 = if bar.show_back {
+            push_cmd(mut list, max_cmds, RenderCommand.DrawIcon {
+                x: 6,
+                y: 6,
+                icon: .Back,
+                color: scheme.on_primary,
+            })
+            24
+        } else if bar.center_title {
+            spec.width / 4
+        } else {
+            8
+        }
+        push_cmd(mut list, max_cmds, RenderCommand.DrawText {
+            x: title_x,
+            y: 6,
+            text: bar.title.clone(),
+            color: scheme.on_primary,
+            scale: 1,
+            bold: true,
+        })
+        if bar.show_battery && spec.width >= 160 {
+            push_cmd(mut list, max_cmds, RenderCommand.DrawIcon {
+                x: spec.width - 20,
+                y: 6,
+                icon: .Battery,
+                color: scheme.on_primary,
+            })
+        }
+        if bar.show_sram_badge && spec.width >= 200 {
+            let kb = est_sram / 1024
+            push_cmd(mut list, max_cmds, RenderCommand.DrawText {
+                x: spec.width - 62,
+                y: 6,
+                text: "${kb}KB",
+                color: scheme.on_primary,
+                scale: 1,
+                bold: false,
+            })
+        }
+        top_y = bar_h + margin
+    } else {
+        top_y = margin
+    }
+
+    let bottom_limit = spec.height
+    if scaffold.bottom_nav is .Some(nav) {
+        let nav_h = if nav.height == 0 { 26 } else { nav.height }
+        if spec.height > nav_h {
+            bottom_limit = spec.height - nav_h
+        }
+        push_cmd(mut list, max_cmds, RenderCommand.FillRect {
+            rect: Rect { x: 0, y: bottom_limit, w: spec.width, h: nav_h },
+            color: scheme.surface_container,
+        })
+        let item_count = nav.items.len().to_u32()
+        if item_count > 0 {
+            let slot_w = spec.width / item_count
+            let idx: u32 = 0
+            for item in nav.items {
+                let ix = idx * slot_w
+                let is_sel = idx == nav.selected_index
+                let active_c = match nav.indicator_color {
+                    .Some(c) => c,
+                    .None => scheme.primary,
+                }
+                let fg = if is_sel { active_c } else { scheme.outline }
+                if is_sel {
+                    push_cmd(mut list, max_cmds, RenderCommand.DrawHLine {
+                        x: ix + 4,
+                        y: bottom_limit,
+                        width: if slot_w > 8 { slot_w - 8 } else { slot_w },
+                        thickness: 2,
+                        color: active_c,
+                    })
+                }
+                push_cmd(mut list, max_cmds, RenderCommand.DrawIcon {
+                    x: ix + 6,
+                    y: bottom_limit + 5,
+                    icon: item.icon,
+                    color: fg,
+                })
+                if nav.show_labels {
+                    push_cmd(mut list, max_cmds, RenderCommand.DrawText {
+                        x: ix + 20,
+                        y: bottom_limit + 6,
+                        text: item.label.clone(),
+                        color: fg,
+                        scale: 1,
+                        bold: is_sel,
+                    })
+                }
+                idx = idx + 1
+            }
+        }
+    }
+
+    let body_w = if spec.width > margin * 2 { spec.width - margin * 2 } else { spec.width }
+    let cur_y = top_y
+    for node in scaffold.body {
+        cur_y = emit_node(
+            mut list,
+            max_cmds,
+            node,
+            scheme,
+            state.focused_action_id,
+            margin,
+            cur_y,
+            body_w,
+            bottom_limit,
+        )
+    }
+
+    if scaffold.fab is .Some(fab) {
+        if fab.visible {
+            let sz = if fab.size == 0 { 28 } else { fab.size }
+            let fx = if spec.width > sz + 8 { spec.width - sz - 8 } else { 0 }
+            let fy = if bottom_limit > sz + 8 { bottom_limit - sz - 8 } else { 0 }
+            let bg = match fab.bg_color {
+                .Some(c) => c,
+                .None => scheme.primary,
+            }
+            push_cmd(mut list, max_cmds, RenderCommand.FillRoundRect {
+                rect: Rect { x: fx, y: fy, w: sz, h: sz },
+                radius: sz / 2,
+                color: bg,
+            })
+            push_cmd(mut list, max_cmds, RenderCommand.DrawIcon {
+                x: fx + (sz / 3),
+                y: fy + (sz / 3),
+                icon: fab.icon,
+                color: scheme.on_primary,
+            })
+        }
+    }
+
+    if scaffold.snack_bar is .Some(snack) {
+        if snack.visible {
+            let sy = if bottom_limit > 24 { bottom_limit - 24 } else { 0 }
+            let sw = if spec.width > 16 { spec.width - 16 } else { spec.width }
+            let bg = scheme.tone_color(snack.tone)
+            push_cmd(mut list, max_cmds, RenderCommand.FillRoundRect {
+                rect: Rect { x: 8, y: sy, w: sw, h: 20 },
+                radius: 4,
+                color: bg,
+            })
+            push_cmd(mut list, max_cmds, RenderCommand.DrawText {
+                x: 14,
+                y: sy + 4,
+                text: snack.message.clone(),
+                color: scheme.on_primary,
+                scale: 1,
+                bold: false,
+            })
+        }
+    }
+
+    if scaffold.dialog is .Some(dlg) {
+        if dlg.visible {
+            let dw = if spec.width > 40 { spec.width - 40 } else { spec.width }
+            let dh: u32 = if spec.height > 84 { 72 } else { spec.height / 2 }
+            let dx = (spec.width - dw) / 2
+            let dy = (spec.height - dh) / 2
+            let rect = Rect { x: dx, y: dy, w: dw, h: dh }
+            push_cmd(mut list, max_cmds, RenderCommand.FillRoundRect {
+                rect,
+                radius: 8,
+                color: scheme.surface_container,
+            })
+            push_cmd(mut list, max_cmds, RenderCommand.StrokeRoundRect {
+                rect,
+                radius: 8,
+                color: scheme.primary,
+            })
+            push_cmd(mut list, max_cmds, RenderCommand.DrawText {
+                x: dx + 8,
+                y: dy + 8,
+                text: dlg.title.clone(),
+                color: scheme.on_surface,
+                scale: 1,
+                bold: true,
+            })
+            push_cmd(mut list, max_cmds, RenderCommand.DrawText {
+                x: dx + 8,
+                y: dy + 24,
+                text: dlg.message.clone(),
+                color: scheme.on_surface,
+                scale: 1,
+                bold: false,
+            })
+            push_cmd(mut list, max_cmds, RenderCommand.DrawText {
+                x: dx + dw - 54,
+                y: dy + dh - 18,
+                text: dlg.confirm_label.clone(),
+                color: scheme.primary,
+                scale: 1,
+                bold: true,
+            })
+        }
+    }
+
+    list
+}

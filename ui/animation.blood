@@ -1,0 +1,71 @@
+namespace tinyblood.ui
+
+@derive(Copy, Eq, Show)
+pub enum AnimationCurve {
+    None,
+    Linear,
+    EaseOut,
+}
+
+@derive(Copy, Eq, Show)
+pub struct Tween {
+    pub from: i64,
+    pub to: i64,
+    pub start_ms: u64,
+    pub duration_ms: u32,
+    pub curve: AnimationCurve,
+}
+
+pub fn Tween.new(
+    from: i64,
+    to: i64,
+    start_ms: u64,
+    duration_ms: u32,
+    curve: AnimationCurve,
+) -> Tween {
+    Tween {
+        from,
+        to,
+        start_ms,
+        duration_ms,
+        curve,
+    }
+}
+
+pub fn Tween.is_done(tween: Tween, now_ms: u64) -> bool {
+    if tween.duration_ms == 0 {
+        return true
+    }
+    if tween.curve == AnimationCurve.None {
+        return true
+    }
+    now_ms >= tween.start_ms + tween.duration_ms.to_u64()
+}
+
+pub fn Tween.sample(tween: Tween, now_ms: u64) -> i64 {
+    if tween.duration_ms == 0 {
+        return tween.to
+    }
+    if tween.curve == AnimationCurve.None {
+        return tween.to
+    }
+    if now_ms <= tween.start_ms {
+        return tween.from
+    }
+    let dur = tween.duration_ms.to_u64()
+    let elapsed = now_ms - tween.start_ms
+    if elapsed >= dur {
+        return tween.to
+    }
+    let t_milli = ((elapsed * 1000) / dur).to_i64()
+    let progress = match tween.curve {
+        .None => 1000,
+        .Linear => t_milli,
+        .EaseOut => {
+            let inv = 1000 - t_milli
+            1000 - ((inv * inv) / 1000)
+        },
+    }
+    let delta = tween.to - tween.from
+    tween.from + ((delta * progress) / 1000)
+}

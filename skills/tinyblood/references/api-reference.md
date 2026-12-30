@@ -146,3 +146,41 @@ All variants / 全部事件变体:
 - **`locale_code(locale: Locale) -> str`** — 返回 `"zh"` 或 `"en"` / Returns `"zh"` or `"en"`.
 - **`text(locale: Locale, key: MessageKey) -> str`** — 对全部 55 项 `MessageKey` 穷举查表 / Exhaustive localized lookup for all 55 `MessageKey` variants.
 - **`MessageKey` (55 variants / 55 个变体)**: `BannerTitle`, `HotReloadHint`, `HotRestartHint`, `TableHint`, `MemorySummaryHint`, `LocaleHint`, `ClearHint`, `HelpHint`, `QuitHint`, `HotReloadStarted`, `HotReloadDone`, `HotRestartStarted`, `HotRestartDone`, `UploadFailed`, `UploadBlockedOverflow`, `RamLabel`, `FlashLabel`, `PeakRamLabel`, `PeakFlashLabel`, `HeaviestLineLabel`, `TotalLinesLabel`, `MemoryWarningTag`, `MemorySummaryTitle`, `LocaleSwitchedNotice`, `ScreenClearedNotice`, `MonitorStoppedNotice`, `UnknownCommandNotice`, `PromptLabel`, `BoardLabel`, `PortLabel`, `BaudLabel`, `RevisionLabel`, `EventsLabel`, `HwTableTitle`, `ColPin`, `ColPio`, `ColPid`, `ColMode`, `ColVoltage`, `ColCurrent`, `ColSignal`, `ColMemory`, `ColSource`, `ColStatus`, `StatusOk`, `StatusOverVoltage`, `DiagHeaderFlashOverflow`, `DiagHeaderSramOverflow`, `DiagHeaderOverVoltage`, `DiagHeaderInvalidPin`, `DiagHeaderBusFault`, `DiagLocationLabel`, `DiagUsageLabel`, `DiagExcessLabel`, `DiagDeviceDangerNotice`.
+
+---
+
+## 4. `tinyblood.ui` (`ui/theme.blood`, `ui/animation.blood`, `ui/components.blood`, `ui/layout.blood`, `ui/display.blood`, `ui/runtime.blood`)
+
+**中文**：从零构建的 Material 风格低内存嵌入式屏幕 UI 模块（面向 LILYGO、M5Stack 与 SSD1306 OLED），提供自动浅/深色切换、空闲 PWM 调暗、整数定点补间动画与 16 行条带帧缓冲。
+**English**: From-scratch Material-style low-RAM declarative embedded screen UI module (targeting LILYGO, M5Stack, and SSD1306 OLED) with auto light/dark theming, idle PWM dimming, integer fixed-point tweens, and 16-line strip rendering.
+
+### 4.1 Theme, Dimmer & Animation (`ui/theme.blood`, `ui/animation.blood`)
+
+- **`ThemeMode`**: `.Auto` | `.Light` | `.Dark` (`@derive(Copy, Eq, Show)`)
+- **`Brightness`**: `.Light` | `.Dark`
+- **`DimStage`**: `.Active` | `.Dimmed` | `.SleepOff`
+- **`SemanticTone`**: `.Neutral` | `.Primary` | `.Success` | `.Warning` | `.Error`
+- **`ColorScheme`** (9 RGB565 `u32` roles = 18B on hardware): `ColorScheme.light()`, `ColorScheme.dark()`, `ColorScheme.tone_color(scheme, tone) -> u32`
+- **`ThemeState`**: `ThemeState.auto_default()`, `ThemeState.with_mode(mode)`, `ThemeState.resolve(state, lux: Option<u32>, hour_24: Option<u32>) -> ThemeState` (with `±hysteresis_lux` anti-flicker band + RTC fallback)
+- **`DimmerState`**: `DimmerState.default_at(now_ms, auto_dim)`, `DimmerState.on_activity(state, now_ms)`, `DimmerState.tick(state, now_ms)` (`Active -> Dimmed -> SleepOff` with integer fade)
+- **`UiState`**: `UiState.new(mode, auto_dim, now_ms)`
+- **`AnimationCurve`**: `.None` | `.Linear` | `.EaseOut`
+- **`Tween`**: `Tween.new(from: i64, to: i64, start_ms: u64, duration_ms: u32, curve)`, `Tween.sample(tween, now_ms) -> i64`, `Tween.is_done(tween, now_ms) -> bool`
+
+### 4.2 Material Declarative Components (`ui/components.blood`)
+
+- **Parameter Design / 参数规范**: `bool` for toggles (`visible`, `enabled`, `center_title`, `outlined`, `dense`, `selected`, `checked`), `Option<T>` for optional slots & theme-inherited overrides (`app_bar`, `bottom_nav`, `fab`, `dialog`, `snack_bar`, `bg_color`), `enum` for modes (`ThemeMode`, `SemanticTone`, `IconId`, `MainAxisAlign`, `CrossAxisAlign`).
+- **Components**: `Scaffold`, `AppBar`, `BottomNavigationBar`, `NavItem`, `TabBar`, `Container`, `Card`, `Row`, `Column`, `Divider`, `Text`, `Chip`, `Badge`, `LinearProgressIndicator`, `ListTile`, `ElevatedButton`, `Switch`, `Slider`, `FloatingActionButton`, `Dialog`, `SnackBar`, `EdgeInsets`, `UiNode`.
+
+### 4.3 Layout, Strip Budget, Drivers & Runtime (`ui/layout.blood`, `ui/display.blood`, `ui/runtime.blood`)
+
+- **`DisplayPreset`**: `.LilygoTDisplayS3` (`320x170`), `.M5StackCardputer` (`240x135`), `.M5StackCore2` (`320x240`), `.Ssd1306Oled` (`128x64` Mono1Bit)
+- **`DisplaySpec`**: `DisplaySpec.from_preset(preset)`, `.lilygo_t_display_s3()`, `.m5stack_cardputer()`, `.m5stack_core2()`, `.ssd1306_oled()`
+- **`estimate_strip_buffer_bytes(spec) -> u64`** / **`estimate_ui_sram_bytes(spec, node_count) -> u64`**
+- **`check_ui_memory_budget(board, spec, firmware_sram_bytes, firmware_flash_bytes, node_count, file, line, expr) -> Option<LineDiagnostic>`**
+- **`layout_scaffold(scaffold, state, spec) -> DrawList`** (bounded by `spec.max_draw_commands`)
+- **Services (`ui/display.blood`)**: `DisplayDriver` (`spec`, `set_backlight`, `flush_frame`), `InputDriver` (`poll_event`), `AmbientLightSensor` (`read_lux`)
+- **Host Simulator Layers**: `SimDisplayDriver`, `SimLilygoDisplayDriver`, `SimOledDisplayDriver`, `SimInputDriver`, `SimButtonInputDriver`, `SimAmbientLightSensor`, `SimDarkAmbientSensor`, `SimBrightAmbientSensor`
+- **`UiRuntime`**:
+  - `UiRuntime.new(mode: ThemeMode, auto_dim: bool, now_ms: u64) -> UiRuntime`
+  - `UiRuntime.step(mut runtime, scaffold, now_ms, hour_24) -> UiFrameResult needs { DisplayDriver, InputDriver, AmbientLightSensor }`

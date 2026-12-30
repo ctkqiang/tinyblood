@@ -3,6 +3,7 @@ import type { Locale } from "@/data/content";
 export type ApiNamespaceId =
   | "tinyblood.monitor"
   | "tinyblood.logger"
+  | "tinyblood.ui"
   | "tinyblood.i18n";
 
 export type ApiKind = "struct" | "enum" | "service" | "layer" | "fn";

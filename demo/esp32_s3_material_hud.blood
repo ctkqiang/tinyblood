@@ -1,0 +1,192 @@
+namespace tinyblood.demo.esp32_s3_material_hud
+
+pub fn build_hud_scaffold(wifi_enabled: bool, pwm_duty: i64, active_tab: u32) -> tinyblood.ui.Scaffold {
+    let tabs: Vec<tinyblood.ui.NavItem> = []
+    tabs.push(tinyblood.ui.NavItem.new("HUD", .Home, 10))
+    tabs.push(tinyblood.ui.NavItem.new("Pins", .Cpu, 11))
+    tabs.push(tinyblood.ui.NavItem.new("Setup", .Settings, 12))
+
+    let card_children: Vec<tinyblood.ui.UiNode> = []
+    card_children.push(tinyblood.ui.UiNode.SwitchNode(tinyblood.ui.Switch {
+        label: "WiFi Telemetry",
+        checked: wifi_enabled,
+        enabled: true,
+        active_color: .None,
+        action_id: 1,
+        animate_ms: 120,
+    }))
+    card_children.push(tinyblood.ui.UiNode.SliderNode(tinyblood.ui.Slider {
+        label: "PWM Backlight",
+        value: pwm_duty,
+        min: 0,
+        max: 100,
+        step: 5,
+        width: 204,
+        enabled: true,
+        action_id: 2,
+    }))
+
+    let body: Vec<tinyblood.ui.UiNode> = []
+    body.push(tinyblood.ui.UiNode.CardNode(tinyblood.ui.Card {
+        title: .Some("ESP32-S3 Live Controls"),
+        width: 308,
+        height: 76,
+        padding: tinyblood.ui.EdgeInsets.all(6),
+        radius: 6,
+        outlined: true,
+        bg_color: .None,
+        visible: true,
+        children: card_children,
+    }))
+    body.push(tinyblood.ui.UiNode.ProgressNode(tinyblood.ui.LinearProgressIndicator {
+        value_pct: 32,
+        width: 308,
+        height: 8,
+        color: .None,
+        track_color: .None,
+        animate_ms: 160,
+        show_label: true,
+    }))
+
+    tinyblood.ui.Scaffold {
+        app_bar: .Some(tinyblood.ui.AppBar.new("TinyBlood S3 HUD")),
+        body,
+        bottom_nav: .Some(tinyblood.ui.BottomNavigationBar.new(tabs, active_tab)),
+        fab: .Some(tinyblood.ui.FloatingActionButton {
+            icon: .Bolt,
+            size: 26,
+            bg_color: .None,
+            visible: true,
+            action_id: 9,
+        }),
+        dialog: .None,
+        snack_bar: .None,
+        safe_area: true,
+    }
+}
+
+pub fn run_material_hud(
+    mut session: tinyblood.monitor.MonitorSession,
+) -> str needs { tinyblood.ui.DisplayDriver, tinyblood.ui.InputDriver, tinyblood.ui.AmbientLightSensor, std.sys.Clock } {
+    let spec = tinyblood.ui.DisplayDriver.spec()
+    let scaffold = build_hud_scaffold(true, 85, 0)
+    let nodes = tinyblood.ui.count_scaffold_nodes(scaffold)
+    let ui_sram = tinyblood.ui.estimate_ui_sram_bytes(spec, nodes)
+    let total_sram: u64 = 52428 + ui_sram
+    let budget_alert = tinyblood.ui.check_ui_memory_budget(
+        .Esp32S3,
+        spec,
+        52428,
+        368640,
+        nodes,
+        "demo/esp32_s3_material_hud.blood",
+        64,
+        "tinyblood.ui.layout_scaffold(scaffold, state, spec)",
+    )
+    let _ = tinyblood.ui.DisplaySpec.from_preset(.M5StackCardputer)
+    let _ = tinyblood.ui.DisplaySpec.from_preset(.Ssd1306Oled)
+    let _ = budget_alert
+
+    session.stage_image(
+        total_sram,
+        368640,
+        "demo/esp32_s3_material_hud.blood",
+        64,
+        "tinyblood.ui.layout_scaffold(scaffold, state, spec)",
+    )
+    let _ = session.record_pin_telemetry(
+        "GPIO38",
+        "SPI2_ST7789_BL",
+        501,
+        "PWM_BL",
+        3290,
+        24,
+        "90% 320x170",
+        ui_sram,
+        "demo/esp32_s3_material_hud.blood",
+        74,
+        "display.set_backlight(90)",
+    )
+    let _ = session.record_pin_telemetry(
+        "GPIO18",
+        "I2C0_BH1750",
+        502,
+        "I2C_LUX",
+        3280,
+        2,
+        "AUTO THEME",
+        64,
+        "demo/esp32_s3_material_hud.blood",
+        86,
+        "lux.read_lux()",
+    )
+
+    let runtime = tinyblood.ui.UiRuntime.new(.Auto, true, 1000)
+    let frame1 = runtime.step(scaffold, 1000, .Some(21))
+    let frame2 = runtime.step(scaffold, 18000, .Some(21))
+
+    let out = ""
+    let l1 = session.ingest_line(
+        .Info,
+        "demo/esp32_s3_material_hud.blood",
+        101,
+        total_sram,
+        368640,
+        "HUD active cmds=${frame1.command_count} bl=${frame1.brightness_pct}% sram_ui=${frame1.estimated_sram_bytes}B",
+    )
+    let l2 = session.ingest_line(
+        .Info,
+        "demo/esp32_s3_material_hud.blood",
+        102,
+        total_sram,
+        368640,
+        "HUD idle dim cmds=${frame2.command_count} bl=${frame2.brightness_pct}% stage=${frame2.dim_stage}",
+    )
+    out.push("${l1}\n${l2}\n\n${session.hardware_table()}")
+    out
+}
+
+priv fn write_line(text: str) -> () needs { std.sys.Stdio } fails { std.sys.IoError } {
+    std.sys.Stdio.write_out("${text}\n")?
+}
+
+priv fn read_command_line() -> Option<str> needs { std.sys.Stdio } fails { std.sys.IoError, std.Malformed } {
+    let buf = std.bytes.Bytes.new()
+    let n = std.sys.Stdio.read_in(mut buf)?
+    if n == 0 { .None } else { .Some(buf.to_str()?) }
+}
+
+pub fn main() fails { std.sys.IoError, std.Malformed } {
+    provide {
+        std.sys.Host,
+        tinyblood.monitor.SimUploader,
+        tinyblood.ui.SimLilygoDisplayDriver,
+        tinyblood.ui.SimInputDriver,
+        tinyblood.ui.SimDarkAmbientSensor,
+    } {
+        let session = tinyblood.monitor.MonitorSession.new(
+            "esp32s3-material-hud",
+            .Esp32S3,
+            "/dev/cu.usbmodem-s3hud",
+        )
+        write_line(session.banner())?
+        write_line(run_material_hud(mut session))?
+        while session.running {
+            let prompt = tinyblood.i18n.text(session.locale(), .PromptLabel)
+            std.sys.Stdio.write_out(prompt)?
+            match read_command_line()? {
+                .None => { session.running = false },
+                .Some(chunk) => {
+                    for line in chunk.lines() {
+                        let trimmed = line.trim()
+                        if !trimmed.is_empty() && session.running {
+                            let step = session.handle_input(trimmed)
+                            write_line(step.output)?
+                            if step.should_exit { session.running = false }
+                        }
+                    }
+                },
+            }
+        }
+    }
+}

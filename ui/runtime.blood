@@ -1,0 +1,137 @@
+namespace tinyblood.ui
+
+@derive(Copy, Eq, Show)
+pub struct UiAction {
+    pub action_id: u32,
+    pub event: InputEvent,
+}
+
+@derive(Eq, Show)
+pub struct UiFrameResult {
+    pub rendered: bool,
+    pub skipped: bool,
+    pub command_count: u32,
+    pub dropped_commands: u32,
+    pub brightness_pct: u32,
+    pub resolved_theme: Brightness,
+    pub dim_stage: DimStage,
+    pub actions: Vec<UiAction>,
+    pub estimated_sram_bytes: u64,
+}
+
+@derive(Eq, Show)
+pub struct UiRuntime {
+    pub state: UiState,
+    pub last_backlight: u32,
+}
+
+pub fn UiRuntime.new(mode: ThemeMode, auto_dim: bool, now_ms: u64) -> UiRuntime {
+    let state = UiState.new(mode, auto_dim, now_ms)
+    UiRuntime {
+        state,
+        last_backlight: 255,
+    }
+}
+
+@overflow(wrap)
+priv fn hash_draw_list(list: DrawList, theme: Brightness, brightness: u32) -> u64 {
+    let h: u64 = 1469598103934665603
+    let theme_code: u64 = match theme {
+        .Light => 1,
+        .Dark => 2,
+    }
+    h = (h * 1099511628211) + theme_code
+    h = (h * 1099511628211) + brightness.to_u64()
+    h = (h * 1099511628211) + list.commands.len()
+    for cmd in list.commands {
+        let tag: u64 = match cmd {
+            .Clear { color } => 10 + color.to_u64(),
+            .FillRect { rect, color } => 20 + rect.x.to_u64() + rect.y.to_u64() + rect.w.to_u64() + rect.h.to_u64() + color.to_u64(),
+            .FillRoundRect { rect, radius, color } => 30 + rect.x.to_u64() + rect.y.to_u64() + rect.w.to_u64() + rect.h.to_u64() + radius.to_u64() + color.to_u64(),
+            .StrokeRoundRect { rect, radius, color } => 40 + rect.x.to_u64() + rect.y.to_u64() + rect.w.to_u64() + rect.h.to_u64() + radius.to_u64() + color.to_u64(),
+            .DrawText { x, y, text, color, scale, bold } => 50 + x.to_u64() + y.to_u64() + text.len() + color.to_u64() + scale.to_u64() + (if bold { 1 } else { 0 }),
+            .DrawHLine { x, y, width, thickness, color } => 60 + x.to_u64() + y.to_u64() + width.to_u64() + thickness.to_u64() + color.to_u64(),
+            .DrawIcon { x, y, icon: _, color } => 70 + x.to_u64() + y.to_u64() + color.to_u64(),
+            .SetBacklight { brightness_pct } => 80 + brightness_pct.to_u64(),
+        }
+        h = (h * 1099511628211) + tag
+    }
+    h
+}
+
+pub fn UiRuntime.step(
+    mut runtime: UiRuntime,
+    scaffold: Scaffold,
+    now_ms: u64,
+    hour_24: Option<u32>,
+) -> UiFrameResult needs { DisplayDriver, InputDriver, AmbientLightSensor } {
+    let actions: Vec<UiAction> = []
+    if InputDriver.poll_event() is .Some(ev) {
+        runtime.state.dimmer = runtime.state.dimmer.on_activity(now_ms)
+        match ev {
+            .ButtonPress { action_id } => {
+                runtime.state.focused_action_id = action_id
+                actions.push(UiAction { action_id, event: ev })
+            },
+            .FocusNext => {
+                runtime.state.focused_action_id = runtime.state.focused_action_id + 1
+            },
+            .FocusPrev => {
+                if runtime.state.focused_action_id > 0 {
+                    runtime.state.focused_action_id = runtime.state.focused_action_id - 1
+                }
+            },
+            _ => {
+                actions.push(UiAction { action_id: runtime.state.focused_action_id, event: ev })
+            },
+        }
+    }
+
+    let lux = AmbientLightSensor.read_lux()
+    runtime.state.theme = runtime.state.theme.resolve(lux, hour_24)
+    runtime.state.dimmer = runtime.state.dimmer.tick(now_ms)
+
+    let current_bl = runtime.state.dimmer.current_brightness
+    if current_bl != runtime.last_backlight {
+        DisplayDriver.set_backlight(current_bl)
+        runtime.last_backlight = current_bl
+    }
+
+    let spec = DisplayDriver.spec()
+    let draw_list = layout_scaffold(scaffold, runtime.state, spec)
+    let render_hash = hash_draw_list(draw_list, runtime.state.theme.resolved, current_bl)
+    let cmd_count = draw_list.commands.len().to_u32()
+    let dropped = draw_list.dropped_commands
+    let est_sram = draw_list.estimated_sram_bytes
+
+    if runtime.state.frame_count > 0 && render_hash == runtime.state.last_render_hash {
+        runtime.state.skipped_frames = runtime.state.skipped_frames + 1
+        return UiFrameResult {
+            rendered: false,
+            skipped: true,
+            command_count: cmd_count,
+            dropped_commands: dropped,
+            brightness_pct: current_bl,
+            resolved_theme: runtime.state.theme.resolved,
+            dim_stage: runtime.state.dimmer.stage,
+            actions,
+            estimated_sram_bytes: est_sram,
+        }
+    }
+
+    let flushed = DisplayDriver.flush_frame(draw_list)
+    runtime.state.last_render_hash = render_hash
+    runtime.state.frame_count = runtime.state.frame_count + 1
+
+    UiFrameResult {
+        rendered: true,
+        skipped: false,
+        command_count: flushed,
+        dropped_commands: dropped,
+        brightness_pct: current_bl,
+        resolved_theme: runtime.state.theme.resolved,
+        dim_stage: runtime.state.dimmer.stage,
+        actions,
+        estimated_sram_bytes: est_sram,
+    }
+}

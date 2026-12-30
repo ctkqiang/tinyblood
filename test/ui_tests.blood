@@ -1,0 +1,191 @@
+namespace tinyblood
+
+test "ui theme auto light and dark mode honors lux hysteresis and rtc fallback" {
+    let t = tinyblood.ui.ThemeState.auto_default()
+    assert t.resolved == tinyblood.ui.Brightness.Dark
+
+    let stay_dark = t.resolve(.Some(130), .None)
+    assert stay_dark.resolved == tinyblood.ui.Brightness.Dark
+
+    let go_light = stay_dark.resolve(.Some(150), .None)
+    assert go_light.resolved == tinyblood.ui.Brightness.Light
+    assert go_light.palette == tinyblood.ui.ColorScheme.light()
+
+    let stay_light = go_light.resolve(.Some(105), .None)
+    assert stay_light.resolved == tinyblood.ui.Brightness.Light
+
+    let back_dark = stay_light.resolve(.Some(90), .None)
+    assert back_dark.resolved == tinyblood.ui.Brightness.Dark
+    assert back_dark.palette == tinyblood.ui.ColorScheme.dark()
+
+    let rtc_day = back_dark.resolve(.None, .Some(13))
+    assert rtc_day.resolved == tinyblood.ui.Brightness.Light
+
+    let rtc_night = rtc_day.resolve(.None, .Some(22))
+    assert rtc_night.resolved == tinyblood.ui.Brightness.Dark
+
+    let forced_light = tinyblood.ui.ThemeState.with_mode(.Light).resolve(.Some(0), .Some(2))
+    assert forced_light.resolved == tinyblood.ui.Brightness.Light
+}
+
+test "ui dimmer transitions active to dimmed to sleep and wakes on activity" {
+    let d = tinyblood.ui.DimmerState.default_at(1000, true)
+    assert d.stage == tinyblood.ui.DimStage.Active
+    assert d.current_brightness == 90
+
+    let still_active = d.tick(10000)
+    assert still_active.stage == tinyblood.ui.DimStage.Active
+    assert still_active.current_brightness == 90
+
+    let mid_fade = d.tick(16300)
+    assert mid_fade.stage == tinyblood.ui.DimStage.Dimmed
+    assert mid_fade.current_brightness < 90
+    assert mid_fade.current_brightness > 25
+
+    let settled_dim = d.tick(17000)
+    assert settled_dim.stage == tinyblood.ui.DimStage.Dimmed
+    assert settled_dim.current_brightness == 25
+
+    let asleep = d.tick(62000)
+    assert asleep.stage == tinyblood.ui.DimStage.SleepOff
+    assert asleep.current_brightness == 0
+
+    let woke = asleep.on_activity(62500)
+    assert woke.stage == tinyblood.ui.DimStage.Active
+    assert woke.current_brightness == 90
+
+    let no_dim = tinyblood.ui.DimmerState.default_at(1000, false).tick(120000)
+    assert no_dim.stage == tinyblood.ui.DimStage.Active
+    assert no_dim.current_brightness == 90
+}
+
+test "ui integer tween interpolates linear and ease-out without floats" {
+    let lin = tinyblood.ui.Tween.new(0, 100, 1000, 200, .Linear)
+    assert lin.sample(1000) == 0
+    assert lin.sample(1100) == 50
+    assert lin.sample(1200) == 100
+    assert !lin.is_done(1100)
+    assert lin.is_done(1200)
+
+    let ease = tinyblood.ui.Tween.new(0, 100, 1000, 200, .EaseOut)
+    assert ease.sample(1100) == 75
+    assert ease.sample(1200) == 100
+
+    let instant = tinyblood.ui.Tween.new(10, 90, 1000, 0, .Linear)
+    assert instant.sample(1000) == 90
+    assert instant.is_done(1000)
+}
+
+test "ui layout respects strip sram budget visibility and command cap" {
+    let cardputer = tinyblood.ui.DisplaySpec.m5stack_cardputer()
+    assert tinyblood.ui.estimate_strip_buffer_bytes(cardputer) == 7680
+
+    let lilygo = tinyblood.ui.DisplaySpec.lilygo_t_display_s3()
+    assert tinyblood.ui.estimate_strip_buffer_bytes(lilygo) == 10240
+
+    let oled = tinyblood.ui.DisplaySpec.ssd1306_oled()
+    assert tinyblood.ui.estimate_strip_buffer_bytes(oled) == 1024
+
+    let scaffold = tinyblood.demo.esp32_s3_material_hud.build_hud_scaffold(true, 75, 0)
+    let state = tinyblood.ui.UiState.new(.Dark, true, 0)
+    let draw_list = tinyblood.ui.layout_scaffold(scaffold, state, lilygo)
+    assert draw_list.commands.len() > 10
+    assert draw_list.dropped_commands == 0
+    assert draw_list.estimated_sram_bytes < 16384
+
+    let ok_budget = tinyblood.ui.check_ui_memory_budget(
+        .Esp32S3,
+        lilygo,
+        40960,
+        262144,
+        tinyblood.ui.count_scaffold_nodes(scaffold),
+        "test/ui_tests.blood",
+        89,
+        "layout_scaffold",
+    )
+    assert ok_budget.is_none()
+
+    let tiny_budget = tinyblood.ui.check_ui_memory_budget(
+        .Attiny85,
+        cardputer,
+        256,
+        4096,
+        tinyblood.ui.count_scaffold_nodes(scaffold),
+        "test/ui_tests.blood",
+        101,
+        "layout_scaffold",
+    )
+    assert tiny_budget is .Some(_)
+
+    let capped_spec = tinyblood.ui.DisplaySpec {
+        name: "TinyCap",
+        width: 128,
+        height: 64,
+        strip_lines: 16,
+        color_format: .Mono1Bit,
+        max_draw_commands: 4,
+    }
+    let capped = tinyblood.ui.layout_scaffold(scaffold, state, capped_spec)
+    assert capped.commands.len() == 4
+    assert capped.dropped_commands > 0
+}
+
+test "ui runtime skips clean frames wakes on button press and runs s3 hud demo" {
+    provide {
+        tinyblood.ui.SimDisplayDriver,
+        tinyblood.ui.SimInputDriver,
+        tinyblood.ui.SimBrightAmbientSensor,
+    } {
+        let rt = tinyblood.ui.UiRuntime.new(.Auto, true, 1000)
+        let sc = tinyblood.demo.esp32_s3_material_hud.build_hud_scaffold(true, 80, 0)
+        let f1 = rt.step(sc, 1000, .None)
+        assert f1.rendered
+        assert !f1.skipped
+        assert f1.resolved_theme == tinyblood.ui.Brightness.Light
+        assert f1.brightness_pct == 90
+
+        let f2 = rt.step(sc, 2000, .None)
+        assert !f2.rendered
+        assert f2.skipped
+        assert rt.state.skipped_frames == 1
+
+        let f3 = rt.step(sc, 18000, .None)
+        assert f3.rendered
+        assert f3.dim_stage == tinyblood.ui.DimStage.Dimmed
+        assert f3.brightness_pct == 25
+    }
+
+    provide {
+        tinyblood.ui.SimDisplayDriver,
+        tinyblood.ui.SimButtonInputDriver,
+        tinyblood.ui.SimDarkAmbientSensor,
+    } {
+        let rt = tinyblood.ui.UiRuntime.new(.Auto, true, 1000)
+        let sc = tinyblood.demo.esp32_s3_material_hud.build_hud_scaffold(false, 40, 1)
+        let f_wake = rt.step(sc, 25000, .None)
+        assert f_wake.rendered
+        assert f_wake.dim_stage == tinyblood.ui.DimStage.Active
+        assert f_wake.brightness_pct == 90
+        assert f_wake.resolved_theme == tinyblood.ui.Brightness.Dark
+        assert f_wake.actions.len() == 1
+        assert f_wake.actions[0].action_id == 1
+    }
+
+    provide {
+        std.sys.Host,
+        tinyblood.monitor.SimUploader,
+        tinyblood.ui.SimLilygoDisplayDriver,
+        tinyblood.ui.SimInputDriver,
+        tinyblood.ui.SimDarkAmbientSensor,
+    } {
+        let session = tinyblood.monitor.MonitorSession.new(
+            "esp32s3-material-hud",
+            .Esp32S3,
+            "/dev/cu.usbmodem-s3hud",
+        )
+        let out = tinyblood.demo.esp32_s3_material_hud.run_material_hud(mut session)
+        assert out.contains("HUD active")
+        assert out.contains("HUD idle dim")
+        assert out.contains("SPI2_ST7789_BL")
+    }
+}

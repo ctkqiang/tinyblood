@@ -51,6 +51,7 @@ const LIFECYCLE_NODES: Array<{
   { id: "monitor-session", label: "MonitorSession" },
   { id: "logger-firmware-logger", label: "FirmwareLogger" },
   { id: "logger-check-memory-budget", label: "check_memory_budget" },
+  { id: "ui-runtime", label: "UiRuntime" },
   { id: "monitor-uploader", label: "Uploader" },
   { id: "i18n-text", label: "tinyblood.i18n" },
 ];

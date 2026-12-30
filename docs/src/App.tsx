@@ -8,6 +8,7 @@ import {
   ExternalLink,
   Keyboard,
   Languages,
+  MonitorSmartphone,
   Moon,
   Sun,
   Terminal,
@@ -22,6 +23,7 @@ import {
 } from "@/components/MarketingSections";
 import { TerminalDemo } from "@/components/TerminalDemo";
 import { TinyBloodLogo } from "@/components/TinyBloodLogo";
+import { UiPlayground } from "@/components/UiPlayground";
 import { WebSerialFlasher } from "@/components/WebSerialFlasher";
 import { Badge } from "@/components/ui/badge";
 import { Button } from "@/components/ui/button";
@@ -50,6 +52,7 @@ import {
   type Locale,
 } from "@/data/content";
 import { HERO_METRICS, MARKETING_COPY } from "@/data/marketing";
+import { UI_PLAYGROUND_COPY } from "@/lib/uiPlayground";
 import {
   applyResolvedTheme,
   detectSystemLocale,
@@ -174,6 +177,9 @@ export default function App() {
             </a>
             <a href="#playground" className="transition-colors hover:text-foreground">
               {t.navPlayground}
+            </a>
+            <a href="#ui-playground" className="transition-colors hover:text-foreground">
+              {t.navUiPlayground}
             </a>
             <a href="#flasher" className="transition-colors hover:text-foreground">
               {t.navFlasher}
@@ -469,15 +475,37 @@ export default function App() {
                 <CodeBlock
                   label={
                     locale === "zh"
-                      ? "ESP32-C3 控制器演示"
-                      : "ESP32-C3 Controller Demo"
+                      ? "ESP32-S3 Material 屏幕 HUD 演示"
+                      : "ESP32-S3 Material Screen HUD Demo"
                   }
-                  code="blood run"
+                  code="blood run tinyblood.demo.esp32_s3_material_hud.main"
                   copyText={t.copy}
                   copiedText={t.copied}
                 />
               </CardContent>
             </Card>
+          </div>
+        </section>
+
+        <section
+          id="ui-playground"
+          className="border-b border-border/70 bg-background py-16"
+        >
+          <div className="mx-auto max-w-7xl px-4 sm:px-6 space-y-8">
+            <div className="max-w-3xl space-y-2">
+              <div className="flex items-center gap-2 text-xs font-semibold uppercase tracking-wider text-primary">
+                <MonitorSmartphone className="size-4" />
+                <span>{UI_PLAYGROUND_COPY[locale].sectionBadge}</span>
+              </div>
+              <h2 className="text-2xl font-bold tracking-tight sm:text-3xl">
+                {UI_PLAYGROUND_COPY[locale].title}
+              </h2>
+              <p className="text-sm text-muted-foreground sm:text-base">
+                {UI_PLAYGROUND_COPY[locale].subtitle}
+              </p>
+            </div>
+
+            <UiPlayground locale={locale} />
           </div>
         </section>
 

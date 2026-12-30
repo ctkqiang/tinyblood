@@ -1,17 +1,19 @@
 ---
 name: tinyblood
 description: >-
-  Build, monitor, test, and verify embedded firmware in the Blood programming
-  language using the TinyBlood package across 20 supported boards (Arduino, ESP32,
-  ESP8266, Raspberry Pi Pico, STM32, Adafruit Feather, Teensy 4.1, ATtiny85).
-  Use when writing Blood firmware, configuring BoardTarget specs, per-line SRAM/Flash
-  memory logging, hardware engineer pin tables (voltage/PIO/PID/current), pre-flash
-  overflow guards, over-voltage diagnostics, custom Uploader/SerialPort layers, or
-  deterministic unit tests.
-  使用 Blood 语言与 TinyBlood 包开发、监控、测试与验证嵌入式固件（支持 Arduino、ESP32、
-  ESP8266、Raspberry Pi Pico、STM32、Adafruit、Teensy、ATtiny85 共 20 款开发板），涵盖逐行
-  SRAM/Flash 内存日志、硬件工程师电压/PIO/PID 实时表视图、烧录前容量溢出拦截、过压诊断与
-  自定义 Uploader/SerialPort 硬件层。
+  Build, monitor, test, and verify embedded firmware and Material-style low-RAM
+  screen UIs in the Blood programming language using the TinyBlood package across
+  20 supported boards (Arduino, ESP32, ESP8266, Raspberry Pi Pico, STM32,
+  Adafruit Feather, Teensy 4.1, ATtiny85) plus LILYGO and M5Stack displays.
+  Use when writing Blood firmware, configuring BoardTarget specs, per-line
+  SRAM/Flash memory logging, hardware engineer pin tables (voltage/PIO/PID/current),
+  pre-flash overflow guards, over-voltage diagnostics, declarative tinyblood.ui
+  screens with auto light/dark theming and screen dimming, custom Uploader/SerialPort/
+  DisplayDriver layers, or deterministic unit tests.
+  使用 Blood 语言与 TinyBlood 包开发、监控、测试与验证嵌入式固件及 Material 风格低内存屏幕
+  UI（支持 Arduino、ESP32、ESP8266、Raspberry Pi Pico、STM32、Adafruit、Teensy、ATtiny85 共
+  20 款开发板以及 LILYGO、M5Stack 带屏设备），涵盖逐行 SRAM/Flash 内存日志、硬件工程师电压/PIO/PID
+  实时表视图、烧录前容量溢出拦截、过压诊断、自动浅深色与空闲调暗屏幕状态机及自定义硬件层。
 compatibility: >-
   Requires the Blood CLI. Compatible with OpenCode, Trae, Antigravity,
   Kiro CLI, Hermes Agent, Cursor, Codex, Windsurf, Cline, GitHub Copilot,
@@ -35,13 +37,15 @@ metadata:
 **中文**：当用户要求以下任一任务时激活本技能：
 - 使用 **Blood 语言** 为 Arduino、ESP32、ESP32-C3/S3/C6、ESP8266、Raspberry Pi Pico/W、STM32、Adafruit Feather、Teensy 4.1 或 ATtiny85 编写或重构嵌入式固件。
 - 接入 `tinyblood` 包的串口监视器（`MonitorSession`）、逐行 SRAM/Flash 内存分析（`FirmwareLogger`）、硬件引脚遥测表（`record_pin_telemetry` / `hardware_table`）、烧录前容量溢出拦截（`stage_image` / `check_staged_budget`）或双语国际化（`tinyblood.i18n`）。
-- 对接真实硬件工具链（如 `esptool`、`avrdude`、`probe-rs`、Arduino Core、ESP-IDF）时，编写自定义 `service Uploader` / `service SerialPort` 实现层。
+- 为带屏开发板（如 LILYGO T-Display-S3 / T-Deck、M5Stack Core2 / Cardputer / StickC、SSD1306 I2C OLED）使用 `tinyblood.ui` 声明 Material 风格界面（`Scaffold`、`AppBar`、`BottomNavigationBar`、`Card`、`Switch`、`Slider`、`LinearProgressIndicator`、`Dialog`、`SnackBar`），自动管理浅/深色切换与空闲背光调暗。
+- 对接真实硬件工具链（如 `esptool`、`avrdude`、`probe-rs`、Arduino Core、ESP-IDF、`esp_lcd`、`LovyanGFX`）时，编写自定义 `service Uploader` / `SerialPort` / `DisplayDriver` / `InputDriver` / `AmbientLightSensor` 实现层。
 - 为固件逻辑编写零硬件确定性单元测试（`SimUploader` / `FailingUploader`）。
 
 **English**: Activate this skill whenever the user asks to:
 - Write or refactor embedded firmware in **Blood** targeting any of the 20 supported boards (Arduino, ESP, Raspberry Pi Pico, STM32, Adafruit, Teensy 4.1, ATtiny85).
 - Integrate `tinyblood` serial monitoring (`MonitorSession`), per-line SRAM/Flash profiling (`FirmwareLogger`), hardware engineer pin tables (`record_pin_telemetry` / `hardware_table`), pre-flash capacity guards (`stage_image`), over-voltage alerts, or bilingual localization (`tinyblood.i18n`).
-- Implement custom `service Uploader` or `service SerialPort` layers to integrate real hardware flashers or C/C++ vendor SDKs.
+- Build declarative Material-style low-RAM screen UIs (`tinyblood.ui`: `Scaffold`, `AppBar`, `BottomNavigationBar`, `Card`, `Switch`, `Slider`, `LinearProgressIndicator`, `Dialog`, `SnackBar`) for screen boards such as LILYGO T-Display-S3, M5Stack Cardputer/Core2, or SSD1306 OLED with automatic light/dark theming and idle PWM dimming.
+- Implement custom `service Uploader`, `SerialPort`, `DisplayDriver`, `InputDriver`, or `AmbientLightSensor` layers to integrate real hardware flashers or C/C++ display SDKs (`esp_lcd`, `LovyanGFX`).
 - Add deterministic hardware-free unit tests in `test/` using `SimUploader` and `FailingUploader`.
 
 ---
@@ -181,11 +185,52 @@ pub layer CustomUploader: tinyblood.monitor.Uploader {
 }
 ```
 
-### Step 6: Write Deterministic Tests & Verify ｜ 编写单元测试并验证
+### Step 6: Build Material-Style Low-RAM Screen UI (`tinyblood.ui`) ｜ 构建 Material 风格嵌入式屏幕 UI
 
-**中文**：将测试放在 `test/` 目录，使用 `SimUploader` 与 `FailingUploader` 覆盖正常热更新、串口断开错误、Flash/SRAM 溢出拦截和过压告警，修改后必须依次执行：
+**中文**：针对 LILYGO、M5Stack 或 SSD1306 OLED 等带屏设备，直接用 `tinyblood.ui` 声明原生 Blood 结构体组件（零外部 GUI 框架膨胀、采用 16 行条带缓冲节省 >90% SRAM）：
+- **参数铁律**：独立开关用 `bool`（`visible`、`enabled`、`center_title`、`auto_dim`、`outlined`、`checked`）；带数据的可选槽位或主题继承色用 `Option<T>`（`app_bar`、`bottom_nav`、`bg_color: .None`）；互斥模式用 `enum`（`ThemeMode.Auto/Light/Dark`、`DimStage`、`AnimationCurve`）。
+- **状态自动托管**：`UiRuntime.step(scaffold, now_ms, hour_24)` 自动完成输入轮询、背光唤醒、环境光回差浅/深色解析、整数定点缓动调暗与脏帧跳过。
+- **烧录前内存检查**：务必调用 `tinyblood.ui.check_ui_memory_budget(...)` 将条带缓冲 + `DrawList` + 节点内存纳入板卡 SRAM 上限校验。
 
-**English**: Place tests inside `test/`, cover success, port failures, overflow blocks, and over-voltage alerts using `SimUploader` and `FailingUploader`, then always run:
+**English**: For screen boards (LILYGO T-Display-S3, M5Stack Cardputer/Core2, SSD1306 OLED), declare native Blood structs in `tinyblood.ui` (built from scratch, 16-line strip rendering saves >90% SRAM):
+- **Parameter convention**: `bool` for independent toggles (`visible`, `enabled`, `center_title`, `auto_dim`, `outlined`, `checked`); `Option<T>` for optional slots and theme-inherited overrides (`app_bar`, `bottom_nav`, `bg_color: .None`); `enum` for mutually exclusive modes (`ThemeMode`, `DimStage`, `AnimationCurve`).
+- **Managed states**: `UiRuntime.step(scaffold, now_ms, hour_24)` automatically handles input wake, lux-hysteresis / RTC auto light-dark switching, integer fixed-point PWM dimming, and dirty-frame skipping.
+- **Pre-flash SRAM guard**: Always call `tinyblood.ui.check_ui_memory_budget(...)` so strip buffers and `DrawList` memory stay inside the board SRAM limit.
+
+```blood
+provide {
+    tinyblood.ui.SimLilygoDisplayDriver,
+    tinyblood.ui.SimInputDriver,
+    tinyblood.ui.SimDarkAmbientSensor,
+} {
+    let rt = tinyblood.ui.UiRuntime.new(.Auto, true, 1000)
+    let sc = tinyblood.ui.Scaffold {
+        app_bar: .Some(tinyblood.ui.AppBar.new("TinyBlood S3 HUD")),
+        body: [
+            tinyblood.ui.UiNode.SwitchNode(tinyblood.ui.Switch {
+                label: "WiFi Telemetry",
+                checked: true,
+                enabled: true,
+                active_color: .None,
+                action_id: 1,
+                animate_ms: 120,
+            }),
+        ],
+        bottom_nav: .None,
+        fab: .None,
+        dialog: .None,
+        snack_bar: .None,
+        safe_area: true,
+    }
+    let frame = rt.step(sc, 1000, .Some(21))
+}
+```
+
+### Step 7: Write Deterministic Tests & Verify ｜ 编写单元测试并验证
+
+**中文**：将测试放在 `test/` 目录，使用 `SimUploader`、`FailingUploader` 与 `SimDisplayDriver` 覆盖正常热更新、串口断开错误、Flash/SRAM 溢出拦截、过压告警与屏幕主题/调光状态机，修改后必须依次执行：
+
+**English**: Place tests inside `test/`, cover success, port failures, overflow blocks, over-voltage alerts, and UI theme/dimmer/layout guards using `SimUploader`, `FailingUploader`, and `SimDisplayDriver`, then always run:
 
 ```bash
 blood check --all-errors
@@ -199,7 +244,7 @@ blood lint
 
 在编写或排查具体接口与板卡参数时读取下列参考文档 / Read these bundled references when exact signatures or hardware limits are needed:
 
-- **`references/api-reference.md`** — `tinyblood.monitor`、`tinyblood.logger`、`tinyblood.i18n` 全部公开类型、函数签名、参数说明、返回值、`needs` 与 `fails`（中英双语同页）。
-  Complete bilingual API specification for `tinyblood.monitor`, `tinyblood.logger`, and `tinyblood.i18n` (signatures, parameters, return values, `needs`, `fails`).
+- **`references/api-reference.md`** — `tinyblood.monitor`、`tinyblood.logger`、`tinyblood.ui`、`tinyblood.i18n` 全部公开类型、函数签名、参数说明、返回值、`needs` 与 `fails`（中英双语同页）。
+  Complete bilingual API specification for `tinyblood.monitor`, `tinyblood.logger`, `tinyblood.ui`, and `tinyblood.i18n` (signatures, parameters, return values, `needs`, `fails`).
 - **`references/boards.md`** — `monitor/board.blood` 全部 20 款开发板的架构、SRAM、Flash、逻辑耐压、单脚电流与默认波特率（中英双语同页）。
   Complete bilingual table of all 20 built-in `BoardTarget` hardware profiles.

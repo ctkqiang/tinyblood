@@ -752,6 +752,24 @@
       "snippet": "provide { std.sys.Host, tinyblood.monitor.SimUploader, SimEsp32S3Voice } {"
     },
     {
+      "fingerprint": "70a3c1359f035854",
+      "file": "demo/esp32_s3_material_hud.blood",
+      "rule": "blood_capability_needs",
+      "snippet": ") -> str needs { tinyblood.ui.DisplayDriver, tinyblood.ui.InputDriver, tinyblood.ui.AmbientLightSensor, std.sys.Clock } {"
+    },
+    {
+      "fingerprint": "0c53409dd711dab8",
+      "file": "demo/esp32_s3_material_hud.blood",
+      "rule": "blood_capability_needs",
+      "snippet": "priv fn write_line(text: str) -> () needs { std.sys.Stdio } fails { std.sys.IoError } {"
+    },
+    {
+      "fingerprint": "06e31867bfd42700",
+      "file": "demo/esp32_s3_material_hud.blood",
+      "rule": "blood_capability_needs",
+      "snippet": "priv fn read_command_line() -> Option<str> needs { std.sys.Stdio } fails { std.sys.IoError, std.Malformed } {"
+    },
+    {
       "fingerprint": "cf0d93487392686e",
       "file": "demo/esp8266_ir_ac_blaster.blood",
       "rule": "blood_service_decl",
@@ -1218,6 +1236,78 @@
       "file": "test/tinyblood_tests.blood",
       "rule": "blood_capability_provide",
       "snippet": "provide { std.sys.Clock.Fixed } {"
+    },
+    {
+      "fingerprint": "06e4122d79c7307b",
+      "file": "ui/display.blood",
+      "rule": "blood_service_decl",
+      "snippet": "pub service DisplayDriver {"
+    },
+    {
+      "fingerprint": "f24409386f174880",
+      "file": "ui/display.blood",
+      "rule": "blood_service_decl",
+      "snippet": "pub service InputDriver {"
+    },
+    {
+      "fingerprint": "fe2f4841939b5e82",
+      "file": "ui/display.blood",
+      "rule": "blood_service_decl",
+      "snippet": "pub service AmbientLightSensor {"
+    },
+    {
+      "fingerprint": "b59dd3b8ca2f3595",
+      "file": "ui/display.blood",
+      "rule": "blood_layer_decl",
+      "snippet": "pub layer SimDisplayDriver: DisplayDriver {"
+    },
+    {
+      "fingerprint": "fdf444fd01c15a73",
+      "file": "ui/display.blood",
+      "rule": "blood_layer_decl",
+      "snippet": "pub layer SimLilygoDisplayDriver: DisplayDriver {"
+    },
+    {
+      "fingerprint": "c296fccadfeae041",
+      "file": "ui/display.blood",
+      "rule": "blood_layer_decl",
+      "snippet": "pub layer SimOledDisplayDriver: DisplayDriver {"
+    },
+    {
+      "fingerprint": "4e8964a1c0b5646a",
+      "file": "ui/display.blood",
+      "rule": "blood_layer_decl",
+      "snippet": "pub layer SimInputDriver: InputDriver {"
+    },
+    {
+      "fingerprint": "e1ffed7e3ec52f38",
+      "file": "ui/display.blood",
+      "rule": "blood_layer_decl",
+      "snippet": "pub layer SimButtonInputDriver: InputDriver {"
+    },
+    {
+      "fingerprint": "abc1e707bddced8a",
+      "file": "ui/display.blood",
+      "rule": "blood_layer_decl",
+      "snippet": "pub layer SimAmbientLightSensor: AmbientLightSensor {"
+    },
+    {
+      "fingerprint": "d3ada41218414cbd",
+      "file": "ui/display.blood",
+      "rule": "blood_layer_decl",
+      "snippet": "pub layer SimDarkAmbientSensor: AmbientLightSensor {"
+    },
+    {
+      "fingerprint": "ebcea71c72720f22",
+      "file": "ui/display.blood",
+      "rule": "blood_layer_decl",
+      "snippet": "pub layer SimBrightAmbientSensor: AmbientLightSensor {"
+    },
+    {
+      "fingerprint": "eef78879d7f419ac",
+      "file": "ui/runtime.blood",
+      "rule": "blood_capability_needs",
+      "snippet": ") -> UiFrameResult needs { DisplayDriver, InputDriver, AmbientLightSensor } {"
     }
   ]
 }

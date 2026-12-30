@@ -1,0 +1,312 @@
+namespace tinyblood.ui
+
+@derive(Copy, Eq, Show)
+pub enum ThemeMode {
+    Auto,
+    Light,
+    Dark,
+}
+
+@derive(Copy, Eq, Show)
+pub enum Brightness {
+    Light,
+    Dark,
+}
+
+@derive(Copy, Eq, Show)
+pub enum SemanticTone {
+    Neutral,
+    Primary,
+    Success,
+    Warning,
+    Error,
+}
+
+@derive(Copy, Eq, Show)
+pub enum DimStage {
+    Active,
+    Dimmed,
+    SleepOff,
+}
+
+@derive(Copy, Eq, Show)
+pub struct ColorScheme {
+    pub surface: u32,
+    pub on_surface: u32,
+    pub surface_container: u32,
+    pub primary: u32,
+    pub on_primary: u32,
+    pub outline: u32,
+    pub error: u32,
+    pub warning: u32,
+    pub success: u32,
+}
+
+pub fn ColorScheme.light() -> ColorScheme {
+    ColorScheme {
+        surface: 0xF7BE,
+        on_surface: 0x18E3,
+        surface_container: 0xEF5D,
+        primary: 0xC8A6,
+        on_primary: 0xFFFF,
+        outline: 0x9CD3,
+        error: 0xD124,
+        warning: 0xEC60,
+        success: 0x1D08,
+    }
+}
+
+pub fn ColorScheme.dark() -> ColorScheme {
+    ColorScheme {
+        surface: 0x0841,
+        on_surface: 0xF79E,
+        surface_container: 0x18C3,
+        primary: 0xF229,
+        on_primary: 0xFFFF,
+        outline: 0x4A69,
+        error: 0xF9A6,
+        warning: 0xFD60,
+        success: 0x3666,
+    }
+}
+
+pub fn ColorScheme.tone_color(scheme: ColorScheme, tone: SemanticTone) -> u32 {
+    match tone {
+        .Neutral => scheme.outline,
+        .Primary => scheme.primary,
+        .Success => scheme.success,
+        .Warning => scheme.warning,
+        .Error => scheme.error,
+    }
+}
+
+@derive(Copy, Eq, Show)
+pub struct ThemeState {
+    pub mode: ThemeMode,
+    pub resolved: Brightness,
+    pub lux_threshold: u32,
+    pub hysteresis_lux: u32,
+    pub dark_start_hour: u32,
+    pub dark_end_hour: u32,
+    pub palette: ColorScheme,
+}
+
+pub fn ThemeState.with_mode(mode: ThemeMode) -> ThemeState {
+    let resolved = match mode {
+        .Light => Brightness.Light,
+        .Dark => Brightness.Dark,
+        .Auto => Brightness.Dark,
+    }
+    let palette = match resolved {
+        .Light => ColorScheme.light(),
+        .Dark => ColorScheme.dark(),
+    }
+    ThemeState {
+        mode,
+        resolved,
+        lux_threshold: 120,
+        hysteresis_lux: 25,
+        dark_start_hour: 19,
+        dark_end_hour: 7,
+        palette,
+    }
+}
+
+pub fn ThemeState.auto_default() -> ThemeState {
+    ThemeState.with_mode(.Auto)
+}
+
+pub fn ThemeState.resolve(
+    state: ThemeState,
+    lux: Option<u32>,
+    hour_24: Option<u32>,
+) -> ThemeState {
+    let next_resolved = match state.mode {
+        .Light => Brightness.Light,
+        .Dark => Brightness.Dark,
+        .Auto => {
+            if lux is .Some(v) {
+                match state.resolved {
+                    .Light => {
+                        let dark_cutoff = if state.lux_threshold > state.hysteresis_lux {
+                            state.lux_threshold - state.hysteresis_lux
+                        } else {
+                            0
+                        }
+                        if v <= dark_cutoff { Brightness.Dark } else { Brightness.Light }
+                    },
+                    .Dark => {
+                        let light_cutoff = state.lux_threshold + state.hysteresis_lux
+                        if v >= light_cutoff { Brightness.Light } else { Brightness.Dark }
+                    },
+                }
+            } else if hour_24 is .Some(h) {
+                let is_night = if state.dark_start_hour > state.dark_end_hour {
+                    h >= state.dark_start_hour || h < state.dark_end_hour
+                } else {
+                    h >= state.dark_start_hour && h < state.dark_end_hour
+                }
+                if is_night { Brightness.Dark } else { Brightness.Light }
+            } else {
+                state.resolved
+            }
+        },
+    }
+    let next_palette = match next_resolved {
+        .Light => ColorScheme.light(),
+        .Dark => ColorScheme.dark(),
+    }
+    ThemeState {
+        mode: state.mode,
+        resolved: next_resolved,
+        lux_threshold: state.lux_threshold,
+        hysteresis_lux: state.hysteresis_lux,
+        dark_start_hour: state.dark_start_hour,
+        dark_end_hour: state.dark_end_hour,
+        palette: next_palette,
+    }
+}
+
+@derive(Copy, Eq, Show)
+pub struct DimmerState {
+    pub auto_dim: bool,
+    pub idle_dim_ms: u64,
+    pub idle_sleep_ms: u64,
+    pub active_brightness: u32,
+    pub dim_brightness: u32,
+    pub current_brightness: u32,
+    pub fade_ms: u32,
+    pub last_activity_ms: u64,
+    pub stage: DimStage,
+}
+
+pub fn DimmerState.default_at(now_ms: u64, auto_dim: bool) -> DimmerState {
+    DimmerState {
+        auto_dim,
+        idle_dim_ms: 15000,
+        idle_sleep_ms: 60000,
+        active_brightness: 90,
+        dim_brightness: 25,
+        current_brightness: 90,
+        fade_ms: 600,
+        last_activity_ms: now_ms,
+        stage: .Active,
+    }
+}
+
+pub fn DimmerState.on_activity(state: DimmerState, now_ms: u64) -> DimmerState {
+    DimmerState {
+        auto_dim: state.auto_dim,
+        idle_dim_ms: state.idle_dim_ms,
+        idle_sleep_ms: state.idle_sleep_ms,
+        active_brightness: state.active_brightness,
+        dim_brightness: state.dim_brightness,
+        current_brightness: state.active_brightness,
+        fade_ms: state.fade_ms,
+        last_activity_ms: now_ms,
+        stage: .Active,
+    }
+}
+
+pub fn DimmerState.tick(state: DimmerState, now_ms: u64) -> DimmerState {
+    if !state.auto_dim {
+        return DimmerState {
+            auto_dim: state.auto_dim,
+            idle_dim_ms: state.idle_dim_ms,
+            idle_sleep_ms: state.idle_sleep_ms,
+            active_brightness: state.active_brightness,
+            dim_brightness: state.dim_brightness,
+            current_brightness: state.active_brightness,
+            fade_ms: state.fade_ms,
+            last_activity_ms: state.last_activity_ms,
+            stage: .Active,
+        }
+    }
+    let elapsed = if now_ms > state.last_activity_ms {
+        now_ms - state.last_activity_ms
+    } else {
+        0
+    }
+    if elapsed >= state.idle_sleep_ms {
+        return DimmerState {
+            auto_dim: state.auto_dim,
+            idle_dim_ms: state.idle_dim_ms,
+            idle_sleep_ms: state.idle_sleep_ms,
+            active_brightness: state.active_brightness,
+            dim_brightness: state.dim_brightness,
+            current_brightness: 0,
+            fade_ms: state.fade_ms,
+            last_activity_ms: state.last_activity_ms,
+            stage: .SleepOff,
+        }
+    }
+    if elapsed >= state.idle_dim_ms {
+        let dim_start = state.last_activity_ms + state.idle_dim_ms
+        let tween = Tween.new(
+            state.active_brightness.to_i64(),
+            state.dim_brightness.to_i64(),
+            dim_start,
+            state.fade_ms,
+            .EaseOut,
+        )
+        let sampled = if tween.is_done(now_ms) {
+            state.dim_brightness.to_i64()
+        } else {
+            tween.sample(now_ms)
+        }
+        let clamped = if sampled < 0 {
+            0
+        } else if sampled > 100 {
+            100
+        } else {
+            sampled.to_u32()
+        }
+        return DimmerState {
+            auto_dim: state.auto_dim,
+            idle_dim_ms: state.idle_dim_ms,
+            idle_sleep_ms: state.idle_sleep_ms,
+            active_brightness: state.active_brightness,
+            dim_brightness: state.dim_brightness,
+            current_brightness: clamped,
+            fade_ms: state.fade_ms,
+            last_activity_ms: state.last_activity_ms,
+            stage: .Dimmed,
+        }
+    }
+    DimmerState {
+        auto_dim: state.auto_dim,
+        idle_dim_ms: state.idle_dim_ms,
+        idle_sleep_ms: state.idle_sleep_ms,
+        active_brightness: state.active_brightness,
+        dim_brightness: state.dim_brightness,
+        current_brightness: state.active_brightness,
+        fade_ms: state.fade_ms,
+        last_activity_ms: state.last_activity_ms,
+        stage: .Active,
+    }
+}
+
+@derive(Eq, Show)
+pub struct UiState {
+    pub theme: ThemeState,
+    pub dimmer: DimmerState,
+    pub focused_action_id: u32,
+    pub frame_count: u64,
+    pub skipped_frames: u64,
+    pub last_render_hash: u64,
+}
+
+pub fn UiState.new(mode: ThemeMode, auto_dim: bool, now_ms: u64) -> UiState {
+    let theme = match mode {
+        .Auto => ThemeState.auto_default(),
+        _ => ThemeState.with_mode(mode),
+    }
+    UiState {
+        theme,
+        dimmer: DimmerState.default_at(now_ms, auto_dim),
+        focused_action_id: 0,
+        frame_count: 0,
+        skipped_frames: 0,
+        last_render_hash: 0,
+    }
+}

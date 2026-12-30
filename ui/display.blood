@@ -1,0 +1,97 @@
+namespace tinyblood.ui
+
+@derive(Copy, Eq, Show)
+pub enum InputEvent {
+    TouchTap { x: u32, y: u32 },
+    EncoderDelta { delta: i64 },
+    ButtonPress { action_id: u32 },
+    BackPressed,
+    FocusNext,
+    FocusPrev,
+}
+
+pub service DisplayDriver {
+    fn spec() -> DisplaySpec;
+    fn set_backlight(brightness_pct: u32) -> ();
+    fn flush_frame(list: DrawList) -> u32;
+}
+
+pub service InputDriver {
+    fn poll_event() -> Option<InputEvent>;
+}
+
+pub service AmbientLightSensor {
+    fn read_lux() -> Option<u32>;
+}
+
+pub layer SimDisplayDriver: DisplayDriver {
+    fn spec() -> DisplaySpec {
+        DisplaySpec.m5stack_cardputer()
+    }
+
+    fn set_backlight(_brightness_pct: u32) -> () {
+        ()
+    }
+
+    fn flush_frame(list: DrawList) -> u32 {
+        list.commands.len().to_u32()
+    }
+}
+
+pub layer SimLilygoDisplayDriver: DisplayDriver {
+    fn spec() -> DisplaySpec {
+        DisplaySpec.lilygo_t_display_s3()
+    }
+
+    fn set_backlight(_brightness_pct: u32) -> () {
+        ()
+    }
+
+    fn flush_frame(list: DrawList) -> u32 {
+        list.commands.len().to_u32()
+    }
+}
+
+pub layer SimOledDisplayDriver: DisplayDriver {
+    fn spec() -> DisplaySpec {
+        DisplaySpec.ssd1306_oled()
+    }
+
+    fn set_backlight(_brightness_pct: u32) -> () {
+        ()
+    }
+
+    fn flush_frame(list: DrawList) -> u32 {
+        list.commands.len().to_u32()
+    }
+}
+
+pub layer SimInputDriver: InputDriver {
+    fn poll_event() -> Option<InputEvent> {
+        .None
+    }
+}
+
+pub layer SimButtonInputDriver: InputDriver {
+    fn poll_event() -> Option<InputEvent> {
+        .Some(InputEvent.ButtonPress { action_id: 1 })
+    }
+}
+
+pub layer SimAmbientLightSensor: AmbientLightSensor {
+    fn read_lux() -> Option<u32> {
+        .Some(180)
+    }
+}
+
+pub layer SimDarkAmbientSensor: AmbientLightSensor {
+    fn read_lux() -> Option<u32> {
+        .Some(12)
+    }
+}
+
+pub layer SimBrightAmbientSensor: AmbientLightSensor {
+    fn read_lux() -> Option<u32> {
+        .Some(650)
+    }
+}

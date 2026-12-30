@@ -213,6 +213,12 @@ const DEMO_META_MAP: Record<string, DemoMetaCopy> = {
     descZh: "通过 ADC1 监测 4 串电芯毫伏电压并由 TIM3 PWM 驱动泄放均衡管，实时跟踪电芯压差。",
     descEn: "Monitors 4-series cell voltages on ADC1 and drives TIM3 bleed MOSFET PWM to balance cell delta-mV.",
   },
+  "esp32_s3_material_hud.blood": {
+    titleZh: "ESP32-S3 Material 屏幕 HUD（自动浅深色与调暗）",
+    titleEn: "ESP32-S3 Material Screen HUD (Auto Theme & Dimmer)",
+    descZh: "面向 LILYGO T-Display-S3 / M5Stack 的原生 tinyblood.ui 声明式屏幕固件，内置 16 行条带缓冲、环境光自动浅深色切换与空闲 PWM 调暗。",
+    descEn: "Native tinyblood.ui declarative screen HUD for LILYGO T-Display-S3 / M5Stack with 16-line strip rendering, auto lux light/dark theme, and idle PWM dimming.",
+  },
 };
 
 function detectBoardKey(source: string): SandboxBoardKey {
