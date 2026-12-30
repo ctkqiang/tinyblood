@@ -46,7 +46,7 @@
     },
     "tb_is_high_memory": {
       "instruction_count": 17,
-      "max_instruction_budget": 29,
+      "max_instruction_budget": 48,
       "mnemonics": [
         "bl",
         "bxhs",

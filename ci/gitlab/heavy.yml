@@ -15,7 +15,7 @@ fuzz:
     - security-gates
     - unit-fast
   before_script:
-    - apt-get update -qq && apt-get install -y -qq --no-install-recommends python3 clang libc6-dev
+    - apt-get update -qq && apt-get install -y -qq --no-install-recommends python3 clang libclang-rt-14-dev libc6-dev
   variables:
     COMPILER_BIN: clang
     FUZZ_ROUNDS: "50000"
