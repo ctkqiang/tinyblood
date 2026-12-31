@@ -21,7 +21,7 @@ concurrency:
 jobs:
   moderate-and-triage:
     name: Anti-Spam Guard & Issue Triage
-    if: github.actor != 'github-actions[bot]'
+    if: github.actor != 'github-actions[bot]' && github.actor != 'dependabot[bot]'
     runs-on: ubuntu-latest
     timeout-minutes: 10
     outputs:
