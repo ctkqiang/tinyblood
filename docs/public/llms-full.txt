@@ -5,7 +5,8 @@
 - Official Website (Global / EN): https://tinyblood-docs.pages.dev/?lang=en
 - Official Website (China / 简体中文): https://tinyblood-docs.pages.dev/?lang=zh
 - Concise Index: https://tinyblood-docs.pages.dev/llms.txt
-- Source Repository: https://github.com/ctkqiang/tinyblood
+- Source Repository (GitHub): https://github.com/ctkqiang/tinyblood
+- Source Repository (GitLab Mirror): https://gitlab.com/ctkqiang/tinyblood
 - Releases: https://github.com/ctkqiang/tinyblood/releases
 - License: MIT + No Capture License (MITNC-1.1 / LicenseRef-MITNC-1.1)
 - Author / Maintainer: Cheng Tze Keong (哪吒网络安全的钟智强 / @ctkqiang) — https://github.com/ctkqiang | https://www.ctkqiang.xin | johnmelodymel@qq.com
@@ -34,7 +35,7 @@ TinyBlood 是面向 Blood 编程语言的开源嵌入式固件开发包。无需
 ```bash
 blood new my-firmware
 cd my-firmware
-blood pkg add github:ctkqiang/tinyblood@v0.1.0
+blood pkg add github:ctkqiang/tinyblood@v0.1.0 --allow-ffi
 blood pkg lock
 blood check && blood test && blood lint
 ```

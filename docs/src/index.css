@@ -78,9 +78,17 @@
   * {
     @apply border-border;
   }
+  html {
+    overflow-x: clip;
+    scroll-behavior: smooth;
+  }
   body {
     @apply bg-background text-foreground antialiased selection:bg-primary/20 selection:text-foreground;
+    overflow-x: clip;
     font-family: ui-sans-serif, system-ui, -apple-system, BlinkMacSystemFont, "PingFang SC", "Noto Sans SC", "Segoe UI", sans-serif;
+  }
+  section[id] {
+    scroll-margin-top: 4.5rem;
   }
   code, pre, kbd {
     font-family: ui-monospace, SFMono-Regular, Menlo, Monaco, Consolas, "Liberation Mono", monospace;

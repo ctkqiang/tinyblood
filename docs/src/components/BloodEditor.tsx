@@ -53,11 +53,11 @@ export function BloodEditor({
   };
 
   return (
-    <div className={`flex w-full overflow-hidden bg-zinc-50 font-mono text-[12.5px] leading-6 dark:bg-[#0c0e14] ${className}`}>
+    <div className={`flex w-full min-w-0 max-w-full overflow-hidden bg-zinc-50 font-mono text-[12px] leading-6 dark:bg-[#0c0e14] sm:text-[12.5px] ${className}`}>
       <div
         ref={gutterRef}
         aria-hidden="true"
-        className="w-12 shrink-0 select-none overflow-hidden border-r border-border bg-zinc-100/80 px-3 py-3.5 text-right text-zinc-500 dark:border-zinc-800/90 dark:bg-[#090b10] dark:text-zinc-600"
+        className="w-9 shrink-0 select-none overflow-hidden border-r border-border bg-zinc-100/80 px-2 py-3.5 text-right text-zinc-500 dark:border-zinc-800/90 dark:bg-[#090b10] dark:text-zinc-600 sm:w-12 sm:px-3"
       >
         {lines.map((_, idx) => {
           const lineNo = idx + 1;
@@ -73,7 +73,7 @@ export function BloodEditor({
         })}
       </div>
 
-      <div className="relative flex-1 overflow-hidden">
+      <div className="relative min-w-0 flex-1 overflow-hidden">
         <pre
           ref={preRef}
           aria-hidden="true"

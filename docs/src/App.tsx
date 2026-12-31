@@ -8,11 +8,13 @@ import {
   ExternalLink,
   Keyboard,
   Languages,
+  Menu,
   MonitorSmartphone,
   Moon,
   Sun,
   Terminal,
   Usb,
+  X,
 } from "lucide-react";
 import { AgentSkillsSection } from "@/components/AgentSkillsSection";
 import { ApiReference } from "@/components/ApiReference";
@@ -68,7 +70,23 @@ import {
   type ThemePreference,
 } from "@/lib/preferences";
 import { REPO_NAME, REPO_OWNER, useLatestRelease } from "@/lib/release";
-import { syncDocumentSeo } from "@/lib/seo";
+import { GITLAB_REPO_URL, REPO_URL, syncDocumentSeo } from "@/lib/seo";
+
+function GitHubIcon({ className }: { className?: string }) {
+  return (
+    <svg viewBox="0 0 24 24" fill="currentColor" aria-hidden="true" className={className}>
+      <path d="M12 2C6.477 2 2 6.484 2 12.017c0 4.425 2.865 8.18 6.839 9.504.5.092.682-.217.682-.483 0-.237-.008-.868-.013-1.703-2.782.605-3.369-1.343-3.369-1.343-.454-1.158-1.11-1.466-1.11-1.466-.908-.62.069-.608.069-.608 1.003.07 1.53 1.032 1.53 1.032.892 1.53 2.341 1.088 2.91.832.092-.647.35-1.088.636-1.338-2.22-.253-4.555-1.113-4.555-4.951 0-1.093.39-1.988 1.029-2.688-.103-.253-.446-1.272.098-2.65 0 0 .84-.27 2.75 1.026A9.564 9.564 0 0 1 12 6.844a9.59 9.59 0 0 1 2.504.337c1.909-1.296 2.747-1.027 2.747-1.027.546 1.379.202 2.398.1 2.651.64.7 1.028 1.595 1.028 2.688 0 3.848-2.339 4.695-4.566 4.943.359.309.678.92.678 1.855 0 1.338-.012 2.419-.012 2.747 0 .268.18.58.688.482A10.02 10.02 0 0 0 22 12.017C22 6.484 17.522 2 12 2Z" />
+    </svg>
+  );
+}
+
+function GitLabIcon({ className }: { className?: string }) {
+  return (
+    <svg viewBox="0 0 24 24" fill="currentColor" aria-hidden="true" className={className}>
+      <path d="M22.65 14.39 12 22.13 1.35 14.39a.84.84 0 0 1-.3-.94l1.22-3.78 2.44-7.51A.42.42 0 0 1 4.82 2a.43.43 0 0 1 .58 0 .42.42 0 0 1 .11.18l2.44 7.49h8.1l2.44-7.51A.42.42 0 0 1 18.6 2a.43.43 0 0 1 .58 0 .42.42 0 0 1 .11.18l2.44 7.51L23 13.45a.84.84 0 0 1-.35.94Z" />
+    </svg>
+  );
+}
 
 const BOARD_FAMILIES: Array<"All" | BoardFamily> = [
   "All",
@@ -90,6 +108,7 @@ export default function App() {
     detectSystemTheme()
   );
   const [selectedFamily, setSelectedFamily] = useState<"All" | BoardFamily>("All");
+  const [mobileMenuOpen, setMobileMenuOpen] = useState(false);
   const release = useLatestRelease();
   const pkgSpec = `github:${REPO_OWNER}/${REPO_NAME}@${release.tag}`;
   const t = COPY[locale];
@@ -156,14 +175,14 @@ export default function App() {
   };
 
   return (
-    <div className="min-h-screen bg-background text-foreground">
+    <div className="min-h-screen overflow-x-clip bg-background text-foreground">
       <header className="sticky top-0 z-40 border-b border-border/80 bg-background/85 backdrop-blur-md">
-        <div className="mx-auto flex h-16 max-w-7xl items-center justify-between px-4 sm:px-6">
-          <a href="#top" className="flex items-center gap-2.5">
-            <TinyBloodLogo className="size-9" />
-            <div className="flex flex-col">
-              <span className="text-sm font-bold tracking-tight">TinyBlood</span>
-              <span className="text-[11px] text-muted-foreground">{t.brandSub}</span>
+        <div className="mx-auto flex h-16 max-w-7xl items-center justify-between gap-2 px-4 sm:px-6">
+          <a href="#top" className="flex min-w-0 items-center gap-2.5">
+            <TinyBloodLogo className="size-8 shrink-0 sm:size-9" />
+            <div className="flex min-w-0 flex-col">
+              <span className="truncate text-sm font-bold tracking-tight">TinyBlood</span>
+              <span className="hidden truncate text-[11px] text-muted-foreground sm:block">{t.brandSub}</span>
             </div>
           </a>
 
@@ -200,7 +219,27 @@ export default function App() {
             </a>
           </nav>
 
-          <div className="flex items-center gap-2">
+          <div className="flex items-center gap-1.5 sm:gap-2">
+            <a
+              href={REPO_URL}
+              target="_blank"
+              rel="noreferrer noopener"
+              title="GitHub: github.com/ctkqiang/tinyblood"
+              className="hidden items-center gap-1.5 rounded-md border border-border/80 bg-card/80 px-2.5 py-1.5 text-xs font-medium text-foreground transition-colors hover:border-primary/50 hover:text-primary sm:inline-flex"
+            >
+              <GitHubIcon className="size-3.5" />
+              <span>GitHub</span>
+            </a>
+            <a
+              href={GITLAB_REPO_URL}
+              target="_blank"
+              rel="noreferrer noopener"
+              title="GitLab: gitlab.com/ctkqiang/tinyblood"
+              className="hidden items-center gap-1.5 rounded-md border border-border/80 bg-card/80 px-2.5 py-1.5 text-xs font-medium text-foreground transition-colors hover:border-orange-500/60 hover:text-orange-500 sm:inline-flex"
+            >
+              <GitLabIcon className="size-3.5 text-orange-500" />
+              <span>GitLab</span>
+            </a>
             <Button
               variant="outline"
               size="sm"
@@ -240,15 +279,84 @@ export default function App() {
             >
               {dark ? <Sun className="size-4" /> : <Moon className="size-4" />}
             </Button>
+            <Button
+              variant="ghost"
+              size="icon"
+              className="lg:hidden"
+              aria-expanded={mobileMenuOpen}
+              aria-label={
+                locale === "zh"
+                  ? mobileMenuOpen
+                    ? "关闭导航菜单"
+                    : "打开导航菜单"
+                  : mobileMenuOpen
+                    ? "Close navigation menu"
+                    : "Open navigation menu"
+              }
+              onClick={() => setMobileMenuOpen((prev) => !prev)}
+            >
+              {mobileMenuOpen ? <X className="size-5" /> : <Menu className="size-5" />}
+            </Button>
           </div>
         </div>
+        {mobileMenuOpen ? (
+          <nav className="border-t border-border/80 bg-background/95 px-4 py-3 backdrop-blur-md lg:hidden">
+            <div className="mb-3 grid grid-cols-2 gap-2">
+              <a
+                href={REPO_URL}
+                target="_blank"
+                rel="noreferrer noopener"
+                onClick={() => setMobileMenuOpen(false)}
+                className="flex items-center justify-center gap-2 rounded-lg border border-border bg-card px-3 py-2 text-xs font-semibold text-foreground transition-colors hover:border-primary/50 hover:text-primary"
+              >
+                <GitHubIcon className="size-4" />
+                <span>GitHub</span>
+                <ExternalLink className="size-3 opacity-70" />
+              </a>
+              <a
+                href={GITLAB_REPO_URL}
+                target="_blank"
+                rel="noreferrer noopener"
+                onClick={() => setMobileMenuOpen(false)}
+                className="flex items-center justify-center gap-2 rounded-lg border border-orange-500/35 bg-orange-500/10 px-3 py-2 text-xs font-semibold text-foreground transition-colors hover:border-orange-500/60"
+              >
+                <GitLabIcon className="size-4 text-orange-500" />
+                <span>GitLab</span>
+                <ExternalLink className="size-3 opacity-70" />
+              </a>
+            </div>
+            <div className="grid grid-cols-2 gap-2 text-sm">
+              {[
+                { href: "#features", label: t.navFeatures },
+                { href: "#benchmarks", label: locale === "zh" ? "实测基准" : "Benchmarks" },
+                { href: "#install", label: t.navInstall },
+                { href: "#api", label: t.navApi },
+                { href: "#playground", label: t.navPlayground },
+                { href: "#ui-playground", label: t.navUiPlayground },
+                { href: "#flasher", label: t.navFlasher },
+                { href: "#boards", label: t.navBoards },
+                { href: "#skills", label: t.navSkills },
+                { href: "#faq", label: t.navFaq },
+              ].map((item) => (
+                <a
+                  key={item.href}
+                  href={item.href}
+                  onClick={() => setMobileMenuOpen(false)}
+                  className="rounded-lg border border-border/70 bg-card/80 px-3 py-2 text-xs font-medium text-foreground transition-colors hover:border-primary/40 hover:text-primary"
+                >
+                  {item.label}
+                </a>
+              ))}
+            </div>
+          </nav>
+        ) : null}
       </header>
 
       <main id="top">
         <section className="relative overflow-hidden border-b border-border/70 bg-grid-pattern">
-          <div className="mx-auto max-w-7xl px-4 py-14 sm:px-6 sm:py-20">
-            <div className="grid items-center gap-10 lg:grid-cols-12">
-              <div className="space-y-6 lg:col-span-7">
+          <div className="mx-auto max-w-7xl px-4 py-10 sm:px-6 sm:py-20">
+            <div className="grid items-center gap-8 lg:grid-cols-12 lg:gap-10">
+              <div className="min-w-0 space-y-5 sm:space-y-6 lg:col-span-7">
                 <div className="flex flex-wrap items-center gap-2">
                   <Badge variant="outline" className="bg-background/90 px-3 py-1 text-xs">
                     <span className="size-2 rounded-full bg-emerald-500" />
@@ -283,6 +391,34 @@ export default function App() {
                     <a href="#playground">{t.heroSecondaryCta}</a>
                   </Button>
                 </div>
+                <div className="flex flex-wrap items-center gap-2 pt-0.5">
+                  <a
+                    href={REPO_URL}
+                    target="_blank"
+                    rel="noreferrer noopener"
+                    className="inline-flex items-center gap-2 rounded-xl border border-border/90 bg-card/90 px-3.5 py-2 text-xs font-semibold text-foreground shadow-xs transition-colors hover:border-primary/50 hover:text-primary"
+                  >
+                    <GitHubIcon className="size-4 shrink-0" />
+                    <span>{locale === "zh" ? "GitHub 源码仓库" : "GitHub Repository"}</span>
+                    <span className="hidden font-mono text-[11px] font-normal text-muted-foreground sm:inline">
+                      ctkqiang/tinyblood
+                    </span>
+                    <ExternalLink className="size-3 opacity-70" />
+                  </a>
+                  <a
+                    href={GITLAB_REPO_URL}
+                    target="_blank"
+                    rel="noreferrer noopener"
+                    className="inline-flex items-center gap-2 rounded-xl border border-orange-500/35 bg-orange-500/[0.08] px-3.5 py-2 text-xs font-semibold text-foreground shadow-xs transition-colors hover:border-orange-500/60"
+                  >
+                    <GitLabIcon className="size-4 shrink-0 text-orange-500" />
+                    <span>{locale === "zh" ? "GitLab 镜像仓库" : "GitLab Mirror"}</span>
+                    <span className="hidden font-mono text-[11px] font-normal text-muted-foreground sm:inline">
+                      gitlab.com/ctkqiang/tinyblood
+                    </span>
+                    <ExternalLink className="size-3 opacity-70" />
+                  </a>
+                </div>
                 <div className="pt-2">
                   <p className="mb-2 text-xs font-medium text-muted-foreground">
                     {t.quickInstallLabel}
@@ -293,14 +429,14 @@ export default function App() {
                         ? `安装 (${release.tag})`
                         : `install (${release.tag})`
                     }
-                    code={`blood new my-firmware\ncd my-firmware\nblood pkg add ${pkgSpec}\nblood pkg lock`}
+                    code={`blood new my-firmware\ncd my-firmware\nblood pkg add ${pkgSpec} --allow-ffi\nblood pkg lock`}
                     copyText={t.copy}
                     copiedText={t.copied}
                   />
                 </div>
               </div>
 
-              <div className="space-y-4 lg:col-span-5">
+              <div className="min-w-0 space-y-4 lg:col-span-5">
                 <figure className="overflow-hidden rounded-2xl border border-border/80 bg-card shadow-xl">
                   <div className="relative">
                     <img
@@ -382,7 +518,7 @@ export default function App() {
               <CardContent>
                 <CodeBlock
                   label={`github:${REPO_OWNER}/${REPO_NAME}`}
-                  code={`blood pkg add ${pkgSpec}\nblood pkg lock`}
+                  code={`blood pkg add ${pkgSpec} --allow-ffi\nblood pkg lock`}
                   copyText={t.copy}
                   copiedText={t.copied}
                 />
@@ -611,7 +747,67 @@ export default function App() {
               })}
             </div>
 
-            <Card className="overflow-hidden">
+            <div className="grid gap-3 md:hidden">
+              {visibleBoards.map((board) => (
+                <Card key={`mobile-${board.key}`} className="p-4 space-y-3">
+                  <div className="flex items-start justify-between gap-2">
+                    <div className="min-w-0">
+                      <div className="font-semibold text-foreground">{board.name}</div>
+                      <div className="font-mono text-xs text-primary">.{board.key}</div>
+                    </div>
+                    <Badge
+                      variant={
+                        board.badge === "ESP"
+                          ? "default"
+                          : board.badge === "Arduino" || board.badge === "AVR"
+                            ? "success"
+                            : board.badge === "Raspberry Pi" || board.badge === "STM32"
+                              ? "warning"
+                              : "secondary"
+                      }
+                    >
+                      {board.badge}
+                    </Badge>
+                  </div>
+                  <div className="grid grid-cols-2 gap-2 rounded-lg border border-border/70 bg-muted/30 p-2.5 text-xs">
+                    <div>
+                      <span className="text-[10px] text-muted-foreground">{t.colArch}</span>
+                      <div className="font-mono font-medium">{board.arch}</div>
+                    </div>
+                    <div>
+                      <span className="text-[10px] text-muted-foreground">{t.colSram} / {t.colFlash}</span>
+                      <div className="font-mono font-medium">{board.sram} / {board.flash}</div>
+                    </div>
+                    <div>
+                      <span className="text-[10px] text-muted-foreground">{t.colVolt} / {t.colCurr}</span>
+                      <div className="font-mono font-medium">{board.voltage} · {board.maxCurrent}</div>
+                    </div>
+                    <div>
+                      <span className="text-[10px] text-muted-foreground">{t.colBaud}</span>
+                      <div className="font-mono font-medium">{board.defaultBaud}</div>
+                    </div>
+                  </div>
+                  <div className="flex flex-wrap items-center gap-x-3 gap-y-1.5 pt-0.5">
+                    {purchaseSources.map((source) => (
+                      <a
+                        key={`mobile-${board.key}-${source.id}`}
+                        href={source.searchUrl(
+                          locale === "zh" ? `${board.name} 开发板` : board.name,
+                        )}
+                        target="_blank"
+                        rel="noreferrer"
+                        className="inline-flex items-center gap-1 text-xs font-medium text-primary transition-colors hover:text-foreground"
+                      >
+                        {source.label}
+                        <ExternalLink className="size-3" />
+                      </a>
+                    ))}
+                  </div>
+                </Card>
+              ))}
+            </div>
+
+            <Card className="hidden overflow-hidden md:block">
               <Table>
                 <TableHeader className="bg-muted/50">
                   <TableRow>

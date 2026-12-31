@@ -687,8 +687,8 @@ export function UiPlayground({ locale }: UiPlaygroundProps) {
             </div>
           </CardHeader>
 
-          <CardContent className="flex flex-1 flex-col p-0">
-            <div className="relative flex-1 min-h-[540px]">
+          <CardContent className="flex flex-1 flex-col p-0 sm:p-0">
+            <div className="relative min-h-[340px] flex-1 lg:min-h-[540px]">
               <BloodEditor
                 value={code}
                 onChange={setCode}
@@ -718,7 +718,7 @@ export function UiPlayground({ locale }: UiPlaygroundProps) {
           </CardContent>
         </Card>
 
-        <div className="space-y-4 lg:col-span-6">
+        <div className="min-w-0 space-y-4 lg:col-span-6">
           <Card>
             <CardHeader className="border-b border-border/70 py-3">
               <div className="flex flex-wrap items-center justify-between gap-2">
@@ -747,7 +747,7 @@ export function UiPlayground({ locale }: UiPlaygroundProps) {
             </CardHeader>
 
             <CardContent className="space-y-4 pt-4">
-              <div className="flex flex-col items-center justify-center rounded-xl border border-border/70 bg-zinc-950/95 p-5">
+              <div className="flex flex-col items-center justify-center rounded-xl border border-border/70 bg-zinc-950/95 p-3 sm:p-5">
                 {displaySpec.key === "Ssd1306Oled" ? (
                   <div className="mb-2 flex items-center gap-3 font-mono text-[9px] text-amber-300">
                     {["GND", "VCC", "SCL", "SDA"].map((pin) => (
@@ -762,15 +762,15 @@ export function UiPlayground({ locale }: UiPlaygroundProps) {
                   </div>
                 ) : null}
 
-                <div className="flex items-center gap-2">
+                <div className="flex w-full items-center justify-center">
                   <div
-                    className={`relative rounded-2xl border-4 p-2.5 shadow-2xl ${bezelClass}`}
-                    style={{ maxWidth: "100%" }}
+                    className={`relative w-full rounded-2xl border-4 p-2 shadow-2xl sm:p-2.5 ${bezelClass}`}
+                    style={{ maxWidth: `${Math.min(renderedWidth, 440) + 28}px` }}
                   >
                     <div
-                      className="relative overflow-hidden rounded-lg border border-zinc-800 select-none"
+                      className="relative w-full overflow-hidden rounded-lg border border-zinc-800 select-none"
                       style={{
-                        width: `${Math.min(renderedWidth, 440)}px`,
+                        maxWidth: `${Math.min(renderedWidth, 440)}px`,
                         height: `${renderedHeight}px`,
                         backgroundColor: palette.surface,
                         color: palette.onSurface,

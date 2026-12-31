@@ -288,7 +288,7 @@ export function BenchmarkSection({ locale }: BenchmarkSectionProps) {
                   <p className="text-xs leading-relaxed text-foreground/90">
                     {zh ? row.claimZh : row.claimEn}
                   </p>
-                  <div className="font-mono text-[11px] text-muted-foreground">
+                  <div className="overflow-x-auto break-all font-mono text-[11px] text-muted-foreground">
                     $ {row.verifyCmd}
                   </div>
                 </div>

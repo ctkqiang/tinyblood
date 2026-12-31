@@ -3,6 +3,7 @@ import { FAQ_ITEMS } from "@/data/marketing";
 
 export const SITE_ORIGIN = "https://tinyblood-docs.pages.dev";
 export const REPO_URL = "https://github.com/ctkqiang/tinyblood";
+export const GITLAB_REPO_URL = "https://gitlab.com/ctkqiang/tinyblood";
 export const OG_IMAGE_URL = `${SITE_ORIGIN}/images/og-card.jpg`;
 
 interface SeoLocaleMeta {
@@ -37,7 +38,7 @@ export const SEO_META: Record<Locale, SeoLocaleMeta> = {
       },
       {
         name: "添加 TinyBlood 包依赖",
-        text: "运行 blood new my-firmware 并执行 blood pkg add github:ctkqiang/tinyblood@v0.1.0 与 blood pkg lock。",
+        text: "运行 blood new my-firmware 并执行 blood pkg add github:ctkqiang/tinyblood@v0.1.0 --allow-ffi 与 blood pkg lock。",
       },
       {
         name: "校验类型与内置硬件模拟测试",
@@ -76,7 +77,7 @@ export const SEO_META: Record<Locale, SeoLocaleMeta> = {
       },
       {
         name: "Install the TinyBlood Package",
-        text: "Create a Blood project and run blood pkg add github:ctkqiang/tinyblood@v0.1.0 followed by blood pkg lock.",
+        text: "Create a Blood project and run blood pkg add github:ctkqiang/tinyblood@v0.1.0 --allow-ffi followed by blood pkg lock.",
       },
       {
         name: "Validate Types and Hardware Guards",
@@ -156,12 +157,14 @@ export function buildStructuredDataGraph(locale: Locale): Record<string, unknown
         },
         downloadUrl: `${REPO_URL}/releases`,
         codeRepository: REPO_URL,
+        sameAs: [REPO_URL, GITLAB_REPO_URL],
       },
       {
         "@type": "SoftwareSourceCode",
         "@id": `${SITE_ORIGIN}/#source`,
         name: "TinyBlood",
         codeRepository: REPO_URL,
+        sameAs: [REPO_URL, GITLAB_REPO_URL],
         programmingLanguage: "Blood",
         targetProduct: {
           "@id": `${SITE_ORIGIN}/#software`,

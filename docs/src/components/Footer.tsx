@@ -19,7 +19,7 @@ import {
   type ContactLink,
 } from "@/data/stance";
 import { RELEASES_URL } from "@/lib/release";
-import { REPO_URL } from "@/lib/seo";
+import { GITLAB_REPO_URL, REPO_URL } from "@/lib/seo";
 
 interface FooterProps {
   locale: Locale;
@@ -110,20 +110,31 @@ export function Footer({ locale }: FooterProps) {
               </Badge>
             </div>
 
-            <div className="space-y-2 pt-1">
+            <div className="space-y-3 pt-1">
               <h3 className="text-xs font-semibold uppercase tracking-wider text-foreground">
                 {stance.projectHeading}
               </h3>
-              <div className="flex flex-wrap gap-x-4 gap-y-2 text-xs text-muted-foreground">
+              <div className="grid grid-cols-2 gap-2">
                 <a
                   href={REPO_URL}
                   target="_blank"
                   rel="noreferrer noopener"
-                  className="inline-flex items-center gap-1 transition-colors hover:text-foreground"
+                  className="inline-flex items-center justify-between gap-1.5 rounded-lg border border-border/80 bg-card/90 px-3 py-2 text-xs font-semibold text-foreground transition-colors hover:border-primary/50 hover:text-primary"
                 >
-                  <span>{m.footerRepo}</span>
-                  <ExternalLink className="size-3" />
+                  <span className="truncate">{m.footerRepo}</span>
+                  <ExternalLink className="size-3 shrink-0" />
                 </a>
+                <a
+                  href={GITLAB_REPO_URL}
+                  target="_blank"
+                  rel="noreferrer noopener"
+                  className="inline-flex items-center justify-between gap-1.5 rounded-lg border border-orange-500/35 bg-orange-500/[0.08] px-3 py-2 text-xs font-semibold text-foreground transition-colors hover:border-orange-500/60"
+                >
+                  <span className="truncate">{m.footerGitlab}</span>
+                  <ExternalLink className="size-3 shrink-0 text-orange-500" />
+                </a>
+              </div>
+              <div className="flex flex-wrap gap-x-4 gap-y-2 text-xs text-muted-foreground">
                 <a
                   href={RELEASES_URL}
                   target="_blank"
