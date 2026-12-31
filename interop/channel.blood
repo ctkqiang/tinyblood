@@ -1,0 +1,259 @@
+namespace tinyblood.interop
+
+@derive(Copy, Eq, Show)
+pub enum CType {
+    Void,
+    Bool,
+    Int8,
+    Int16,
+    Int32,
+    Int64,
+    UInt8,
+    UInt16,
+    UInt32,
+    UInt64,
+    Size,
+    Float32,
+    Float64,
+    CString,
+    ByteSlice,
+    MutByteSlice,
+    OpaquePtr,
+}
+
+pub fn CType.blood_type(kind: CType) -> str {
+    match kind {
+        .Void => "()",
+        .Bool => "bool",
+        .Int8 => "i8",
+        .Int16 => "i16",
+        .Int32 => "i32",
+        .Int64 => "i64",
+        .UInt8 => "u8",
+        .UInt16 => "u16",
+        .UInt32 => "u32",
+        .UInt64 => "u64",
+        .Size => "u64",
+        .Float32 => "f32",
+        .Float64 => "f64",
+        .CString => "std.ffi.CStr",
+        .ByteSlice => "[u8]",
+        .MutByteSlice => "mut [u8]",
+        .OpaquePtr => "u64",
+    }
+}
+
+pub fn CType.c_name(kind: CType) -> str {
+    match kind {
+        .Void => "void",
+        .Bool => "bool",
+        .Int8 => "int8_t",
+        .Int16 => "int16_t",
+        .Int32 => "int32_t",
+        .Int64 => "int64_t",
+        .UInt8 => "uint8_t",
+        .UInt16 => "uint16_t",
+        .UInt32 => "uint32_t",
+        .UInt64 => "uint64_t",
+        .Size => "size_t",
+        .Float32 => "float",
+        .Float64 => "double",
+        .CString => "const char *",
+        .ByteSlice => "const uint8_t *, size_t",
+        .MutByteSlice => "uint8_t *, size_t",
+        .OpaquePtr => "void *",
+    }
+}
+
+@derive(Show)
+pub enum ChannelValue {
+    Void,
+    Bool { value: bool },
+    Int { value: i64 },
+    UInt { value: u64 },
+    Float { value: f64 },
+    Text { value: str },
+    Bytes { value: Vec<u8> },
+    Handle { addr: u64 },
+}
+
+@derive(Eq, Show)
+pub enum InteropError {
+    SymbolNotFound { channel: str, symbol: str },
+    InvalidArg { symbol: str, detail: str },
+    BridgeUnavailable { channel: str },
+    BufferLimitExceeded { limit: u64, actual: u64 },
+    HeaderReadFailed { path: str },
+}
+
+pub service NativeBridge {
+    fn invoke(channel: str, symbol: str, args: Vec<ChannelValue>) -> ChannelValue fails { InteropError };
+}
+
+pub layer SimNativeBridge: NativeBridge {
+    fn invoke(channel: str, symbol: str, args: Vec<ChannelValue>) -> ChannelValue fails { InteropError } {
+        let sym = symbol.trim()
+        if sym.is_empty() || sym == "__missing__" {
+            fail InteropError.SymbolNotFound {
+                channel: channel.clone(),
+                symbol: symbol.clone(),
+            }
+        }
+        if sym == "ping" {
+            return ChannelValue.Int { value: 1 }
+        }
+        if sym == "version" {
+            return ChannelValue.Text { value: "tinyblood-interop-1" }
+        }
+        if sym == "echo_bytes" {
+            if args.len() > 0 {
+                match args[0] {
+                    .Bytes { value } => return ChannelValue.Bytes { value: value.clone() },
+                    _ => fail InteropError.InvalidArg {
+                        symbol: sym,
+                        detail: "expected Bytes payload",
+                    },
+                }
+            }
+            return ChannelValue.Bytes { value: [] }
+        }
+        if sym == "is_ready" {
+            return ChannelValue.Bool { value: true }
+        }
+        if sym == "noop" {
+            return ChannelValue.Void
+        }
+        ChannelValue.Int { value: args.len().to_i64() }
+    }
+}
+
+pub struct NativeChannel {
+    pub name: str,
+    pub header_path: str,
+    pub max_payload_bytes: u64,
+}
+
+pub fn NativeChannel.new(name: str, header_path: str) -> NativeChannel {
+    NativeChannel {
+        name: name.clone(),
+        header_path: header_path.clone(),
+        max_payload_bytes: 4096,
+    }
+}
+
+pub fn NativeChannel.with_max_payload(ch: NativeChannel, limit: u64) -> NativeChannel {
+    NativeChannel {
+        name: ch.name.clone(),
+        header_path: ch.header_path.clone(),
+        max_payload_bytes: limit,
+    }
+}
+
+priv fn check_arg_payload_limits(args: Vec<ChannelValue>, limit: u64) -> () fails { InteropError } {
+    let i: u64 = 0
+    while i < args.len() {
+        match args[i] {
+            .Bytes { value } => {
+                if value.len() > limit {
+                    fail InteropError.BufferLimitExceeded {
+                        limit,
+                        actual: value.len(),
+                    }
+                }
+            },
+            _ => (),
+        }
+        i = i + 1
+    }
+    ()
+}
+
+pub fn NativeChannel.invoke(
+    ch: NativeChannel,
+    symbol: str,
+    args: Vec<ChannelValue>,
+) -> ChannelValue needs { NativeBridge } fails { InteropError } {
+    check_arg_payload_limits(args, ch.max_payload_bytes)?
+    NativeBridge.invoke(ch.name, symbol, args)?
+}
+
+pub fn NativeChannel.invoke_i64(
+    ch: NativeChannel,
+    symbol: str,
+    args: Vec<ChannelValue>,
+) -> i64 needs { NativeBridge } fails { InteropError } {
+    let res = ch.invoke(symbol, args)?
+    match res {
+        .Int { value } => value,
+        .UInt { value } => value.to_i64(),
+        .Bool { value } => if value { 1 } else { 0 },
+        _ => fail InteropError.InvalidArg {
+            symbol: symbol.clone(),
+            detail: "expected integer return value",
+        },
+    }
+}
+
+pub fn NativeChannel.invoke_u64(
+    ch: NativeChannel,
+    symbol: str,
+    args: Vec<ChannelValue>,
+) -> u64 needs { NativeBridge } fails { InteropError } {
+    let res = ch.invoke(symbol, args)?
+    match res {
+        .UInt { value } => value,
+        .Int { value } => if value >= 0 { value.to_u64() } else { 0 },
+        .Handle { addr } => addr,
+        _ => fail InteropError.InvalidArg {
+            symbol: symbol.clone(),
+            detail: "expected unsigned integer return value",
+        },
+    }
+}
+
+pub fn NativeChannel.invoke_bool(
+    ch: NativeChannel,
+    symbol: str,
+    args: Vec<ChannelValue>,
+) -> bool needs { NativeBridge } fails { InteropError } {
+    let res = ch.invoke(symbol, args)?
+    match res {
+        .Bool { value } => value,
+        .Int { value } => value != 0,
+        .UInt { value } => value != 0,
+        _ => fail InteropError.InvalidArg {
+            symbol: symbol.clone(),
+            detail: "expected boolean return value",
+        },
+    }
+}
+
+pub fn NativeChannel.invoke_bytes(
+    ch: NativeChannel,
+    symbol: str,
+    payload: Vec<u8>,
+) -> Vec<u8> needs { NativeBridge } fails { InteropError } {
+    if payload.len() > ch.max_payload_bytes {
+        fail InteropError.BufferLimitExceeded {
+            limit: ch.max_payload_bytes,
+            actual: payload.len(),
+        }
+    }
+    let res = ch.invoke(symbol, [ChannelValue.Bytes { value: payload.clone() }])?
+    match res {
+        .Bytes { value } => value,
+        _ => fail InteropError.InvalidArg {
+            symbol: symbol.clone(),
+            detail: "expected bytes return value",
+        },
+    }
+}
+
+pub fn NativeChannel.invoke_void(
+    ch: NativeChannel,
+    symbol: str,
+    args: Vec<ChannelValue>,
+) -> () needs { NativeBridge } fails { InteropError } {
+    let _ = ch.invoke(symbol, args)?
+    ()
+}

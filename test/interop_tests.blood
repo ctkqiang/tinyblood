@@ -1,0 +1,105 @@
+namespace tinyblood
+
+test "parse_c_header extracts embedded C prototypes and collapses slice pairs" {
+    let header = "#ifndef SENSOR_HAL_H\n#define SENSOR_HAL_H\n#include <stdint.h>\n#include <stdbool.h>\n#include <stddef.h>\n/* sensor init */\nint32_t mesh_init(uint16_t channel);\n// transmit packet\nint32_t mesh_send(const uint8_t *buf, size_t len);\nint32_t mesh_recv(uint8_t *out, size_t max_len);\nbool mesh_is_ready(void);\nvoid mesh_reset(void *ctx);\n#endif\n"
+    let spec = tinyblood.interop.parse_c_header("mesh_hal", "vendor/mesh_hal.h", header)
+    assert spec.channel_name == "mesh_hal"
+    assert spec.header_path == "vendor/mesh_hal.h"
+    assert spec.functions.len() == 5
+
+    assert spec.functions[0].name == "mesh_init"
+    assert spec.functions[0].return_type == tinyblood.interop.CType.Int32
+    assert spec.functions[0].params.len() == 1
+    assert spec.functions[0].params[0].c_type == tinyblood.interop.CType.UInt16
+
+    assert spec.functions[1].name == "mesh_send"
+    assert spec.functions[1].params.len() == 1
+    assert spec.functions[1].params[0].c_type == tinyblood.interop.CType.ByteSlice
+
+    assert spec.functions[2].name == "mesh_recv"
+    assert spec.functions[2].params.len() == 1
+    assert spec.functions[2].params[0].c_type == tinyblood.interop.CType.MutByteSlice
+
+    assert spec.functions[3].name == "mesh_is_ready"
+    assert spec.functions[3].return_type == tinyblood.interop.CType.Bool
+    assert spec.functions[3].params.len() == 0
+
+    assert spec.functions[4].name == "mesh_reset"
+    assert spec.functions[4].return_type == tinyblood.interop.CType.Void
+    assert spec.functions[4].params.len() == 1
+    assert spec.functions[4].params[0].c_type == tinyblood.interop.CType.OpaquePtr
+}
+
+test "emit_blood_bridge generates extern service, channel helper, and package ffi snippet" {
+    let header = "int32_t bme280_read_temp_mc(uint8_t addr);\nint32_t bme280_write_regs(const uint8_t *buf, size_t len);\n"
+    let spec = tinyblood.interop.parse_c_header("bme280", "vendor/bme280.h", header)
+    let code = tinyblood.interop.emit_blood_bridge(spec, "tinyblood.custom")
+    assert code.contains("namespace tinyblood.custom")
+    assert code.contains("pub extern service Bme280Sys {")
+    assert code.contains("fn bme280_read_temp_mc(addr: u8) -> i32 = \"bme280_read_temp_mc\";")
+    assert code.contains("fn bme280_write_regs(buf: [u8]) -> i32 = \"bme280_write_regs\";")
+    assert code.contains("pub layer Bme280Channel: tinyblood.interop.NativeBridge needs { Bme280Sys }")
+
+    let pkg = tinyblood.interop.emit_package_ffi_snippet(spec, "vendor/bme280.c", "vendor")
+    assert pkg.contains("\"bme280_read_temp_mc\"")
+    assert pkg.contains("\"bme280_write_regs\"")
+    assert pkg.contains("vendor/bme280.c")
+    assert pkg.contains("include_dirs: [\"vendor\"]")
+}
+
+test "native channel invokes symbols through SimNativeBridge and enforces SRAM payload limits" {
+    let ch = tinyblood.interop.NativeChannel.new("sensor_hal", "vendor/sensor.h").with_max_payload(64)
+    provide { tinyblood.interop.SimNativeBridge } {
+        let ok_ping = try ch.invoke_i64("ping", [])
+        match ok_ping {
+            .Ok(v) => assert v == 1,
+            .Err(_) => assert false,
+        }
+
+        let ok_ready = try ch.invoke_bool("is_ready", [])
+        match ok_ready {
+            .Ok(v) => assert v,
+            .Err(_) => assert false,
+        }
+
+        let echoed = try ch.invoke_bytes("echo_bytes", [10u8, 20u8, 30u8])
+        match echoed {
+            .Ok(buf) => assert buf == [10u8, 20u8, 30u8],
+            .Err(_) => assert false,
+        }
+
+        let missing = try ch.invoke_i64("__missing__", [])
+        match missing {
+            .Err(tinyblood.interop.InteropError.SymbolNotFound { .. }) => assert true,
+            _ => assert false,
+        }
+
+        let oversized: Vec<u8> = Vec.filled(128, 1u8)
+        let blocked = try ch.invoke_bytes("echo_bytes", oversized)
+        match blocked {
+            .Err(tinyblood.interop.InteropError.BufferLimitExceeded { limit, actual }) => {
+                assert limit == 64
+                assert actual == 128
+            },
+            _ => assert false,
+        }
+    }
+}
+
+test "cli parses bind command and programmer flags" {
+    let cfg = parse_cli_args([
+        "tinyblood",
+        "bind",
+        "vendor/mesh.h",
+        "--channel",
+        "mesh",
+        "--out",
+        "mesh_bridge.blood",
+        "--namespace",
+        "app.hal",
+    ])
+    assert cfg.bind_header_path == "vendor/mesh.h"
+    assert cfg.bind_channel_name == "mesh"
+    assert cfg.bind_out_path == "mesh_bridge.blood"
+    assert cfg.bind_namespace == "app.hal"
+}

@@ -1,0 +1,557 @@
+namespace tinyblood.interop
+
+@derive(Eq, Show)
+pub struct CParam {
+    pub name: str,
+    pub c_type: CType,
+    pub raw_type: str,
+}
+
+@derive(Eq, Show)
+pub struct CFuncDecl {
+    pub name: str,
+    pub return_type: CType,
+    pub params: Vec<CParam>,
+}
+
+@derive(Eq, Show)
+pub struct CHeaderSpec {
+    pub channel_name: str,
+    pub header_path: str,
+    pub functions: Vec<CFuncDecl>,
+}
+
+priv fn is_ident_byte(b: u8) -> bool {
+    (b >= 65u8 && b <= 90u8)
+        || (b >= 97u8 && b <= 122u8)
+        || (b >= 48u8 && b <= 57u8)
+        || b == 95u8
+}
+
+priv fn strip_c_comments_and_preproc(source: str) -> str {
+    let bytes = std.bytes.of_str(source)
+    let out = std.bytes.Bytes.with_capacity(bytes.len())
+    let i: u64 = 0
+    let n = bytes.len()
+    let in_block = false
+    let in_line = false
+    let at_line_start = true
+    let in_preproc = false
+
+    while i < n {
+        let b = bytes[i]
+        let next = if i + 1 < n { bytes[i + 1] } else { 0u8 }
+
+        if in_block {
+            if b == 42u8 && next == 47u8 {
+                in_block = false
+                i = i + 2
+            } else {
+                if b == 10u8 {
+                    out.push_byte(10u8)
+                    at_line_start = true
+                }
+                i = i + 1
+            }
+            continue
+        }
+
+        if in_line {
+            if b == 10u8 {
+                in_line = false
+                at_line_start = true
+                out.push_byte(10u8)
+            }
+            i = i + 1
+            continue
+        }
+
+        if in_preproc {
+            if b == 92u8 && next == 10u8 {
+                i = i + 2
+                continue
+            }
+            if b == 10u8 {
+                in_preproc = false
+                at_line_start = true
+                out.push_byte(10u8)
+            }
+            i = i + 1
+            continue
+        }
+
+        if b == 47u8 && next == 42u8 {
+            in_block = true
+            i = i + 2
+            continue
+        }
+        if b == 47u8 && next == 47u8 {
+            in_line = true
+            i = i + 2
+            continue
+        }
+        if at_line_start && b == 35u8 {
+            in_preproc = true
+            i = i + 1
+            continue
+        }
+        if b == 10u8 {
+            at_line_start = true
+            out.push_byte(32u8)
+        } else if b == 13u8 || b == 9u8 {
+            out.push_byte(32u8)
+        } else {
+            if b != 32u8 {
+                at_line_start = false
+            }
+            out.push_byte(b)
+        }
+        i = i + 1
+    }
+    std.text.from_utf8_lossy(out.view_of())
+}
+
+priv fn collapse_spaces(raw: str) -> str {
+    let bytes = std.bytes.of_str(raw.trim())
+    let out = std.bytes.Bytes.with_capacity(bytes.len())
+    let i: u64 = 0
+    let prev_space = false
+    while i < bytes.len() {
+        let b = bytes[i]
+        if b == 32u8 || b == 9u8 || b == 10u8 || b == 13u8 {
+            if !prev_space {
+                out.push_byte(32u8)
+                prev_space = true
+            }
+        } else {
+            out.push_byte(b)
+            prev_space = false
+        }
+        i = i + 1
+    }
+    std.text.from_utf8_lossy(out.view_of())
+}
+
+priv fn map_c_type(raw_type: str) -> CType {
+    let t = collapse_spaces(raw_type)
+    if t == "void" {
+        return CType.Void
+    }
+    if t.contains("*") {
+        if t.contains("char") && t.contains("const") {
+            return CType.CString
+        }
+        if (t.contains("uint8_t") || t.contains("unsigned char")) && t.contains("const") {
+            return CType.ByteSlice
+        }
+        if t.contains("uint8_t") || t.contains("unsigned char") {
+            return CType.MutByteSlice
+        }
+        return CType.OpaquePtr
+    }
+    if t == "bool" || t == "_Bool" {
+        return CType.Bool
+    }
+    if t == "int8_t" || t == "signed char" {
+        return CType.Int8
+    }
+    if t == "int16_t" || t == "short" || t == "short int" {
+        return CType.Int16
+    }
+    if t == "int32_t" || t == "int" || t == "signed int" {
+        return CType.Int32
+    }
+    if t == "int64_t" || t == "long long" || t == "long" || t == "ssize_t" {
+        return CType.Int64
+    }
+    if t == "uint8_t" || t == "unsigned char" {
+        return CType.UInt8
+    }
+    if t == "uint16_t" || t == "unsigned short" {
+        return CType.UInt16
+    }
+    if t == "uint32_t" || t == "unsigned int" || t == "unsigned" {
+        return CType.UInt32
+    }
+    if t == "uint64_t" || t == "unsigned long long" || t == "unsigned long" {
+        return CType.UInt64
+    }
+    if t == "size_t" {
+        return CType.Size
+    }
+    if t == "float" {
+        return CType.Float32
+    }
+    if t == "double" {
+        return CType.Float64
+    }
+    CType.Int32
+}
+
+priv fn split_top_level(raw: str, sep: u8) -> Vec<str> {
+    let bytes = std.bytes.of_str(raw)
+    let out: Vec<str> = []
+    let start: u64 = 0
+    let depth: i32 = 0
+    let i: u64 = 0
+    while i < bytes.len() {
+        let b = bytes[i]
+        if b == 40u8 || b == 123u8 {
+            depth = depth + 1
+        } else if b == 41u8 || b == 125u8 {
+            if depth > 0 {
+                depth = depth - 1
+            }
+        } else if b == sep && depth == 0 {
+            let part = std.text.from_utf8_lossy(bytes[start..i]).trim()
+            if !part.is_empty() {
+                out.push(part)
+            }
+            start = i + 1
+        }
+        i = i + 1
+    }
+    if start < bytes.len() {
+        let tail = std.text.from_utf8_lossy(bytes[start..bytes.len()]).trim()
+        if !tail.is_empty() {
+            out.push(tail)
+        }
+    }
+    out
+}
+
+priv fn sanitize_ident(raw: str, fallback: str) -> str {
+    let bytes = std.bytes.of_str(raw.trim())
+    let out = std.bytes.Bytes.with_capacity(bytes.len())
+    let i: u64 = 0
+    while i < bytes.len() {
+        let b = bytes[i]
+        if is_ident_byte(b) {
+            out.push_byte(b)
+        }
+        i = i + 1
+    }
+    let clean = std.text.from_utf8_lossy(out.view_of())
+    if clean.is_empty() {
+        fallback.clone()
+    } else if clean == "type" || clean == "fn" || clean == "let" || clean == "in" || clean == "match" || clean == "move" || clean == "mut" {
+        "arg_${clean}"
+    } else {
+        clean
+    }
+}
+
+priv fn split_type_and_name(decl: str, fallback_name: str) -> (str, str) {
+    let norm = collapse_spaces(decl)
+    let bytes = std.bytes.of_str(norm)
+    let n = bytes.len()
+    if n == 0 {
+        return ("", fallback_name.clone())
+    }
+    let end = n
+    while end > 0 && !is_ident_byte(bytes[end - 1]) {
+        end = end - 1
+    }
+    let start = end
+    while start > 0 && is_ident_byte(bytes[start - 1]) {
+        start = start - 1
+    }
+    if start == end || start == 0 {
+        return (norm, fallback_name.clone())
+    }
+    let name_part = std.text.from_utf8_lossy(bytes[start..end]).trim()
+    let type_part = std.text.from_utf8_lossy(bytes[0..start]).trim()
+    if type_part.is_empty() {
+        (norm, fallback_name.clone())
+    } else {
+        (type_part, sanitize_ident(name_part, fallback_name))
+    }
+}
+
+priv fn parse_param_list(raw_params: str) -> Vec<CParam> {
+    let trimmed = collapse_spaces(raw_params)
+    if trimmed.is_empty() || trimmed == "void" {
+        return []
+    }
+    let parts = split_top_level(trimmed, 44u8)
+    let raw_list: Vec<CParam> = []
+    let i: u64 = 0
+    while i < parts.len() {
+        let item = parts[i].trim()
+        if item != "..." && !item.is_empty() {
+            let (ty_raw, pname) = split_type_and_name(item, "arg${i}")
+            raw_list.push(CParam {
+                name: pname,
+                c_type: map_c_type(ty_raw),
+                raw_type: ty_raw,
+            })
+        }
+        i = i + 1
+    }
+    let collapsed: Vec<CParam> = []
+    let k: u64 = 0
+    while k < raw_list.len() {
+        let cur = raw_list[k].clone()
+        let is_slice = match cur.c_type {
+            .ByteSlice | .MutByteSlice => true,
+            _ => false,
+        }
+        if is_slice && (k + 1) < raw_list.len() {
+            let nxt = raw_list[k + 1]
+            let is_len = match nxt.c_type {
+                .Size | .UInt32 | .UInt64 => true,
+                _ => false,
+            }
+            if is_len {
+                collapsed.push(cur)
+                k = k + 2
+                continue
+            }
+        }
+        collapsed.push(cur)
+        k = k + 1
+    }
+    collapsed
+}
+
+priv fn strip_extern_prefix(raw: str) -> str {
+    let s = raw.trim()
+    if s.starts_with("extern \"C\" {") {
+        let bytes = std.bytes.of_str(s)
+        if bytes.len() > 12 {
+            return std.text.from_utf8_lossy(bytes[12..bytes.len()]).trim()
+        }
+    }
+    if s.starts_with("extern ") {
+        let bytes = std.bytes.of_str(s)
+        if bytes.len() > 7 {
+            return std.text.from_utf8_lossy(bytes[7..bytes.len()]).trim()
+        }
+    }
+    s
+}
+
+priv fn parse_one_prototype(stmt: str) -> Option<CFuncDecl> {
+    let clean = strip_extern_prefix(collapse_spaces(stmt))
+    if clean.is_empty()
+        || clean.starts_with("typedef ")
+        || clean.starts_with("struct ")
+        || clean.starts_with("enum ")
+        || clean.starts_with("union ")
+        || clean.starts_with("static ")
+        || clean.contains("{")
+        || clean.contains("}")
+    {
+        return .None
+    }
+    let bytes = std.bytes.of_str(clean)
+    let lparen: u64 = 0
+    let found_l = false
+    let rparen: u64 = 0
+    let found_r = false
+    let i: u64 = 0
+    while i < bytes.len() {
+        if bytes[i] == 40u8 && !found_l {
+            lparen = i
+            found_l = true
+        } else if bytes[i] == 41u8 {
+            rparen = i
+            found_r = true
+        }
+        i = i + 1
+    }
+    if !found_l || !found_r || rparen <= lparen {
+        return .None
+    }
+    let head = std.text.from_utf8_lossy(bytes[0..lparen]).trim()
+    let params_str = std.text.from_utf8_lossy(bytes[lparen + 1..rparen]).trim()
+    let (ret_raw, fn_name) = split_type_and_name(head, "")
+    if fn_name.is_empty() || ret_raw.is_empty() {
+        return .None
+    }
+    let ret_ty = map_c_type(ret_raw)
+    let params = parse_param_list(params_str)
+    .Some(CFuncDecl {
+        name: fn_name,
+        return_type: ret_ty,
+        params,
+    })
+}
+
+pub fn parse_c_header(channel_name: str, header_path: str, source: str) -> CHeaderSpec {
+    let cleaned = strip_c_comments_and_preproc(source)
+    let stmts = split_top_level(cleaned, 59u8)
+    let funcs: Vec<CFuncDecl> = []
+    let i: u64 = 0
+    while i < stmts.len() {
+        if parse_one_prototype(stmts[i]) is .Some(decl) {
+            funcs.push(decl)
+        }
+        i = i + 1
+    }
+    CHeaderSpec {
+        channel_name: channel_name.clone(),
+        header_path: header_path.clone(),
+        functions: funcs,
+    }
+}
+
+priv fn to_pascal_case(raw: str) -> str {
+    let bytes = std.bytes.of_str(raw.trim())
+    let out = std.bytes.Bytes.with_capacity(bytes.len() + 4)
+    let cap = true
+    let i: u64 = 0
+    while i < bytes.len() {
+        let b = bytes[i]
+        if (b >= 65u8 && b <= 90u8) || (b >= 97u8 && b <= 122u8) || (b >= 48u8 && b <= 57u8) {
+            if cap && b >= 97u8 && b <= 122u8 {
+                out.push_byte(b - 32u8)
+            } else {
+                out.push_byte(b)
+            }
+            cap = false
+        } else {
+            cap = true
+        }
+        i = i + 1
+    }
+    let text = std.text.from_utf8_lossy(out.view_of())
+    if text.is_empty() { "NativeHeader" } else { text }
+}
+
+priv fn arg_extractor_expr(idx: u64, c_type: CType, sym: str) -> str {
+    match c_type {
+        .Bool => "match args[${idx}] { .Bool { value } => value, .Int { value } => value != 0, _ => fail tinyblood.interop.InteropError.InvalidArg { symbol: \"${sym}\", detail: \"arg ${idx} expects Bool\" } }",
+        .Int8 => "match args[${idx}] { .Int { value } => value.to_i8(), _ => fail tinyblood.interop.InteropError.InvalidArg { symbol: \"${sym}\", detail: \"arg ${idx} expects Int\" } }",
+        .Int16 => "match args[${idx}] { .Int { value } => value.to_i16(), _ => fail tinyblood.interop.InteropError.InvalidArg { symbol: \"${sym}\", detail: \"arg ${idx} expects Int\" } }",
+        .Int32 => "match args[${idx}] { .Int { value } => value.to_i32(), .UInt { value } => value.to_i32(), _ => fail tinyblood.interop.InteropError.InvalidArg { symbol: \"${sym}\", detail: \"arg ${idx} expects Int\" } }",
+        .Int64 => "match args[${idx}] { .Int { value } => value, .UInt { value } => value.to_i64(), _ => fail tinyblood.interop.InteropError.InvalidArg { symbol: \"${sym}\", detail: \"arg ${idx} expects Int\" } }",
+        .UInt8 => "match args[${idx}] { .UInt { value } => value.to_u8(), .Int { value } => value.to_u8(), _ => fail tinyblood.interop.InteropError.InvalidArg { symbol: \"${sym}\", detail: \"arg ${idx} expects UInt\" } }",
+        .UInt16 => "match args[${idx}] { .UInt { value } => value.to_u16(), .Int { value } => value.to_u16(), _ => fail tinyblood.interop.InteropError.InvalidArg { symbol: \"${sym}\", detail: \"arg ${idx} expects UInt\" } }",
+        .UInt32 => "match args[${idx}] { .UInt { value } => value.to_u32(), .Int { value } => value.to_u32(), _ => fail tinyblood.interop.InteropError.InvalidArg { symbol: \"${sym}\", detail: \"arg ${idx} expects UInt\" } }",
+        .UInt64 | .Size => "match args[${idx}] { .UInt { value } => value, .Int { value } => value.to_u64(), _ => fail tinyblood.interop.InteropError.InvalidArg { symbol: \"${sym}\", detail: \"arg ${idx} expects UInt\" } }",
+        .OpaquePtr => "match args[${idx}] { .Handle { addr } => addr, .UInt { value } => value, _ => fail tinyblood.interop.InteropError.InvalidArg { symbol: \"${sym}\", detail: \"arg ${idx} expects Handle\" } }",
+        .Float32 => "match args[${idx}] { .Float { value } => value.to_f32(), _ => fail tinyblood.interop.InteropError.InvalidArg { symbol: \"${sym}\", detail: \"arg ${idx} expects Float\" } }",
+        .Float64 => "match args[${idx}] { .Float { value } => value, _ => fail tinyblood.interop.InteropError.InvalidArg { symbol: \"${sym}\", detail: \"arg ${idx} expects Float\" } }",
+        .ByteSlice => "match args[${idx}] { .Bytes { value } => value, _ => fail tinyblood.interop.InteropError.InvalidArg { symbol: \"${sym}\", detail: \"arg ${idx} expects Bytes\" } }",
+        .MutByteSlice => "match args[${idx}] { .Bytes { value } => value, _ => fail tinyblood.interop.InteropError.InvalidArg { symbol: \"${sym}\", detail: \"arg ${idx} expects Bytes\" } }",
+        .CString => "c\"\"",
+        .Void => "()",
+    }
+}
+
+priv fn wrap_return_expr(call_expr: str, ret: CType) -> str {
+    match ret {
+        .Void => "let _ = ${call_expr}\n            return tinyblood.interop.ChannelValue.Void",
+        .Bool => "return tinyblood.interop.ChannelValue.Bool { value: ${call_expr} }",
+        .Int8 | .Int16 | .Int32 => "return tinyblood.interop.ChannelValue.Int { value: (${call_expr}).to_i64() }",
+        .Int64 => "return tinyblood.interop.ChannelValue.Int { value: ${call_expr} }",
+        .UInt8 | .UInt16 | .UInt32 => "return tinyblood.interop.ChannelValue.UInt { value: (${call_expr}).to_u64() }",
+        .UInt64 | .Size => "return tinyblood.interop.ChannelValue.UInt { value: ${call_expr} }",
+        .OpaquePtr => "return tinyblood.interop.ChannelValue.Handle { addr: ${call_expr} }",
+        .Float32 => "return tinyblood.interop.ChannelValue.Float { value: (${call_expr}).to_f64() }",
+        .Float64 => "return tinyblood.interop.ChannelValue.Float { value: ${call_expr} }",
+        _ => "let _ = ${call_expr}\n            return tinyblood.interop.ChannelValue.Void",
+    }
+}
+
+pub fn emit_blood_bridge(spec: CHeaderSpec, target_namespace: str) -> str {
+    let base = to_pascal_case(spec.channel_name)
+    let sys_name = "${base}Sys"
+    let layer_name = "${base}Channel"
+    let out = std.bytes.Bytes.with_capacity(2048)
+
+    out.push_str("namespace ${target_namespace}\n\n")
+    out.push_str("pub extern service ${sys_name} {\n")
+    let i: u64 = 0
+    while i < spec.functions.len() {
+        let f = spec.functions[i]
+        out.push_str("    fn ${f.name}(")
+        let p: u64 = 0
+        while p < f.params.len() {
+            if p > 0 {
+                out.push_str(", ")
+            }
+            let prm = f.params[p]
+            match prm.c_type {
+                .MutByteSlice => out.push_str("mut ${prm.name}: [u8]"),
+                _ => out.push_str("${prm.name}: ${prm.c_type.blood_type()}"),
+            }
+            p = p + 1
+        }
+        out.push_str(") -> ${f.return_type.blood_type()} = \"${f.name}\";\n")
+        i = i + 1
+    }
+    out.push_str("}\n\n")
+
+    out.push_str("pub fn open_${spec.channel_name}_channel() -> tinyblood.interop.NativeChannel {\n")
+    out.push_str("    tinyblood.interop.NativeChannel.new(\"${spec.channel_name}\", \"${spec.header_path}\")\n")
+    out.push_str("}\n\n")
+
+    out.push_str("pub layer ${layer_name}: tinyblood.interop.NativeBridge needs { ${sys_name} } {\n")
+    out.push_str("    fn invoke(channel: str, symbol: str, args: Vec<tinyblood.interop.ChannelValue>) -> tinyblood.interop.ChannelValue fails { tinyblood.interop.InteropError } {\n")
+    let j: u64 = 0
+    while j < spec.functions.len() {
+        let f = spec.functions[j]
+        let can_dispatch = true
+        let pc: u64 = 0
+        while pc < f.params.len() {
+            match f.params[pc].c_type {
+                .CString => can_dispatch = false,
+                _ => (),
+            }
+            pc = pc + 1
+        }
+        if can_dispatch {
+            out.push_str("        if symbol == \"${f.name}\" {\n")
+            out.push_str("            if args.len() < ${f.params.len()} {\n")
+            out.push_str("                fail tinyblood.interop.InteropError.InvalidArg { symbol: \"${f.name}\", detail: \"expected ${f.params.len()} arguments\" }\n")
+            out.push_str("            }\n")
+            let call_args = std.bytes.Bytes.with_capacity(128)
+            let k: u64 = 0
+            while k < f.params.len() {
+                let prm = f.params[k]
+                let ext = arg_extractor_expr(k, prm.c_type, f.name)
+                out.push_str("            let p${k} = ${ext}\n")
+                if k > 0 {
+                    call_args.push_str(", ")
+                }
+                match prm.c_type {
+                    .MutByteSlice => call_args.push_str("mut p${k}"),
+                    _ => call_args.push_str("p${k}"),
+                }
+                k = k + 1
+            }
+            let call_str = "${sys_name}.${f.name}(${std.text.from_utf8_lossy(call_args.view_of())})"
+            out.push_str("            ${wrap_return_expr(call_str, f.return_type)}\n")
+            out.push_str("        }\n")
+        }
+        j = j + 1
+    }
+    out.push_str("        fail tinyblood.interop.InteropError.SymbolNotFound { channel, symbol }\n")
+    out.push_str("    }\n")
+    out.push_str("}\n")
+    std.text.from_utf8_lossy(out.view_of())
+}
+
+pub fn emit_package_ffi_snippet(spec: CHeaderSpec, c_source: str, include_dir: str) -> str {
+    let out = std.bytes.Bytes.with_capacity(512)
+    out.push_str("ffi: Ffi {\n    symbols: [")
+    let i: u64 = 0
+    while i < spec.functions.len() {
+        if i > 0 {
+            out.push_str(", ")
+        }
+        out.push_str("\"${spec.functions[i].name}\"")
+        i = i + 1
+    }
+    out.push_str("]\n    common: Link {\n")
+    if !c_source.trim().is_empty() {
+        out.push_str("        c_sources: [\"${c_source}\"]\n")
+    }
+    if !include_dir.trim().is_empty() {
+        out.push_str("        include_dirs: [\"${include_dir}\"]\n")
+    }
+    out.push_str("    }\n}\n")
+    std.text.from_utf8_lossy(out.view_of())
+}
