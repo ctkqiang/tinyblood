@@ -115,6 +115,20 @@
       <img src="./docs/public/images/webserial-ecosystem.jpg" width="100%" alt="TinyBlood 浏览器 WebSerial 烧录器与 20 款微控制器生态" />
     </td>
   </tr>
+  <tr>
+    <td width="50%" valign="middle">
+      <img src="./docs/public/images/studio-portal.png" width="100%" alt="TinyBlood Studio 纯 Blood 本地硬件工作台实时 USB 遥测截图" />
+    </td>
+    <td width="50%" valign="top">
+      <h3>3. 纯 Blood 本地硬件工作台（<code>./tinyblood studio</code>）</h3>
+      <p>直接编译进同一个 <code>tinyblood</code> 可执行文件，零 Electron 与 Node.js 依赖，在 <code>127.0.0.1:4177</code> 提供带 256-bit 会话令牌保护的 RFC 6455 WebSocket + HTTP 工作台。</p>
+      <ul>
+        <li><strong>真实 USB 自动识别与实时遥测</strong>：原生串口自动连接开发板，实时绘制 SRAM 时间线曲线与引脚遥测表；未接入硬件时诚实显示空态，不伪造占位数据。</li>
+        <li><strong>开发者串口台与全平台快捷键</strong>：支持时间戳（<code>TS</code>）、<code>HEX</code> 视图、<code>LF</code>/<code>CRLF</code> 换行、历史指令、JSON/CSV 导出以及 <code>1–4</code>、<code>r/R</code>、<code>s</code>、<code>p</code>、<code>c</code>、<code>/</code>、<code>?</code> 快捷键。</li>
+        <li><strong>可选跨网分享（<code>--share</code>）</strong>：自动通过 Cloudflare Quick Tunnel 提供临时 HTTPS/<code>wss://</code> 访问，严格锁定会话 <code>Origin</code> 与 256-bit 令牌。</li>
+      </ul>
+    </td>
+  </tr>
 </table>
 
 ---

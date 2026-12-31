@@ -115,6 +115,20 @@
       <img src="./docs/public/images/webserial-ecosystem.jpg" width="100%" alt="TinyBlood browser WebSerial flasher and 20 microcontroller ecosystem" />
     </td>
   </tr>
+  <tr>
+    <td width="50%" valign="middle">
+      <img src="./docs/public/images/studio-portal.png" width="100%" alt="TinyBlood Studio pure-Blood localhost hardware profiler streaming live USB telemetry" />
+    </td>
+    <td width="50%" valign="top">
+      <h3>3. Pure-Blood Localhost Studio (<code>./tinyblood studio</code>)</h3>
+      <p>Compiled directly into the single <code>tinyblood</code> binary with zero Electron or Node.js runtime — serves an authenticated RFC 6455 WebSocket + HTTP hardware workbench on <code>127.0.0.1:4177</code>.</p>
+      <ul>
+        <li><strong>Real USB auto-detect &amp; live telemetry</strong>: Connects over native serial, streams live SRAM timeline curves and hardware pin tables, and switches cleanly to an empty disconnected state on unplug.</li>
+        <li><strong>Developer serial console &amp; cross-platform shortcuts</strong>: Supports timestamps (<code>TS</code>), <code>HEX</code> view, <code>LF</code>/<code>CRLF</code> line endings, command history, CSV/JSON export, and shortcuts (<code>1–4</code>, <code>r/R</code>, <code>s</code>, <code>p</code>, <code>c</code>, <code>/</code>, <code>?</code>).</li>
+        <li><strong>Optional remote sharing (<code>--share</code>)</strong>: Opens an authenticated Cloudflare Quick Tunnel with a 256-bit token and strict session <code>Origin</code> pinning.</li>
+      </ul>
+    </td>
+  </tr>
 </table>
 
 ---
