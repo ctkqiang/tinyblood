@@ -283,11 +283,11 @@ static esp_err_t http_root_handler(httpd_req_t *req) {
     );
     httpd_resp_set_type(req, "application/json");
     httpd_resp_send(req, body, n);
-    char log_buf[192];
+    char log_buf[256];
     snprintf(
         log_buf,
         sizeof(log_buf),
-        "HTTP GET %s -> 200 bytes=%dB mode=headless_log_only ui=disabled",
+        "HTTP GET %.96s -> 200 bytes=%dB mode=headless_log_only ui=disabled",
         req->uri,
         n
     );

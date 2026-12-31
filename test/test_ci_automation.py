@@ -2,6 +2,7 @@
 import datetime
 import json
 import os
+import shutil
 import subprocess
 import sys
 import tempfile
@@ -302,6 +303,7 @@ class TestLicenseYearAutomation(unittest.TestCase):
         self.assertEqual(result["updated_line"], "Copyright (c) 2026-2027 ctkqiang")
 
 
+@unittest.skipIf(os.name == "nt" or shutil.which("bash") is None, "POSIX bash unavailable on this host")
 class TestGitHooksCiEnforcement(unittest.TestCase):
     VALID_BODY = (
         "Add deterministic hardware telemetry and pre-flash safety validation across all supported "
@@ -394,6 +396,7 @@ class TestGitHooksCiEnforcement(unittest.TestCase):
             self.assertIn("commits_checked=0", proc.stdout)
 
 
+@unittest.skipIf(os.name == "nt" or shutil.which("bash") is None, "POSIX bash unavailable on this host")
 class TestUnifiedBenchmarkReports(unittest.TestCase):
     def test_generates_markdown_json_summary_metrics_and_step_summary(self) -> None:
         with tempfile.TemporaryDirectory() as tmp:
