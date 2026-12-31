@@ -10,10 +10,13 @@
 #include "driver/gpio.h"
 #include "driver/i2c_master.h"
 #include "driver/spi_master.h"
+#include "esp_attr.h"
+#include "esp_heap_caps.h"
 #include "esp_lcd_panel_io.h"
 #include "esp_lcd_panel_ops.h"
 #include "esp_lcd_panel_vendor.h"
 #include "freertos/FreeRTOS.h"
+#include "freertos/semphr.h"
 #include "freertos/task.h"
 
 #ifndef TINYBLOOD_UI_PANEL
@@ -31,7 +34,7 @@ static inline uint16_t tb_swap16(uint16_t c) {
     return (uint16_t)((c >> 8) | (c << 8));
 }
 
-static const uint8_t TB_FONT5X7[][5] = {
+static const uint8_t TB_FONT5X7[95][5] = {
     {0x00, 0x00, 0x00, 0x00, 0x00},
     {0x00, 0x00, 0x5F, 0x00, 0x00},
     {0x00, 0x07, 0x00, 0x07, 0x00},
@@ -96,17 +99,104 @@ static const uint8_t TB_FONT5X7[][5] = {
     {0x00, 0x41, 0x41, 0x7F, 0x00},
     {0x04, 0x02, 0x01, 0x02, 0x04},
     {0x40, 0x40, 0x40, 0x40, 0x40},
+    {0x00, 0x01, 0x02, 0x04, 0x00},
+    {0x20, 0x54, 0x54, 0x54, 0x78},
+    {0x7F, 0x48, 0x44, 0x44, 0x38},
+    {0x38, 0x44, 0x44, 0x44, 0x20},
+    {0x38, 0x44, 0x44, 0x48, 0x7F},
+    {0x38, 0x54, 0x54, 0x54, 0x18},
+    {0x08, 0x7E, 0x09, 0x01, 0x02},
+    {0x0C, 0x52, 0x52, 0x52, 0x3E},
+    {0x7F, 0x08, 0x04, 0x04, 0x78},
+    {0x00, 0x44, 0x7D, 0x40, 0x00},
+    {0x20, 0x40, 0x44, 0x3D, 0x00},
+    {0x7F, 0x10, 0x28, 0x44, 0x00},
+    {0x00, 0x41, 0x7F, 0x40, 0x00},
+    {0x7C, 0x04, 0x18, 0x04, 0x78},
+    {0x7C, 0x08, 0x04, 0x04, 0x78},
+    {0x38, 0x44, 0x44, 0x44, 0x38},
+    {0x7C, 0x14, 0x14, 0x14, 0x08},
+    {0x08, 0x14, 0x14, 0x18, 0x7C},
+    {0x7C, 0x08, 0x04, 0x04, 0x08},
+    {0x48, 0x54, 0x54, 0x54, 0x20},
+    {0x04, 0x3F, 0x44, 0x40, 0x20},
+    {0x3C, 0x40, 0x40, 0x20, 0x7C},
+    {0x1C, 0x20, 0x40, 0x20, 0x1C},
+    {0x3C, 0x40, 0x30, 0x40, 0x3C},
+    {0x44, 0x28, 0x10, 0x28, 0x44},
+    {0x0C, 0x50, 0x50, 0x50, 0x3C},
+    {0x44, 0x64, 0x54, 0x4C, 0x44},
+    {0x00, 0x08, 0x36, 0x41, 0x00},
+    {0x00, 0x00, 0x7F, 0x00, 0x00},
+    {0x00, 0x41, 0x36, 0x08, 0x00},
+    {0x08, 0x04, 0x08, 0x10, 0x08},
 };
+
+#if TINYBLOOD_UI_PANEL == 1 || TINYBLOOD_UI_PANEL == 2
 
 #if TINYBLOOD_UI_PANEL == 1
 #define TB_LCD_W 240
 #define TB_LCD_H 135
 #define TB_STRIP_H 15
-#define TB_M5_COL_OFFSET 40
-#define TB_M5_ROW_OFFSET 53
-static esp_lcd_panel_io_handle_t g_m5_io = NULL;
-static uint16_t g_strip_buf[TB_LCD_W * TB_STRIP_H];
+#else
+#define TB_LCD_W 320
+#define TB_LCD_H 240
+#define TB_STRIP_H 16
+#endif
 
+static esp_lcd_panel_handle_t g_tb_panel = NULL;
+static uint16_t *g_strip_bufs[2] = {NULL, NULL};
+static SemaphoreHandle_t g_dma_done_sem = NULL;
+static bool g_dma_in_flight = false;
+
+static bool IRAM_ATTR tb_lcd_on_color_trans_done(
+    esp_lcd_panel_io_handle_t io,
+    esp_lcd_panel_io_event_data_t *edata,
+    void *user_ctx
+) {
+    (void)io;
+    (void)edata;
+    (void)user_ctx;
+    BaseType_t woken = pdFALSE;
+    if (g_dma_done_sem != NULL) {
+        xSemaphoreGiveFromISR(g_dma_done_sem, &woken);
+    }
+    return woken == pdTRUE;
+}
+
+static void tb_lcd_wait_dma(void) {
+    if (g_dma_in_flight && g_dma_done_sem != NULL) {
+        xSemaphoreTake(g_dma_done_sem, pdMS_TO_TICKS(250));
+        g_dma_in_flight = false;
+    }
+}
+
+static void tb_lcd_flush_strip(int y0, int h, uint16_t *buf) {
+    if (!g_tb_panel || !buf) return;
+    tb_lcd_wait_dma();
+    g_dma_in_flight = true;
+    if (esp_lcd_panel_draw_bitmap(g_tb_panel, 0, y0, TB_LCD_W, y0 + h, buf) != ESP_OK) {
+        g_dma_in_flight = false;
+    }
+}
+
+static bool tb_lcd_alloc_buffers(void) {
+    if (g_dma_done_sem == NULL) {
+        g_dma_done_sem = xSemaphoreCreateBinary();
+    }
+    size_t sz = (size_t)(TB_LCD_W * TB_STRIP_H) * sizeof(uint16_t);
+    for (int i = 0; i < 2; i++) {
+        if (g_strip_bufs[i] == NULL) {
+            g_strip_bufs[i] = (uint16_t *)heap_caps_calloc(1, sz, MALLOC_CAP_DMA);
+        }
+        if (g_strip_bufs[i] == NULL) {
+            return false;
+        }
+    }
+    return g_dma_done_sem != NULL;
+}
+
+#if TINYBLOOD_UI_PANEL == 1
 static void tb_axp192_power_on(void) {
     i2c_master_bus_config_t bus_cfg = {
         .clk_source = I2C_CLK_SRC_DEFAULT,
@@ -125,58 +215,41 @@ static void tb_axp192_power_on(void) {
     };
     i2c_master_dev_handle_t axp = NULL;
     if (i2c_master_bus_add_device(bus, &dev_cfg, &axp) == ESP_OK) {
-        const uint8_t ldo_volt[2] = {0x28, 0xCC};
+        const uint8_t ldo_volt[2] = {0x28, 0xBC};
         const uint8_t ldo_en[2] = {0x12, 0x4D};
         i2c_master_transmit(axp, ldo_volt, sizeof(ldo_volt), 50);
         i2c_master_transmit(axp, ldo_en, sizeof(ldo_en), 50);
     }
 }
 
-static void tb_st7789_set_window_raw(uint16_t x0, uint16_t y0, uint16_t x1, uint16_t y1) {
-    const uint8_t caset[4] = {
-        (uint8_t)(x0 >> 8), (uint8_t)(x0 & 0xFFU),
-        (uint8_t)(x1 >> 8), (uint8_t)(x1 & 0xFFU),
-    };
-    const uint8_t raset[4] = {
-        (uint8_t)(y0 >> 8), (uint8_t)(y0 & 0xFFU),
-        (uint8_t)(y1 >> 8), (uint8_t)(y1 & 0xFFU),
-    };
-    esp_lcd_panel_io_tx_param(g_m5_io, 0x2A, caset, 4);
-    esp_lcd_panel_io_tx_param(g_m5_io, 0x2B, raset, 4);
-}
-
-static void tb_st7789_set_window(int x0, int y0, int x1, int y1) {
-    tb_st7789_set_window_raw(
-        (uint16_t)(x0 + TB_M5_COL_OFFSET),
-        (uint16_t)(y0 + TB_M5_ROW_OFFSET),
-        (uint16_t)(x1 + TB_M5_COL_OFFSET),
-        (uint16_t)(y1 + TB_M5_ROW_OFFSET)
-    );
-}
-
-static void tb_lcd_flush_strip(int y0, int h) {
-    if (!g_m5_io) return;
-    tb_st7789_set_window(0, y0, TB_LCD_W - 1, y0 + h - 1);
-    esp_lcd_panel_io_tx_color(g_m5_io, 0x2C, g_strip_buf, (size_t)(TB_LCD_W * h) * sizeof(uint16_t));
-}
-
-static void tb_lcd_clear_full_gram(void) {
-    if (!g_m5_io) return;
-    memset(g_strip_buf, 0, sizeof(g_strip_buf));
-    for (uint16_t y = 0; y < 240; y += 10) {
-        tb_st7789_set_window_raw(0, y, 319, (uint16_t)(y + 9));
-        esp_lcd_panel_io_tx_color(g_m5_io, 0x2C, g_strip_buf, (size_t)(320 * 10) * sizeof(uint16_t));
-    }
+static void tb_st7789_apply_m5stickc_plus_gamma(esp_lcd_panel_io_handle_t io) {
+    const uint8_t porch[5] = {0x0C, 0x0C, 0x00, 0x33, 0x33};
+    const uint8_t gctrl = 0x35;
+    const uint8_t vcoms = 0x28;
+    const uint8_t lcmctrl = 0x2C;
+    const uint8_t vdvvrhen[2] = {0x01, 0xFF};
+    const uint8_t vrhs = 0x10;
+    const uint8_t vdvs = 0x20;
+    const uint8_t frctrl2 = 0x0F;
+    const uint8_t pwctrl1[2] = {0xA4, 0xA1};
+    const uint8_t pvgam[14] = {0xD0, 0x00, 0x02, 0x07, 0x0A, 0x28, 0x32, 0x44, 0x42, 0x06, 0x0E, 0x12, 0x14, 0x17};
+    const uint8_t nvgam[14] = {0xD0, 0x00, 0x02, 0x07, 0x0A, 0x28, 0x31, 0x54, 0x47, 0x0E, 0x1C, 0x17, 0x1B, 0x1E};
+    esp_lcd_panel_io_tx_param(io, 0xB2, porch, sizeof(porch));
+    esp_lcd_panel_io_tx_param(io, 0xB7, &gctrl, 1);
+    esp_lcd_panel_io_tx_param(io, 0xBB, &vcoms, 1);
+    esp_lcd_panel_io_tx_param(io, 0xC0, &lcmctrl, 1);
+    esp_lcd_panel_io_tx_param(io, 0xC2, vdvvrhen, sizeof(vdvvrhen));
+    esp_lcd_panel_io_tx_param(io, 0xC3, &vrhs, 1);
+    esp_lcd_panel_io_tx_param(io, 0xC4, &vdvs, 1);
+    esp_lcd_panel_io_tx_param(io, 0xC6, &frctrl2, 1);
+    esp_lcd_panel_io_tx_param(io, 0xD0, pwctrl1, sizeof(pwctrl1));
+    esp_lcd_panel_io_tx_param(io, 0xE0, pvgam, sizeof(pvgam));
+    esp_lcd_panel_io_tx_param(io, 0xE1, nvgam, sizeof(nvgam));
 }
 
 static void tb_lcd_init(void) {
     tb_axp192_power_on();
-    gpio_reset_pin(18);
-    gpio_set_direction(18, GPIO_MODE_OUTPUT);
-    gpio_set_level(18, 0);
-    vTaskDelay(pdMS_TO_TICKS(20));
-    gpio_set_level(18, 1);
-    vTaskDelay(pdMS_TO_TICKS(120));
+    if (!tb_lcd_alloc_buffers()) return;
 
     spi_bus_config_t buscfg = {
         .sclk_io_num = 13,
@@ -188,6 +261,7 @@ static void tb_lcd_init(void) {
     };
     if (spi_bus_initialize(SPI2_HOST, &buscfg, SPI_DMA_CH_AUTO) != ESP_OK) return;
 
+    esp_lcd_panel_io_handle_t io_handle = NULL;
     esp_lcd_panel_io_spi_config_t io_cfg = {
         .dc_gpio_num = 23,
         .cs_gpio_num = 5,
@@ -196,35 +270,34 @@ static void tb_lcd_init(void) {
         .lcd_param_bits = 8,
         .spi_mode = 0,
         .trans_queue_depth = 4,
+        .on_color_trans_done = tb_lcd_on_color_trans_done,
+        .user_ctx = NULL,
     };
-    if (esp_lcd_new_panel_io_spi((esp_lcd_spi_bus_handle_t)SPI2_HOST, &io_cfg, &g_m5_io) != ESP_OK) return;
+    if (esp_lcd_new_panel_io_spi((esp_lcd_spi_bus_handle_t)SPI2_HOST, &io_cfg, &io_handle) != ESP_OK) return;
 
-    esp_lcd_panel_io_tx_param(g_m5_io, 0x01, NULL, 0);
-    vTaskDelay(pdMS_TO_TICKS(120));
-    esp_lcd_panel_io_tx_param(g_m5_io, 0x11, NULL, 0);
-    vTaskDelay(pdMS_TO_TICKS(120));
-    const uint8_t colmod = 0x55;
-    const uint8_t madctl = 0x60;
-    esp_lcd_panel_io_tx_param(g_m5_io, 0x3A, &colmod, 1);
-    esp_lcd_panel_io_tx_param(g_m5_io, 0x36, &madctl, 1);
-    esp_lcd_panel_io_tx_param(g_m5_io, 0x21, NULL, 0);
-    esp_lcd_panel_io_tx_param(g_m5_io, 0x13, NULL, 0);
-    tb_lcd_clear_full_gram();
-    esp_lcd_panel_io_tx_param(g_m5_io, 0x29, NULL, 0);
+    esp_lcd_panel_dev_config_t panel_cfg = {
+        .reset_gpio_num = 18,
+        .rgb_ele_order = LCD_RGB_ELEMENT_ORDER_RGB,
+        .bits_per_pixel = 16,
+    };
+    if (esp_lcd_new_panel_st7789(io_handle, &panel_cfg, &g_tb_panel) != ESP_OK) return;
+    esp_lcd_panel_reset(g_tb_panel);
+    esp_lcd_panel_init(g_tb_panel);
+    tb_st7789_apply_m5stickc_plus_gamma(io_handle);
+    esp_lcd_panel_invert_color(g_tb_panel, true);
+    esp_lcd_panel_swap_xy(g_tb_panel, true);
+    esp_lcd_panel_mirror(g_tb_panel, true, false);
+    esp_lcd_panel_set_gap(g_tb_panel, 40, 53);
+
+    memset(g_strip_bufs[0], 0, (size_t)(TB_LCD_W * TB_STRIP_H) * sizeof(uint16_t));
+    for (int sy = 0; sy < TB_LCD_H; sy += TB_STRIP_H) {
+        tb_lcd_flush_strip(sy, TB_STRIP_H, g_strip_bufs[0]);
+    }
+    tb_lcd_wait_dma();
+    esp_lcd_panel_disp_on_off(g_tb_panel, true);
 }
 
 #elif TINYBLOOD_UI_PANEL == 2
-#define TB_LCD_W 320
-#define TB_LCD_H 240
-#define TB_STRIP_H 16
-static esp_lcd_panel_handle_t g_tdeck_panel = NULL;
-static uint16_t g_strip_buf[TB_LCD_W * TB_STRIP_H];
-
-static void tb_lcd_flush_strip(int y0, int h) {
-    if (!g_tdeck_panel) return;
-    esp_lcd_panel_draw_bitmap(g_tdeck_panel, 0, y0, TB_LCD_W, y0 + h, g_strip_buf);
-}
-
 static void tb_lcd_init(void) {
     gpio_reset_pin(10);
     gpio_set_direction(10, GPIO_MODE_OUTPUT);
@@ -234,6 +307,8 @@ static void tb_lcd_init(void) {
     gpio_reset_pin(42);
     gpio_set_direction(42, GPIO_MODE_OUTPUT);
     gpio_set_level(42, 1);
+
+    if (!tb_lcd_alloc_buffers()) return;
 
     spi_bus_config_t buscfg = {
         .sclk_io_num = 40,
@@ -254,6 +329,8 @@ static void tb_lcd_init(void) {
         .lcd_param_bits = 8,
         .spi_mode = 0,
         .trans_queue_depth = 6,
+        .on_color_trans_done = tb_lcd_on_color_trans_done,
+        .user_ctx = NULL,
     };
     if (esp_lcd_new_panel_io_spi((esp_lcd_spi_bus_handle_t)SPI2_HOST, &io_cfg, &io_handle) != ESP_OK) return;
 
@@ -262,18 +339,26 @@ static void tb_lcd_init(void) {
         .rgb_ele_order = LCD_RGB_ELEMENT_ORDER_RGB,
         .bits_per_pixel = 16,
     };
-    if (esp_lcd_new_panel_st7789(io_handle, &panel_cfg, &g_tdeck_panel) != ESP_OK) return;
-    esp_lcd_panel_reset(g_tdeck_panel);
-    esp_lcd_panel_init(g_tdeck_panel);
-    esp_lcd_panel_invert_color(g_tdeck_panel, true);
-    esp_lcd_panel_swap_xy(g_tdeck_panel, true);
-    esp_lcd_panel_mirror(g_tdeck_panel, true, false);
-    esp_lcd_panel_disp_on_off(g_tdeck_panel, true);
+    if (esp_lcd_new_panel_st7789(io_handle, &panel_cfg, &g_tb_panel) != ESP_OK) return;
+    esp_lcd_panel_reset(g_tb_panel);
+    esp_lcd_panel_init(g_tb_panel);
+    esp_lcd_panel_invert_color(g_tb_panel, true);
+    esp_lcd_panel_swap_xy(g_tb_panel, true);
+    esp_lcd_panel_mirror(g_tb_panel, true, false);
+    esp_lcd_panel_disp_on_off(g_tb_panel, true);
 }
 #endif
 
-#if TINYBLOOD_UI_PANEL == 1 || TINYBLOOD_UI_PANEL == 2
-static void tb_strip_fill_rect(int strip_y0, int strip_h, int rx, int ry, int rw, int rh, uint16_t color) {
+static void tb_strip_fill_rect(
+    uint16_t *buf,
+    int strip_y0,
+    int strip_h,
+    int rx,
+    int ry,
+    int rw,
+    int rh,
+    uint16_t color
+) {
     uint16_t raw = tb_swap16(color);
     int y_start = (ry > strip_y0) ? ry : strip_y0;
     int y_end = ((ry + rh) < (strip_y0 + strip_h)) ? (ry + rh) : (strip_y0 + strip_h);
@@ -282,18 +367,43 @@ static void tb_strip_fill_rect(int strip_y0, int strip_h, int rx, int ry, int rw
     for (int y = y_start; y < y_end; y++) {
         int row = (y - strip_y0) * TB_LCD_W;
         for (int x = x_start; x < x_end; x++) {
-            g_strip_buf[row + x] = raw;
+            buf[row + x] = raw;
         }
     }
 }
 
-static void tb_strip_draw_text(int strip_y0, int strip_h, int x, int y, const char *text, uint16_t color) {
+static void tb_strip_draw_rect_outline(
+    uint16_t *buf,
+    int strip_y0,
+    int strip_h,
+    int rx,
+    int ry,
+    int rw,
+    int rh,
+    uint16_t color
+) {
+    tb_strip_fill_rect(buf, strip_y0, strip_h, rx, ry, rw, 1, color);
+    tb_strip_fill_rect(buf, strip_y0, strip_h, rx, ry + rh - 1, rw, 1, color);
+    tb_strip_fill_rect(buf, strip_y0, strip_h, rx, ry, 1, rh, color);
+    tb_strip_fill_rect(buf, strip_y0, strip_h, rx + rw - 1, ry, 1, rh, color);
+}
+
+static void tb_strip_draw_text(
+    uint16_t *buf,
+    int strip_y0,
+    int strip_h,
+    int x,
+    int y,
+    const char *text,
+    uint16_t color,
+    bool bold
+) {
     uint16_t raw = tb_swap16(color);
+    int step = bold ? 7 : 6;
     int cx = x;
-    for (const char *p = text; *p && cx + 5 < TB_LCD_W; p++) {
+    for (const char *p = text; *p && cx + 6 <= TB_LCD_W; p++) {
         unsigned char ch = (unsigned char)*p;
-        if (ch >= 'a' && ch <= 'z') ch = (unsigned char)(ch - 32);
-        if (ch < 32 || ch > 95) ch = '?';
+        if (ch < 32 || ch > 126) ch = '?';
         const uint8_t *glyph = TB_FONT5X7[ch - 32];
         for (int col = 0; col < 5; col++) {
             uint8_t bits = glyph[col];
@@ -301,74 +411,98 @@ static void tb_strip_draw_text(int strip_y0, int strip_h, int x, int y, const ch
                 if ((bits >> row) & 1U) {
                     int py = y + row;
                     if (py >= strip_y0 && py < strip_y0 + strip_h) {
-                        g_strip_buf[(py - strip_y0) * TB_LCD_W + cx + col] = raw;
+                        int off = (py - strip_y0) * TB_LCD_W + cx + col;
+                        buf[off] = raw;
+                        if (bold && (cx + col + 1) < TB_LCD_W) {
+                            buf[off + 1] = raw;
+                        }
                     }
                 }
             }
         }
-        cx += 6;
+        cx += step;
     }
 }
 
 static void tb_lcd_render_wifi_screen(const char *title, const tb_lcd_ap_t *aps, int ap_count, uint32_t free_kb) {
-    const uint16_t c_bg = 0x0841;
-    const uint16_t c_card = 0x18E4;
-    const uint16_t c_track = 0x2965;
-    const uint16_t c_primary = 0xE0E9;
-    const uint16_t c_fg = 0xF79E;
-    const uint16_t c_ok = 0x2E6B;
-    const uint16_t c_warn = 0xFD60;
-    const int bar_h = (TB_LCD_H >= 200) ? 24 : 20;
-    const int row_h = (TB_LCD_H >= 200) ? 28 : 24;
-    const int row_gap = (TB_LCD_H >= 200) ? 4 : 3;
-    const int max_rows = (TB_LCD_H >= 200) ? 6 : 4;
+    if (!g_tb_panel || !g_strip_bufs[0] || !g_strip_bufs[1]) return;
+
+    const uint16_t c_bg = 0x0000;
+    const uint16_t c_card = 0x1082;
+    const uint16_t c_border = 0x2945;
+    const uint16_t c_track = 0x2104;
+    const uint16_t c_primary = 0xD8A7;
+    const uint16_t c_primary_hi = 0xF24B;
+    const uint16_t c_fg = 0xFFFF;
+    const uint16_t c_muted = 0x9CD3;
+    const uint16_t c_ok = 0x07EA;
+    const uint16_t c_mid = 0x35BF;
+    const uint16_t c_warn = 0xFD20;
+
+    const int bar_h = (TB_LCD_H >= 200) ? 26 : 22;
+    const int row_h = (TB_LCD_H >= 200) ? 31 : 32;
+    const int row_gap = 4;
+    const int max_rows = (TB_LCD_H >= 200) ? 6 : 3;
     const int pad_x = 6;
+    const int card_w = TB_LCD_W - (pad_x * 2);
 
     char header_stat[40];
-    snprintf(header_stat, sizeof(header_stat), "%d AP %uKB", ap_count, (unsigned)free_kb);
+    snprintf(header_stat, sizeof(header_stat), "%d AP | %uKB", ap_count, (unsigned)free_kb);
     int stat_x = TB_LCD_W - pad_x - ((int)strlen(header_stat) * 6);
-    if (stat_x < pad_x + 60) {
-        stat_x = pad_x + 60;
+    if (stat_x < pad_x + 76) {
+        stat_x = pad_x + 76;
     }
 
+    int buf_idx = 0;
     for (int sy = 0; sy < TB_LCD_H; sy += TB_STRIP_H) {
         int sh = ((sy + TB_STRIP_H) <= TB_LCD_H) ? TB_STRIP_H : (TB_LCD_H - sy);
-        tb_strip_fill_rect(sy, sh, 0, sy, TB_LCD_W, sh, c_bg);
-        tb_strip_fill_rect(sy, sh, 0, 0, TB_LCD_W, bar_h, c_primary);
-        tb_strip_draw_text(sy, sh, pad_x, (bar_h - 7) / 2, title, 0xFFFF);
-        tb_strip_draw_text(sy, sh, stat_x, (bar_h - 7) / 2, header_stat, 0xFFFF);
+        uint16_t *buf = g_strip_bufs[buf_idx];
+
+        tb_strip_fill_rect(buf, sy, sh, 0, sy, TB_LCD_W, sh, c_bg);
+        tb_strip_fill_rect(buf, sy, sh, 0, 0, TB_LCD_W, bar_h, c_primary);
+        tb_strip_fill_rect(buf, sy, sh, 0, bar_h - 1, TB_LCD_W, 1, c_primary_hi);
+        tb_strip_draw_text(buf, sy, sh, pad_x, (bar_h - 7) / 2, title, c_fg, true);
+        tb_strip_draw_text(buf, sy, sh, stat_x, (bar_h - 7) / 2, header_stat, c_fg, false);
 
         int shown = (ap_count < max_rows) ? ap_count : max_rows;
-        for (int i = 0; i < shown; i++) {
-            int ry = bar_h + 4 + (i * (row_h + row_gap));
-            int card_w = TB_LCD_W - (pad_x * 2);
-            tb_strip_fill_rect(sy, sh, pad_x, ry, card_w, row_h, c_card);
-
-            char left_txt[40];
-            char right_txt[32];
-            int max_ssid = (TB_LCD_W >= 300) ? 24 : 16;
-            snprintf(left_txt, sizeof(left_txt), "%.*s", max_ssid, aps[i].ssid);
-            snprintf(
-                right_txt,
-                sizeof(right_txt),
-                "CH%u %d%s",
-                (unsigned)aps[i].channel,
-                (int)aps[i].rssi,
-                aps[i].is_open ? "!" : ""
-            );
-            int right_x = (pad_x + card_w) - 5 - ((int)strlen(right_txt) * 6);
-            tb_strip_draw_text(sy, sh, pad_x + 5, ry + 4, left_txt, aps[i].is_open ? c_warn : c_fg);
-            tb_strip_draw_text(sy, sh, right_x, ry + 4, right_txt, aps[i].is_open ? c_warn : c_ok);
-
-            int track_w = card_w - 10;
-            int pct = (aps[i].rssi >= -30) ? 100 : (aps[i].rssi <= -95) ? 5 : ((aps[i].rssi + 95) * 100) / 65;
-            int bar_w = (track_w * pct) / 100;
-            tb_strip_fill_rect(sy, sh, pad_x + 5, ry + row_h - 7, track_w, 4, c_track);
-            tb_strip_fill_rect(sy, sh, pad_x + 5, ry + row_h - 7, bar_w, 4, aps[i].is_open ? c_warn : c_ok);
+        if (shown == 0) {
+            tb_strip_draw_text(buf, sy, sh, pad_x + 6, bar_h + 18, "Scanning 2.4GHz WiFi...", c_muted, false);
         }
-        tb_lcd_flush_strip(sy, sh);
+        for (int i = 0; i < shown; i++) {
+            int ry = bar_h + 5 + (i * (row_h + row_gap));
+            uint16_t accent = aps[i].is_open ? c_warn : ((aps[i].rssi >= -65) ? c_ok : c_mid);
+
+            tb_strip_fill_rect(buf, sy, sh, pad_x, ry, card_w, row_h, c_card);
+            tb_strip_draw_rect_outline(buf, sy, sh, pad_x, ry, card_w, row_h, c_border);
+            tb_strip_fill_rect(buf, sy, sh, pad_x, ry, 3, row_h, accent);
+
+            char left_txt[48];
+            char sub_txt[32];
+            char rssi_txt[20];
+            int max_ssid = (TB_LCD_W >= 300) ? 26 : 18;
+            snprintf(left_txt, sizeof(left_txt), "%.*s", max_ssid, aps[i].ssid);
+            snprintf(sub_txt, sizeof(sub_txt), "CH%u %s", (unsigned)aps[i].channel, aps[i].is_open ? "OPEN" : "SEC");
+            snprintf(rssi_txt, sizeof(rssi_txt), "%ddBm", (int)aps[i].rssi);
+
+            int rssi_x = (pad_x + card_w) - 6 - ((int)strlen(rssi_txt) * 7);
+            tb_strip_draw_text(buf, sy, sh, pad_x + 7, ry + 5, left_txt, c_fg, true);
+            tb_strip_draw_text(buf, sy, sh, rssi_x, ry + 5, rssi_txt, accent, true);
+            tb_strip_draw_text(buf, sy, sh, pad_x + 7, ry + 15, sub_txt, aps[i].is_open ? c_warn : c_muted, false);
+
+            int bar_x = pad_x + 72;
+            int track_w = (pad_x + card_w) - 6 - bar_x;
+            int pct = (aps[i].rssi >= -35) ? 100 : (aps[i].rssi <= -95) ? 6 : ((aps[i].rssi + 95) * 100) / 60;
+            int fill_w = (track_w * pct) / 100;
+            tb_strip_fill_rect(buf, sy, sh, bar_x, ry + 17, track_w, 5, c_track);
+            tb_strip_fill_rect(buf, sy, sh, bar_x, ry + 17, fill_w, 5, accent);
+        }
+
+        tb_lcd_flush_strip(sy, sh, buf);
+        buf_idx ^= 1;
     }
+    tb_lcd_wait_dma();
 }
+
 #else
 static inline void tb_lcd_init(void) {}
 static inline void tb_lcd_render_wifi_screen(const char *title, const tb_lcd_ap_t *aps, int ap_count, uint32_t free_kb) {
