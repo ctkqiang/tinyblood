@@ -70,7 +70,7 @@ import {
   type ThemePreference,
 } from "@/lib/preferences";
 import { REPO_NAME, REPO_OWNER, useLatestRelease } from "@/lib/release";
-import { GITLAB_REPO_URL, REPO_URL, syncDocumentSeo } from "@/lib/seo";
+import { GITEE_REPO_URL, GITLAB_REPO_URL, REPO_URL, syncDocumentSeo } from "@/lib/seo";
 
 function GitHubIcon({ className }: { className?: string }) {
   return (
@@ -84,6 +84,14 @@ function GitLabIcon({ className }: { className?: string }) {
   return (
     <svg viewBox="0 0 24 24" fill="currentColor" aria-hidden="true" className={className}>
       <path d="M22.65 14.39 12 22.13 1.35 14.39a.84.84 0 0 1-.3-.94l1.22-3.78 2.44-7.51A.42.42 0 0 1 4.82 2a.43.43 0 0 1 .58 0 .42.42 0 0 1 .11.18l2.44 7.49h8.1l2.44-7.51A.42.42 0 0 1 18.6 2a.43.43 0 0 1 .58 0 .42.42 0 0 1 .11.18l2.44 7.51L23 13.45a.84.84 0 0 1-.35.94Z" />
+    </svg>
+  );
+}
+
+function GiteeIcon({ className }: { className?: string }) {
+  return (
+    <svg viewBox="0 0 24 24" fill="currentColor" aria-hidden="true" className={className}>
+      <path d="M11.984 0A12 12 0 0 0 0 12a12 12 0 0 0 12 12 12 12 0 0 0 12-12A12 12 0 0 0 12 0a12 12 0 0 0-.016 0zm6.09 5.333c.328 0 .593.266.592.593v1.482a.594.594 0 0 1-.593.592H9.777c-.982 0-1.778.796-1.778 1.778v5.63c0 .327.266.592.593.592h5.63c.982 0 1.778-.796 1.778-1.778v-.296a.593.593 0 0 0-.592-.593h-4.15a.592.592 0 0 1-.592-.592v-1.482a.593.593 0 0 1 .593-.592h6.815c.327 0 .593.265.593.592v3.408a4 4 0 0 1-4 4H5.926a.593.593 0 0 1-.593-.593V9.778a4.444 4.444 0 0 1 4.445-4.444h8.296Z" />
     </svg>
   );
 }
@@ -300,6 +308,16 @@ export default function App() {
               <GitLabIcon className="size-3.5 shrink-0 text-orange-500" />
               <span>GitLab</span>
             </a>
+            <a
+              href={GITEE_REPO_URL}
+              target="_blank"
+              rel="noreferrer noopener"
+              title="Gitee: gitee.com/ctkqiang/tinyblood"
+              className="hidden shrink-0 whitespace-nowrap items-center gap-1.5 rounded-md border border-border/80 bg-card/80 px-2.5 py-1.5 text-xs font-medium text-foreground transition-colors hover:border-red-600/60 hover:text-red-600 2xl:inline-flex"
+            >
+              <GiteeIcon className="size-3.5 shrink-0 text-red-600" />
+              <span>Gitee</span>
+            </a>
             <Button
               variant="outline"
               size="sm"
@@ -376,28 +394,36 @@ export default function App() {
         </div>
         {mobileMenuOpen ? (
           <nav className="border-t border-border/80 bg-background/95 px-4 py-3 backdrop-blur-md xl:hidden">
-            <div className="mb-3 grid grid-cols-2 gap-2">
+            <div className="mb-3 grid grid-cols-3 gap-2">
               <a
                 href={REPO_URL}
                 target="_blank"
                 rel="noreferrer noopener"
                 onClick={() => setMobileMenuOpen(false)}
-                className="flex items-center justify-center gap-2 rounded-lg border border-border bg-card px-3 py-2 text-xs font-semibold text-foreground transition-colors hover:border-primary/50 hover:text-primary"
+                className="flex items-center justify-center gap-1.5 rounded-lg border border-border bg-card px-2.5 py-2 text-xs font-semibold text-foreground transition-colors hover:border-primary/50 hover:text-primary"
               >
-                <GitHubIcon className="size-4" />
+                <GitHubIcon className="size-3.5 shrink-0" />
                 <span>GitHub</span>
-                <ExternalLink className="size-3 opacity-70" />
               </a>
               <a
                 href={GITLAB_REPO_URL}
                 target="_blank"
                 rel="noreferrer noopener"
                 onClick={() => setMobileMenuOpen(false)}
-                className="flex items-center justify-center gap-2 rounded-lg border border-orange-500/35 bg-orange-500/10 px-3 py-2 text-xs font-semibold text-foreground transition-colors hover:border-orange-500/60"
+                className="flex items-center justify-center gap-1.5 rounded-lg border border-orange-500/35 bg-orange-500/10 px-2.5 py-2 text-xs font-semibold text-foreground transition-colors hover:border-orange-500/60"
               >
-                <GitLabIcon className="size-4 text-orange-500" />
+                <GitLabIcon className="size-3.5 shrink-0 text-orange-500" />
                 <span>GitLab</span>
-                <ExternalLink className="size-3 opacity-70" />
+              </a>
+              <a
+                href={GITEE_REPO_URL}
+                target="_blank"
+                rel="noreferrer noopener"
+                onClick={() => setMobileMenuOpen(false)}
+                className="flex items-center justify-center gap-1.5 rounded-lg border border-red-600/35 bg-red-600/10 px-2.5 py-2 text-xs font-semibold text-foreground transition-colors hover:border-red-600/60"
+              >
+                <GiteeIcon className="size-3.5 shrink-0 text-red-600" />
+                <span>Gitee</span>
               </a>
             </div>
             <div className="grid grid-cols-2 gap-2 text-sm">
@@ -490,6 +516,19 @@ export default function App() {
                     <span>{locale === "zh" ? "GitLab 镜像仓库" : "GitLab Mirror"}</span>
                     <span className="hidden font-mono text-[11px] font-normal text-muted-foreground sm:inline">
                       gitlab.com/ctkqiang/tinyblood
+                    </span>
+                    <ExternalLink className="size-3 opacity-70" />
+                  </a>
+                  <a
+                    href={GITEE_REPO_URL}
+                    target="_blank"
+                    rel="noreferrer noopener"
+                    className="inline-flex items-center gap-2 rounded-xl border border-red-600/35 bg-red-600/[0.08] px-3.5 py-2 text-xs font-semibold text-foreground shadow-xs transition-colors hover:border-red-600/60"
+                  >
+                    <GiteeIcon className="size-4 shrink-0 text-red-600" />
+                    <span>{locale === "zh" ? "Gitee 镜像仓库" : "Gitee Mirror"}</span>
+                    <span className="hidden font-mono text-[11px] font-normal text-muted-foreground sm:inline">
+                      gitee.com/ctkqiang/tinyblood
                     </span>
                     <ExternalLink className="size-3 opacity-70" />
                   </a>
