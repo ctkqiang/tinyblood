@@ -130,6 +130,15 @@ Allow: /
 User-agent: Twitterbot
 Allow: /
 
+User-agent: Xbot
+Allow: /
+
+User-agent: Pinterest
+Allow: /
+
+User-agent: Pinterestbot
+Allow: /
+
 User-agent: facebookexternalhit
 Allow: /
 
@@ -149,6 +158,15 @@ User-agent: Discordbot
 Allow: /
 
 User-agent: Slackbot
+Allow: /
+
+User-agent: Yandex
+Allow: /
+
+User-agent: DuckDuckBot
+Allow: /
+
+User-agent: Yeti
 Allow: /
 
 User-agent: ClaudeBot

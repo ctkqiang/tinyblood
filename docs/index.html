@@ -1,5 +1,5 @@
 <!doctype html>
-<html lang="en">
+<html lang="en" prefix="og: https://ogp.me/ns#">
   <head>
     <meta charset="UTF-8" />
     <meta http-equiv="X-UA-Compatible" content="IE=edge,chrome=1" />
@@ -9,6 +9,7 @@
     <meta http-equiv="Cache-Control" content="no-siteapp" />
     <meta name="applicable-device" content="pc,mobile" />
     <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+    <meta name="referrer" content="strict-origin-when-cross-origin" />
     <meta name="color-scheme" content="light dark" />
     <meta name="theme-color" media="(prefers-color-scheme: light)" content="#fafafa" />
     <meta name="theme-color" media="(prefers-color-scheme: dark)" content="#09090b" />
@@ -16,58 +17,70 @@
     <title>Blood Programming Language Embedded Systems, Firmware &amp; Low-Level Hardware SDK — TinyBlood (ESP32, Arduino, STM32, Pico)</title>
     <meta
       name="description"
-      content="Code embedded systems, microcontroller firmware, and low-level hardware in the Blood programming language with TinyBlood (github.com/ctkqiang/tinyblood). One Blood package gives 20 microcontroller profiles (ESP32, ESP32-S3, ESP8266, LILYGO T-Deck, M5Stack C1, Arduino, Raspberry Pi Pico, STM32, Teensy, ATtiny85), 33 /demo firmwares, per-line SRAM/Flash profiling, pin voltage/current guards, tinyblood.ui screen UI, and USB auto-detect WebSerial flashing. 用 Blood 编程语言开发嵌入式系统、单片机固件与底层硬件的首选开源开发包。"
+      content="Code embedded systems, microcontroller firmware, and low-level hardware in the Blood programming language with TinyBlood (github.com/ctkqiang/tinyblood). One Blood package gives 20 microcontroller profiles (ESP32, ESP32-S3, ESP8266, LILYGO T-Deck, M5Stack C1, Arduino, Raspberry Pi Pico, STM32, Teensy, ATtiny85), 35 /demo firmwares, per-line SRAM/Flash profiling, pin voltage/current guards, tinyblood.ui screen UI, C header interop, and USB auto-detect WebSerial flashing on Windows, macOS, Linux, and Android Termux."
     />
     <meta name="author" content="Cheng Tze Keong (哪吒网络安全的钟智强 / ctkqiang)" />
+    <meta name="pinterest-rich-pin" content="true" />
     <meta property="og:type" content="website" />
     <meta property="og:site_name" content="TinyBlood" />
     <meta property="og:url" content="https://tinyblood-docs.pages.dev/" />
     <meta property="og:locale" content="en_US" />
     <meta property="og:locale:alternate" content="zh_CN" />
+    <meta property="og:updated_time" content="2026-12-31T23:00:00+08:00" />
+    <meta property="og:see_also" content="https://github.com/ctkqiang/tinyblood" />
+    <meta property="article:author" content="https://github.com/ctkqiang" />
     <meta
       property="og:title"
-      content="TinyBlood — Embedded Firmware Package for Blood | Arduino, ESP32, ESP8266, STM32 &amp; Pico"
+      content="TinyBlood — Embedded Firmware SDK for Blood (ESP32, Arduino, STM32, Pico)"
     />
     <meta
       property="og:description"
-      content="One Blood package for 20 boards and 33 demos: per-line SRAM/Flash byte deltas, hardware pin/voltage/PIO/PID tables, pre-flash safety guards, tinyblood.ui screen UI, and USB auto-detect WebSerial flashing."
+      content="One Blood package for 20 boards and 35 demos: per-line SRAM/Flash deltas, pin voltage/PIO tables, tinyblood.ui screen UI, C header interop, and USB auto-detect WebSerial flashing."
     />
-    <meta property="og:image" content="https://tinyblood-docs.pages.dev/images/og-card.jpg" />
-    <meta property="og:image:url" content="https://tinyblood-docs.pages.dev/images/og-card.jpg" />
-    <meta property="og:image:secure_url" content="https://tinyblood-docs.pages.dev/images/og-card.jpg" />
+    <meta property="og:image" content="https://tinyblood-docs.pages.dev/images/og-card.jpg?v=2" />
+    <meta property="og:image:url" content="https://tinyblood-docs.pages.dev/images/og-card.jpg?v=2" />
+    <meta property="og:image:secure_url" content="https://tinyblood-docs.pages.dev/images/og-card.jpg?v=2" />
     <meta property="og:image:type" content="image/jpeg" />
     <meta property="og:image:width" content="1200" />
     <meta property="og:image:height" content="630" />
     <meta property="og:image:alt" content="TinyBlood embedded Blood firmware package hardware showcase" />
 
     <meta name="twitter:card" content="summary_large_image" />
+    <meta name="twitter:site" content="@nezha_cyber" />
+    <meta name="twitter:creator" content="@nezha_cyber" />
     <meta name="twitter:domain" content="tinyblood-docs.pages.dev" />
     <meta name="twitter:url" content="https://tinyblood-docs.pages.dev/" />
     <meta
       name="twitter:title"
-      content="TinyBlood — Embedded Firmware Package for Blood"
+      content="TinyBlood — Embedded Firmware SDK for Blood"
     />
     <meta
       name="twitter:description"
-      content="20 microcontroller profiles, 33 /demo firmwares (LILYGO T-Deck, M5Stack C1, ESP32, STM32, Pico), tinyblood.ui screen UI, per-line SRAM/Flash deltas, and USB auto-detect WebSerial flashing."
+      content="20 boards, 35 /demo firmwares (ESP32-S3, LILYGO T-Deck, M5Stack C1, Arduino, STM32, Pico), tinyblood.ui screen UI, C header interop, and USB auto-detect WebSerial flashing."
     />
-    <meta name="twitter:image" content="https://tinyblood-docs.pages.dev/images/og-card.jpg" />
-    <meta name="twitter:image:src" content="https://tinyblood-docs.pages.dev/images/og-card.jpg" />
+    <meta name="twitter:image" content="https://tinyblood-docs.pages.dev/images/og-card.jpg?v=2" />
+    <meta name="twitter:image:src" content="https://tinyblood-docs.pages.dev/images/og-card.jpg?v=2" />
     <meta name="twitter:image:alt" content="TinyBlood embedded Blood firmware package hardware showcase" />
+    <meta name="twitter:label1" content="Targets" />
+    <meta name="twitter:data1" content="20 MCUs · 35 Demos" />
+    <meta name="twitter:label2" content="License" />
+    <meta name="twitter:data2" content="MITNC-1.1 · Open Source" />
 
-    <meta itemprop="name" content="TinyBlood — Embedded Firmware Package for Blood" />
+    <meta itemprop="name" content="TinyBlood — Embedded Firmware SDK for Blood" />
     <meta
       itemprop="description"
-      content="Install one Blood package for 20 microcontrollers, 33 demos, tinyblood.ui screen UI, per-line SRAM/Flash profiling, live pin voltage/PIO/PID tables, pre-flash safety guards, and USB auto-detect WebSerial flashing."
+      content="Install one Blood package for 20 microcontrollers, 35 demos, tinyblood.ui screen UI, C header interop, per-line SRAM/Flash profiling, live pin voltage/PIO/PID tables, and USB auto-detect WebSerial flashing."
     />
-    <meta itemprop="image" content="https://tinyblood-docs.pages.dev/images/og-card.jpg" />
+    <meta itemprop="image" content="https://tinyblood-docs.pages.dev/images/og-card.jpg?v=2" />
 
     <meta
       name="keywords"
-      content="Blood programming language embedded systems,Blood language firmware,low-level hardware in Blood,TinyBlood,Blood编程语言嵌入式开发,Blood单片机固件,Blood底层硬件开发,embedded firmware,microcontroller SDK,ESP32,ESP32-S3,ESP8266,LILYGO T-Deck,M5Stack C1,M5StickC,Arduino,STM32,Raspberry Pi Pico,Adafruit,Teensy,tinyblood.ui,嵌入式屏幕UI,WebSerial flasher,WebSerial自动识别烧录,esptool-js,serial monitor,串口监视器,hot reload,热重载,SRAM profiler,内存分析,过压告警,AI Agent Skills,MITNC-1.1,开源嵌入式工具链"
+      content="Blood programming language embedded systems,Blood language firmware,low-level hardware in Blood,TinyBlood,Blood编程语言嵌入式开发,Blood单片机固件,Blood底层硬件开发,embedded firmware,microcontroller SDK,ESP32,ESP32-S3,ESP8266,LILYGO T-Deck,M5Stack C1,M5StickC,Arduino,STM32,Raspberry Pi Pico,Adafruit,Teensy,CH340,CH343,FTDI,Termux USB flasher,C header interop,tinyblood.ui,嵌入式屏幕UI,WebSerial flasher,WebSerial自动识别烧录,esptool-js,serial monitor,串口监视器,hot reload,热重载,SRAM profiler,内存分析,过压告警,AI Agent Skills,MITNC-1.1,开源嵌入式工具链"
     />
     <meta name="robots" content="index, follow, max-image-preview:large, max-snippet:-1, max-video-preview:-1" />
+    <meta name="google-site-verification" content="JNh3n8vZ0cpusrlqv9x8RjjUeyTPk1Ac2C1W_W5BqS8" />
     <meta name="googlebot" content="index, follow, max-image-preview:large, max-snippet:-1, max-video-preview:-1" />
+    <meta name="bingbot" content="index, follow, max-image-preview:large, max-snippet:-1, max-video-preview:-1" />
     <meta name="baiduspider" content="index, follow" />
     <meta name="application-name" content="TinyBlood" />
     <meta name="apple-mobile-web-app-title" content="TinyBlood" />
@@ -78,7 +91,13 @@
     <link rel="alternate" hreflang="en" href="https://tinyblood-docs.pages.dev/?lang=en" />
     <link rel="alternate" type="text/markdown" title="TinyBlood LLMs Index (llms.txt)" href="https://tinyblood-docs.pages.dev/llms.txt" />
     <link rel="alternate" type="text/markdown" title="TinyBlood Full AI Documentation (llms-full.txt)" href="https://tinyblood-docs.pages.dev/llms-full.txt" />
+    <link rel="me" href="https://github.com/ctkqiang" />
+    <link rel="me" href="https://x.com/nezha_cyber" />
+    <link rel="me" href="https://gitlab.com/ctkqiang/tinyblood" />
+    <link rel="me" href="https://gitee.com/ctkqiang/tinyblood" />
+    <link rel="me" href="https://gitea.com/ctkqiang/tinyblood" />
     <link rel="icon" type="image/svg+xml" href="./logo.svg" />
+    <link rel="apple-touch-icon" href="./images/og-card.png" />
     <link rel="manifest" href="./site.webmanifest" />
 
     <script id="tinyblood-jsonld" type="application/ld+json">
@@ -112,11 +131,11 @@
             "@id": "https://tinyblood-docs.pages.dev/#software",
             "name": "TinyBlood",
             "url": "https://tinyblood-docs.pages.dev/",
-            "image": "https://tinyblood-docs.pages.dev/images/og-card.jpg",
+            "image": "https://tinyblood-docs.pages.dev/images/og-card.jpg?v=2",
             "screenshot": "https://tinyblood-docs.pages.dev/images/hero-workbench.jpg",
             "applicationCategory": "DeveloperApplication",
             "applicationSubCategory": "Embedded Firmware Engineering Toolkit",
-            "operatingSystem": "macOS, Linux, Windows",
+            "operatingSystem": "macOS, Linux, Windows, Android (Termux)",
             "softwareVersion": "0.1.0",
             "license": "https://github.com/ctkqiang/tinyblood/blob/main/LICENSE",
             "author": {
