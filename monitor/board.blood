@@ -292,3 +292,29 @@ pub fn parse_board(raw: str) -> Option<BoardTarget> {
         .None
     }
 }
+
+pub fn all_boards() -> Vec<BoardTarget> {
+    let boards: Vec<BoardTarget> = [
+        BoardTarget.ArduinoUno,
+        BoardTarget.ArduinoMega,
+        BoardTarget.ArduinoNano,
+        BoardTarget.ArduinoLeonardo,
+        BoardTarget.ArduinoDue,
+        BoardTarget.ArduinoUnoR4,
+        BoardTarget.ArduinoMkrWifi1010,
+        BoardTarget.Esp32,
+        BoardTarget.Esp32C3,
+        BoardTarget.Esp32S3,
+        BoardTarget.Esp32C6,
+        BoardTarget.Esp8266,
+        BoardTarget.RaspberryPiPico,
+        BoardTarget.RaspberryPiPicoW,
+        BoardTarget.Stm32F103,
+        BoardTarget.Stm32F411,
+        BoardTarget.AdafruitFeather,
+        BoardTarget.AdafruitFeatherNrf52840,
+        BoardTarget.Teensy41,
+        BoardTarget.Attiny85,
+    ]
+    boards
+}
