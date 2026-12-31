@@ -1,0 +1,47 @@
+changelog:
+  exclude:
+    labels:
+      - "invalid"
+      - "spam"
+      - "rejected/banned-agent"
+  categories:
+    - title: "Firmware Core"
+      labels:
+        - "firmware"
+    - title: "Board Support"
+      labels:
+        - "board-support"
+    - title: "Firmware Demos"
+      labels:
+        - "demo"
+    - title: "Localization"
+      labels:
+        - "i18n"
+    - title: "AI Agent Skills"
+      labels:
+        - "skills"
+    - title: "Documentation"
+      labels:
+        - "docs"
+    - title: "Benchmarks"
+      labels:
+        - "benchmark"
+    - title: "Tests & Fuzzing"
+      labels:
+        - "tests"
+    - title: "Security & Supply Chain"
+      labels:
+        - "security"
+        - "security-reviewed"
+    - title: "CI & Cross-Platform Tooling"
+      labels:
+        - "ci-cd"
+    - title: "Enhancements"
+      labels:
+        - "enhancement"
+    - title: "Fixes"
+      labels:
+        - "bug"
+    - title: "Other Changes"
+      labels:
+        - "*"
