@@ -608,20 +608,20 @@ export default function App() {
                 <CodeBlock
                   label={
                     locale === "zh"
-                      ? "ESP8266 WiFi 扫描器演示"
-                      : "ESP8266 WiFi Scanner Demo"
+                      ? "启动纯 Blood 本地网页门户 (127.0.0.1:4177)"
+                      : "Launch Pure-Blood Localhost Web Portal (127.0.0.1:4177)"
                   }
-                  code="blood run tinyblood.demo.esp8266_wifi_scanner.main"
+                  code={`make build && ./tinyblood studio\n# ${locale === "zh" ? "或在终端监视器中直接按 w 键打开门户" : "or press w inside the CLI monitor"}`}
                   copyText={t.copy}
                   copiedText={t.copied}
                 />
                 <CodeBlock
                   label={
                     locale === "zh"
-                      ? "ESP32-S3 Material 屏幕 HUD 演示"
-                      : "ESP32-S3 Material Screen HUD Demo"
+                      ? "免硬件试跑官方 /demo 示例"
+                      : "Run Built-in /demo Firmwares Locally"
                   }
-                  code="blood run tinyblood.demo.esp32_s3_material_hud.main"
+                  code={`blood run tinyblood.demo.m5stack_c1_wifi_analyzer_ui.main\nblood run tinyblood.demo.esp8266_wifi_scanner.main`}
                   copyText={t.copy}
                   copiedText={t.copied}
                 />

@@ -502,6 +502,13 @@ export const SHORTCUTS: ShortcutItem[] = [
     descEn: "Summarize log lines, peak SRAM/Flash, and the heaviest allocating line.",
   },
   {
+    key: "w",
+    titleZh: "打开本地网页门户 (Studio)",
+    titleEn: "Launch Web Portal (Studio)",
+    descZh: "立即启动纯 Blood 驱动的 127.0.0.1:4177 本地硬件分析、SVG 内存曲线与原生直刷门户。",
+    descEn: "Launch the 100% pure-Blood 127.0.0.1:4177 hardware profiler, SVG memory graph & USB flash portal.",
+  },
+  {
     key: "l",
     titleZh: "中英双语切换",
     titleEn: "Toggle Locale",
