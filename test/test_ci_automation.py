@@ -15,6 +15,7 @@ sys.path.insert(0, str(ROOT / "ci" / "jobs"))
 import biweekly_dev_to_main  # noqa: E402
 import check_banned_agents  # noqa: E402
 import check_blood_version  # noqa: E402
+import publish_gitee_release  # noqa: E402
 import summarize_sarif  # noqa: E402
 import triage_issue  # noqa: E402
 import update_license_year  # noqa: E402
@@ -776,6 +777,75 @@ class TestBloodVersionTracker(unittest.TestCase):
             )
             self.assertEqual(up_to_date.returncode, 0, up_to_date.stderr)
             self.assertIn("status=up_to_date", up_to_date.stdout)
+
+
+class TestGiteeReleasePublisher(unittest.TestCase):
+    def test_multipart_encoding_contains_token_and_file_bytes(self) -> None:
+        body, ctype = publish_gitee_release.encode_multipart_file(
+            fields={"access_token": "tok123"},
+            file_field="file",
+            filename="SHA256SUMS.txt",
+            file_bytes=b"abc123  demo.bin\n",
+            boundary="TESTBOUNDARY",
+        )
+        self.assertEqual(ctype, "multipart/form-data; boundary=TESTBOUNDARY")
+        self.assertIn(b'name="access_token"\r\n\r\ntok123\r\n', body)
+        self.assertIn(b'name="file"; filename="SHA256SUMS.txt"\r\n', body)
+        self.assertIn(b"abc123  demo.bin\n", body)
+
+    def test_upsert_creates_release_and_skips_duplicate_attachments(self) -> None:
+        with tempfile.TemporaryDirectory() as tmp:
+            asset1 = Path(tmp) / "SHA256SUMS.txt"
+            asset2 = Path(tmp) / "tinyblood-docs.tar.gz"
+            asset1.write_bytes(b"sum1\n")
+            asset2.write_bytes(b"archive")
+
+            calls: list[tuple[str, str]] = []
+            uploaded: list[str] = []
+
+            def fake_http(url: str, method: str = "GET", headers=None, payload=None, timeout: int = 30):
+                calls.append((method, url))
+                if method == "GET" and "/releases/tags/" in url:
+                    raise publish_gitee_release.urllib.error.HTTPError(url, 404, "Not Found", {}, None)
+                if method == "POST" and url.endswith("/releases"):
+                    return 201, {"id": 901, "tag_name": payload["tag_name"]}
+                if method == "GET" and "/attach_files?" in url:
+                    return 200, [{"id": 55, "name": "SHA256SUMS.txt"}]
+                raise AssertionError(f"Unexpected HTTP call: {method} {url}")
+
+            def fake_upload(owner, repo, release_id, token, file_path, api_base="", timeout=120):
+                uploaded.append(file_path.name)
+                return {"id": 56, "name": file_path.name}
+
+            with mock.patch.object(publish_gitee_release, "_http_json", side_effect=fake_http):
+                with mock.patch.object(publish_gitee_release, "_upload_gitee_attachment", side_effect=fake_upload):
+                    res = publish_gitee_release.upsert_gitee_release(
+                        owner="ctkqiang",
+                        repo="tinyblood",
+                        tag="v0.1.0",
+                        title="TinyBlood v0.1.0",
+                        body="Release notes",
+                        prerelease=False,
+                        target_commitish="main",
+                        token="tok",
+                        assets=[asset1, asset2],
+                    )
+            self.assertEqual(res["action"], "created")
+            self.assertEqual(res["release_id"], 901)
+            self.assertEqual(res["skipped_assets"], ["SHA256SUMS.txt"])
+            self.assertEqual(res["uploaded_assets"], ["tinyblood-docs.tar.gz"])
+            self.assertEqual(uploaded, ["tinyblood-docs.tar.gz"])
+
+    def test_cli_skips_gracefully_without_token(self) -> None:
+        env = {k: v for k, v in os.environ.items() if k not in ("GITEE_PUSH_TOKEN", "GITEE_API_TOKEN")}
+        proc = subprocess.run(
+            [sys.executable, str(ROOT / "ci" / "jobs" / "publish_gitee_release.py"), "--tag", "v0.1.0"],
+            capture_output=True,
+            text=True,
+            env=env,
+        )
+        self.assertEqual(proc.returncode, 0, proc.stderr)
+        self.assertIn("GITEE_RELEASE_SKIPPED", proc.stdout)
 
 
 if __name__ == "__main__":
