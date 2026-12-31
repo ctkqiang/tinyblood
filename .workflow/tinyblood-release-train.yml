@@ -1,0 +1,57 @@
+version: '1.0'
+name: tinyblood-release-train
+displayName: TinyBlood Release Train
+triggers:
+  schedule:
+    - cron: '0 2 * * 2'
+strategy:
+  blocking: true
+  stepTimeout: 30
+stages:
+  - stage:
+    name: release-train
+    displayName: Release Train
+    strategy: naturally
+    trigger: auto
+    steps:
+      - step: shell@agent
+        name: biweekly_dev_to_main
+        displayName: Biweekly dev to main plan
+        hostGroupID: gitee-go
+        script: |
+          set -eu
+          docker run --rm --volume "$PWD:/workspace" --workdir /workspace python:3.12-slim bash -c '
+            set -eu
+            git config --global --add safe.directory /workspace
+            apt-get update -qq
+            apt-get install -y -qq --no-install-recommends git
+            git fetch origin main:refs/remotes/origin/main || true
+            git fetch origin dev:refs/remotes/origin/dev || true
+            python3 ci/jobs/biweekly_dev_to_main.py \
+              --base-ref origin/main \
+              --head-ref origin/dev \
+              --source-branch dev \
+              --target-branch main \
+              --platform plan \
+              --json-out biweekly-plan.json
+          '
+      - step: shell@agent
+        name: update_license_year
+        displayName: Update license year
+        hostGroupID: gitee-go
+        script: |
+          set -eu
+          docker run --rm --volume "$PWD:/workspace" --workdir /workspace python:3.12-slim bash -c '
+            set -eu
+            python3 ci/jobs/update_license_year.py --dry-run --json-out license-year-result.json
+          '
+      - step: shell@agent
+        name: check_blood_version
+        displayName: Check latest Blood compiler version
+        hostGroupID: gitee-go
+        script: |
+          set -eu
+          docker run --rm --volume "$PWD:/workspace" --workdir /workspace python:3.12-slim bash -c '
+            set -eu
+            python3 ci/jobs/check_blood_version.py --platform plan --dry-run --json-out blood-version-report.json
+          '
