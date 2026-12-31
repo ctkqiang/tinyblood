@@ -109,6 +109,7 @@ export default function App() {
   );
   const [selectedFamily, setSelectedFamily] = useState<"All" | BoardFamily>("All");
   const [mobileMenuOpen, setMobileMenuOpen] = useState(false);
+  const [shortcutsOpen, setShortcutsOpen] = useState(false);
   const release = useLatestRelease();
   const pkgSpec = `github:${REPO_OWNER}/${REPO_NAME}@${release.tag}`;
   const t = COPY[locale];
@@ -157,6 +158,65 @@ export default function App() {
     window.addEventListener("languagechange", handleLanguageChange);
     return () => window.removeEventListener("languagechange", handleLanguageChange);
   }, []);
+
+  useEffect(() => {
+    if (typeof window === "undefined") return;
+    const sectionByKey: Record<string, string> = {
+      "1": "features",
+      "2": "benchmarks",
+      "3": "install",
+      "4": "playground",
+      "5": "flasher",
+      "6": "faq",
+    };
+    const onKeyDown = (event: KeyboardEvent) => {
+      const target = event.target as HTMLElement | null;
+      const tag = target?.tagName ?? "";
+      const editing =
+        tag === "INPUT" ||
+        tag === "TEXTAREA" ||
+        tag === "SELECT" ||
+        Boolean(target?.isContentEditable);
+      const mod = event.metaKey || event.ctrlKey;
+
+      if (event.key === "Escape") {
+        setShortcutsOpen(false);
+        setMobileMenuOpen(false);
+        if (editing && target) {
+          target.blur();
+        }
+        return;
+      }
+      if (mod && (event.key === "k" || event.key === "K")) {
+        event.preventDefault();
+        document.getElementById("api")?.scrollIntoView({ behavior: "smooth" });
+        return;
+      }
+      if (editing || mod || event.altKey) return;
+      if (event.key === "?") {
+        event.preventDefault();
+        setShortcutsOpen((prev) => !prev);
+      } else if (event.key === "l") {
+        setLocale((prev) => {
+          const next: Locale = prev === "zh" ? "en" : "zh";
+          persistLocaleOverride(next);
+          return next;
+        });
+      } else if (event.key === "d") {
+        const nextResolved: ResolvedTheme = dark ? "light" : "dark";
+        const nextPref: ThemePreference =
+          nextResolved === systemTheme ? "system" : nextResolved;
+        setThemePref(nextPref);
+        persistThemePreference(nextPref);
+      } else if (sectionByKey[event.key]) {
+        document
+          .getElementById(sectionByKey[event.key])
+          ?.scrollIntoView({ behavior: "smooth" });
+      }
+    };
+    window.addEventListener("keydown", onKeyDown);
+    return () => window.removeEventListener("keydown", onKeyDown);
+  }, [dark, systemTheme]);
 
   const handleToggleLocale = () => {
     setLocale((prev) => {
@@ -253,6 +313,21 @@ export default function App() {
             >
               <Languages className="size-3.5" />
               <span>{locale === "zh" ? "中文" : "English"}</span>
+            </Button>
+            <Button
+              variant="ghost"
+              size="icon"
+              aria-label={
+                locale === "zh" ? "快捷键帮助 (?)" : "Keyboard shortcuts (?)"
+              }
+              title={
+                locale === "zh"
+                  ? "跨平台快捷键 (?)"
+                  : "Keyboard shortcuts (?)"
+              }
+              onClick={() => setShortcutsOpen((prev) => !prev)}
+            >
+              <Keyboard className="size-4" />
             </Button>
             <Button
               variant="ghost"
@@ -608,10 +683,10 @@ export default function App() {
                 <CodeBlock
                   label={
                     locale === "zh"
-                      ? "启动纯 Blood 本地网页门户 (127.0.0.1:4177)"
-                      : "Launch Pure-Blood Localhost Web Portal (127.0.0.1:4177)"
+                      ? "启动纯 Blood 本地门户与跨网分享 (127.0.0.1:4177)"
+                      : "Launch Pure-Blood Studio & Remote Tunnel (127.0.0.1:4177)"
                   }
-                  code={`make build && ./tinyblood studio\n# ${locale === "zh" ? "或在终端监视器中直接按 w 键打开门户" : "or press w inside the CLI monitor"}`}
+                  code={`make build && ./tinyblood studio\n./tinyblood studio --share`}
                   copyText={t.copy}
                   copiedText={t.copied}
                 />
@@ -902,6 +977,58 @@ export default function App() {
       </main>
 
       <Footer locale={locale} />
+
+      {shortcutsOpen ? (
+        <div
+          role="dialog"
+          aria-modal="true"
+          onClick={() => setShortcutsOpen(false)}
+          className="fixed inset-0 z-50 flex items-center justify-center bg-black/60 p-4 backdrop-blur-sm"
+        >
+          <div
+            onClick={(e) => e.stopPropagation()}
+            className="w-full max-w-md rounded-2xl border border-border bg-card p-5 shadow-2xl"
+          >
+            <div className="mb-3 flex items-center justify-between gap-2">
+              <div className="flex items-center gap-2 text-sm font-semibold">
+                <Keyboard className="size-4 text-primary" />
+                <span>
+                  {locale === "zh"
+                    ? "跨平台快捷键 (macOS · Linux · Windows)"
+                    : "Keyboard Shortcuts (macOS · Linux · Windows)"}
+                </span>
+              </div>
+              <Button
+                variant="ghost"
+                size="sm"
+                className="h-7 px-2 font-mono text-xs"
+                onClick={() => setShortcutsOpen(false)}
+              >
+                Esc
+              </Button>
+            </div>
+            <div className="grid gap-2 text-xs">
+              {[
+                ["1 – 6", locale === "zh" ? "快速跳转核心章节（亮点/基准/安装/沙盒/烧录/FAQ）" : "Jump to sections (Features/Bench/Install/Sandbox/Flash/FAQ)"],
+                ["Ctrl/⌘ + K", locale === "zh" ? "跳转到完整 API 参考" : "Jump to API Reference"],
+                ["l", locale === "zh" ? "即时切换中文 / English" : "Toggle Chinese / English"],
+                ["d", locale === "zh" ? "即时切换深色 / 浅色主题" : "Toggle Dark / Light theme"],
+                ["? / Esc", locale === "zh" ? "打开或关闭快捷键说明" : "Toggle shortcuts / Close modal"],
+              ].map(([keys, desc]) => (
+                <div
+                  key={keys}
+                  className="flex items-center justify-between gap-3 rounded-lg border border-border/70 bg-muted/40 px-3 py-2"
+                >
+                  <span className="text-muted-foreground">{desc}</span>
+                  <kbd className="shrink-0 rounded border border-border bg-background px-2 py-0.5 font-mono text-[11px] font-semibold text-foreground">
+                    {keys}
+                  </kbd>
+                </div>
+              ))}
+            </div>
+          </div>
+        </div>
+      ) : null}
     </div>
   );
 }
