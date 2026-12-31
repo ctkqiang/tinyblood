@@ -14,9 +14,11 @@ sys.path.insert(0, str(ROOT / "ci" / "jobs"))
 
 import biweekly_dev_to_main  # noqa: E402
 import check_banned_agents  # noqa: E402
+import check_blood_version  # noqa: E402
 import summarize_sarif  # noqa: E402
 import triage_issue  # noqa: E402
 import update_license_year  # noqa: E402
+from unittest import mock  # noqa: E402
 
 
 class TestIssueTriageAntiSpam(unittest.TestCase):
@@ -562,6 +564,218 @@ class TestToolingAndBenchmarks(unittest.TestCase):
         self.assertEqual(mon.returncode, 0, mon.stderr)
         self.assertIn("tinyblood studio", mon.stdout)
         self.assertIn("Serial monitor stopped", mon.stdout)
+
+
+class TestBloodVersionTracker(unittest.TestCase):
+    def test_semver_parsing_and_ordering(self) -> None:
+        v25 = check_blood_version.parse_semver("blood 0.0.25 (store vintage #e480e909)")
+        v25_tag = check_blood_version.parse_semver("v0.0.25")
+        v28_rc = check_blood_version.parse_semver("v0.0.28-rc.1")
+        v28 = check_blood_version.parse_semver("0.0.28")
+        v010 = check_blood_version.parse_semver("0.1.0")
+
+        self.assertEqual(v25, v25_tag)
+        self.assertEqual(v25.canonical, "0.0.25")
+        self.assertTrue(v25 < v28_rc < v28 < v010)
+        with self.assertRaises(ValueError):
+            check_blood_version.parse_semver("no-version-here")
+
+    def test_current_version_detection_precedence_and_fallback(self) -> None:
+        with tempfile.TemporaryDirectory() as tmp:
+            root = Path(tmp)
+            vfile = root / ".blood-version"
+            bfile = root / "baseline.json"
+            bfile.write_text(
+                json.dumps({"versions": {"blood": "blood 0.0.25 (store vintage #e480e909)"}}),
+                encoding="utf-8",
+            )
+
+            fallback = check_blood_version.detect_current_version(vfile, bfile)
+            self.assertEqual(fallback["version"], "0.0.25")
+            self.assertTrue(fallback["baseline_in_sync"])
+
+            vfile.write_text("# pinned blood compiler\n0.0.26\n", encoding="utf-8")
+            from_file = check_blood_version.detect_current_version(vfile, bfile)
+            self.assertEqual(from_file["version"], "0.0.26")
+            self.assertEqual(from_file["baseline_version"], "0.0.25")
+            self.assertFalse(from_file["baseline_in_sync"])
+
+            explicit = check_blood_version.detect_current_version(vfile, bfile, explicit_version="v0.0.27")
+            self.assertEqual(explicit["version"], "0.0.27")
+            self.assertEqual(explicit["source"], "cli_override")
+
+    def test_deduplication_decision_matrix(self) -> None:
+        self.assertEqual(
+            check_blood_version.decide_tracker_action(True, "0.0.28", None)["operation"],
+            "create",
+        )
+        same_target = {
+            "number": 42,
+            "body": f"{check_blood_version.TRACKER_MARKER}\n{check_blood_version.target_marker('0.0.28')}\n",
+        }
+        self.assertEqual(
+            check_blood_version.decide_tracker_action(True, "0.0.28", same_target),
+            {"operation": "noop_already_tracked", "issue_number": 42},
+        )
+        older_target = {
+            "number": 42,
+            "body": f"{check_blood_version.TRACKER_MARKER}\n{check_blood_version.target_marker('0.0.27')}\n",
+        }
+        self.assertEqual(
+            check_blood_version.decide_tracker_action(True, "0.0.28", older_target),
+            {"operation": "update", "issue_number": 42},
+        )
+        self.assertEqual(
+            check_blood_version.decide_tracker_action(False, "0.0.28", same_target),
+            {"operation": "close_resolved", "issue_number": 42},
+        )
+        self.assertEqual(
+            check_blood_version.decide_tracker_action(False, "0.0.28", None),
+            {"operation": "noop_up_to_date", "issue_number": None},
+        )
+
+    def test_issue_payload_is_bilingual_and_passes_triage_antispam(self) -> None:
+        current = {
+            "version": "0.0.25",
+            "raw": "0.0.25",
+            "source": ".blood-version",
+            "baseline_version": "0.0.25",
+            "baseline_in_sync": True,
+        }
+        latest = {
+            "version": "0.0.28",
+            "tag": "v0.0.28",
+            "name": "v0.0.28",
+            "url": "https://github.com/anomalyco/blood/releases/tag/v0.0.28",
+            "published_at": "2026-12-30T09:29:24Z",
+            "notes": "# Blood 0.0.28\nCompiler and stdlib updates.",
+        }
+        payload = check_blood_version.build_issue_payload(current, latest)
+        self.assertIn("v0.0.25 -> v0.0.28", payload["title"])
+        self.assertIn(check_blood_version.TRACKER_MARKER, payload["body"])
+        self.assertIn(check_blood_version.target_marker("0.0.28"), payload["body"])
+        self.assertIn("Blood 编译器新版本可用", payload["body"])
+        self.assertIn("https://github.com/anomalyco/blood/releases/tag/v0.0.28", payload["body"])
+
+        triage = triage_issue.evaluate_item(
+            kind="issue",
+            title=payload["title"],
+            body=payload["body"],
+            author="github-actions[bot]",
+            author_association="NONE",
+        )
+        self.assertEqual(triage["verdict"], "valid")
+        self.assertFalse(triage["should_close"])
+
+    def test_github_and_gitlab_upsert_deduplication_via_mock_api(self) -> None:
+        current = {"version": "0.0.25", "raw": "0.0.25", "source": ".blood-version", "baseline_version": "0.0.25"}
+        latest = {
+            "version": "0.0.28",
+            "tag": "v0.0.28",
+            "url": "https://github.com/anomalyco/blood/releases/tag/v0.0.28",
+            "published_at": "2026-12-30T09:29:24Z",
+            "notes": "",
+        }
+        payload = check_blood_version.build_issue_payload(current, latest)
+
+        def fake_github_create(url: str, method: str = "GET", headers=None, payload=None, timeout: int = 20):
+            if method == "GET" and "/issues?" in url:
+                return 200, []
+            if method == "GET" and "/labels?" in url:
+                return 200, [{"name": "ci-cd"}]
+            if method == "POST" and url.endswith("/labels"):
+                return 201, {"name": payload["name"]}
+            if method == "POST" and url.endswith("/issues"):
+                return 201, {"number": 77, "html_url": "https://github.com/ctkqiang/tinyblood/issues/77"}
+            raise AssertionError(f"Unexpected call: {method} {url}")
+
+        with mock.patch.dict(os.environ, {"GITHUB_TOKEN": "tok", "GITHUB_REPOSITORY": "ctkqiang/tinyblood"}, clear=False):
+            with mock.patch.object(check_blood_version, "_http_json", side_effect=fake_github_create):
+                res = check_blood_version.upsert_github_issue(True, current, latest, payload, dry_run=False)
+                self.assertEqual(res, "created_issue:#77:https://github.com/ctkqiang/tinyblood/issues/77")
+
+        existing_same = [
+            {
+                "number": 77,
+                "title": payload["title"],
+                "body": payload["body"],
+            }
+        ]
+        with mock.patch.dict(os.environ, {"GITHUB_TOKEN": "tok", "GITHUB_REPOSITORY": "ctkqiang/tinyblood"}, clear=False):
+            with mock.patch.object(check_blood_version, "_http_json", return_value=(200, existing_same)):
+                res = check_blood_version.upsert_github_issue(True, current, latest, payload, dry_run=False)
+                self.assertEqual(res, "noop_already_tracked:#77")
+
+        def fake_gitlab_update(url: str, method: str = "GET", headers=None, payload=None, timeout: int = 20):
+            if method == "GET" and "/issues?" in url:
+                return 200, [
+                    {
+                        "iid": 15,
+                        "title": "chore(toolchain): Blood compiler update available (v0.0.25 -> v0.0.27)",
+                        "description": f"{check_blood_version.TRACKER_MARKER}\n{check_blood_version.target_marker('0.0.27')}",
+                    }
+                ]
+            if method == "PUT" and url.endswith("/issues/15"):
+                return 200, {"iid": 15}
+            raise AssertionError(f"Unexpected GitLab call: {method} {url}")
+
+        with mock.patch.dict(
+            os.environ,
+            {"CI_API_V4_URL": "https://gitlab.com/api/v4", "CI_PROJECT_ID": "999", "GITLAB_ISSUE_TOKEN": "gltok"},
+            clear=False,
+        ):
+            with mock.patch.object(check_blood_version, "_http_json", side_effect=fake_gitlab_update):
+                res = check_blood_version.upsert_gitlab_issue(True, current, latest, payload, dry_run=False)
+                self.assertEqual(res, "updated_issue:#15")
+
+    def test_cli_offline_modes_and_step_summary(self) -> None:
+        with tempfile.TemporaryDirectory() as tmp:
+            out_json = Path(tmp) / "blood-check.json"
+            summary_md = Path(tmp) / "summary.md"
+            env = {**dict(os.environ), "GITHUB_STEP_SUMMARY": str(summary_md)}
+
+            outdated = subprocess.run(
+                [
+                    sys.executable,
+                    str(ROOT / "ci" / "jobs" / "check_blood_version.py"),
+                    "--current-version",
+                    "0.0.25",
+                    "--latest-version",
+                    "0.0.28",
+                    "--platform",
+                    "plan",
+                    "--fail-on-outdated",
+                    "--json-out",
+                    str(out_json),
+                ],
+                capture_output=True,
+                text=True,
+                env=env,
+            )
+            self.assertEqual(outdated.returncode, 1)
+            self.assertIn("status=outdated current=0.0.25 latest=0.0.28", outdated.stdout)
+            report = json.loads(out_json.read_text(encoding="utf-8"))
+            self.assertTrue(report["outdated"])
+            self.assertEqual(report["issue_payload"]["target_version"], "0.0.28")
+            self.assertIn("UPDATE AVAILABLE", summary_md.read_text(encoding="utf-8"))
+
+            up_to_date = subprocess.run(
+                [
+                    sys.executable,
+                    str(ROOT / "ci" / "jobs" / "check_blood_version.py"),
+                    "--current-version",
+                    "0.0.28",
+                    "--latest-version",
+                    "0.0.28",
+                    "--platform",
+                    "plan",
+                    "--fail-on-outdated",
+                ],
+                capture_output=True,
+                text=True,
+            )
+            self.assertEqual(up_to_date.returncode, 0, up_to_date.stderr)
+            self.assertIn("status=up_to_date", up_to_date.stdout)
 
 
 if __name__ == "__main__":
