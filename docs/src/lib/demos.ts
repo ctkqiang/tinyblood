@@ -22,6 +22,13 @@ export interface DemoFirmwareEntry {
   source: string;
 }
 
+export interface FirmwareDownloadOption {
+  format: string;
+  file: string;
+  url: string;
+  sizeBytes: number;
+}
+
 export interface ReleaseAssetMatch {
   name: string;
   downloadUrl: string;
@@ -29,6 +36,9 @@ export interface ReleaseAssetMatch {
   tag: string;
   sha256?: string;
   flashAddress?: number;
+  flashMethod?: string;
+  flashCmd?: string;
+  downloads?: FirmwareDownloadOption[];
 }
 
 const RAW_DEMO_MODULES = import.meta.glob("../../../demo/*.blood", {
@@ -329,43 +339,114 @@ interface GithubReleaseWithAssets {
   assets?: GithubAssetResponse[];
 }
 
+interface HostedFirmwareManifest {
+  toolchain?: string;
+  toolchains?: string[];
+  binaries?: Array<{
+    id?: string;
+    binary?: string;
+    url?: string;
+    chip?: string;
+    flash_address?: string;
+    flash_method?: string;
+    flash_cmd?: string;
+    size_bytes?: number;
+    sha256?: string;
+    downloads?: Array<{
+      format?: string;
+      file?: string;
+      url?: string;
+      size_bytes?: number;
+    }>;
+  }>;
+}
+
 export async function fetchReleaseFirmwareAssets(): Promise<{
   tag: string | null;
   assets: Record<string, ReleaseAssetMatch>;
 }> {
+  const map: Record<string, ReleaseAssetMatch> = {};
+  let tag: string | null = null;
+
   try {
     const res = await fetch(
       `https://api.github.com/repos/${REPO_OWNER}/${REPO_NAME}/releases/latest`,
       { headers: { Accept: "application/vnd.github+json" } }
     );
-    if (!res.ok) {
-      return { tag: null, assets: {} };
-    }
-    const data = (await res.json()) as GithubReleaseWithAssets;
-    const tag = typeof data.tag_name === "string" ? data.tag_name : null;
-    const map: Record<string, ReleaseAssetMatch> = {};
-    if (Array.isArray(data.assets) && tag) {
-      for (const asset of data.assets) {
-        if (
-          typeof asset.name === "string" &&
-          typeof asset.browser_download_url === "string"
-        ) {
-          const sha256 =
-            typeof asset.digest === "string" && asset.digest.startsWith("sha256:")
-              ? asset.digest.slice("sha256:".length).toLowerCase()
-              : undefined;
-          map[asset.name] = {
-            name: asset.name,
-            downloadUrl: asset.browser_download_url,
-            sizeBytes: typeof asset.size === "number" ? asset.size : 0,
-            tag,
-            sha256,
-          };
+    if (res.ok) {
+      const data = (await res.json()) as GithubReleaseWithAssets;
+      tag = typeof data.tag_name === "string" ? data.tag_name : null;
+      if (Array.isArray(data.assets) && tag) {
+        for (const asset of data.assets) {
+          if (
+            typeof asset.name === "string" &&
+            typeof asset.browser_download_url === "string"
+          ) {
+            const sha256 =
+              typeof asset.digest === "string" && asset.digest.startsWith("sha256:")
+                ? asset.digest.slice("sha256:".length).toLowerCase()
+                : undefined;
+            map[asset.name] = {
+              name: asset.name,
+              downloadUrl: asset.browser_download_url,
+              sizeBytes: typeof asset.size === "number" ? asset.size : 0,
+              tag,
+              sha256,
+            };
+          }
         }
       }
     }
-    return { tag, assets: map };
   } catch {
-    return { tag: null, assets: {} };
+    tag = null;
   }
+
+  try {
+    const localRes = await fetch("./firmware/firmware-manifest.json", {
+      cache: "no-cache",
+    });
+    if (localRes.ok) {
+      const hosted = (await localRes.json()) as HostedFirmwareManifest;
+      for (const item of hosted.binaries ?? []) {
+        if (typeof item.binary !== "string" || typeof item.url !== "string") {
+          continue;
+        }
+        const parsedAddr =
+          typeof item.flash_address === "string"
+            ? Number.parseInt(item.flash_address, 16)
+            : 0;
+        const downloads: FirmwareDownloadOption[] = (item.downloads ?? [])
+          .filter(
+            (d): d is { format: string; file: string; url: string; size_bytes?: number } =>
+              typeof d.format === "string" &&
+              typeof d.file === "string" &&
+              typeof d.url === "string"
+          )
+          .map((d) => ({
+            format: d.format,
+            file: d.file,
+            url: d.url,
+            sizeBytes: typeof d.size_bytes === "number" ? d.size_bytes : 0,
+          }));
+        map[item.binary] = {
+          name: item.binary,
+          downloadUrl: item.url,
+          sizeBytes: typeof item.size_bytes === "number" ? item.size_bytes : 0,
+          tag: tag ?? "CI",
+          sha256:
+            typeof item.sha256 === "string" && item.sha256.length === 64
+              ? item.sha256.toLowerCase()
+              : undefined,
+          flashAddress: Number.isNaN(parsedAddr) ? 0 : parsedAddr,
+          flashMethod: item.flash_method,
+          flashCmd: item.flash_cmd,
+          downloads,
+        };
+      }
+    }
+  } catch {
+    return { tag, assets: map };
+  }
+
+  return { tag, assets: map };
 }

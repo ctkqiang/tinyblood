@@ -2,6 +2,26 @@
   Cache-Control: public, max-age=86400
   Access-Control-Allow-Origin: *
 
+/firmware/*.bin
+  Content-Type: application/octet-stream
+  Cache-Control: public, max-age=3600
+  Access-Control-Allow-Origin: *
+
+/firmware/*.uf2
+  Content-Type: application/octet-stream
+  Cache-Control: public, max-age=3600
+  Access-Control-Allow-Origin: *
+
+/firmware/*.hex
+  Content-Type: text/plain; charset=utf-8
+  Cache-Control: public, max-age=3600
+  Access-Control-Allow-Origin: *
+
+/firmware/firmware-manifest.json
+  Content-Type: application/json; charset=utf-8
+  Cache-Control: public, max-age=300
+  Access-Control-Allow-Origin: *
+
 /llms.txt
   Content-Type: text/markdown; charset=utf-8
   Cache-Control: public, max-age=3600

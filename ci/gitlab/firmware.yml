@@ -1,0 +1,116 @@
+build-esp-firmware:
+  stage: heavy
+  image:
+    name: espressif/idf:v5.3.2
+    entrypoint: [""]
+  interruptible: true
+  timeout: 20m
+  parallel:
+    matrix:
+      - TARGET_CHIPS:
+          - esp32
+          - esp32s3
+          - esp32c3
+          - esp32c6
+  rules:
+    - if: '$CI_COMMIT_TAG =~ /^v[0-9]+\.[0-9]+\.[0-9]+([.-][0-9A-Za-z.-]+)?$/'
+    - if: '$CI_COMMIT_BRANCH == "main"'
+      changes:
+        - firmware/**/*
+        - demo/*.blood
+        - docs/**/*
+        - ci/jobs/build_esp_firmware.sh
+        - ci/gitlab/firmware.yml
+    - if: '$CI_PIPELINE_SOURCE == "web"'
+      when: manual
+  script:
+    - OUTPUT_DIR=firmware/dist ./ci/jobs/build_esp_firmware.sh
+  artifacts:
+    expire_in: 7 days
+    paths:
+      - firmware/dist/*.bin
+
+build-esp8266-firmware:
+  stage: heavy
+  image: python:3.9-bullseye
+  interruptible: true
+  timeout: 20m
+  rules:
+    - if: '$CI_COMMIT_TAG =~ /^v[0-9]+\.[0-9]+\.[0-9]+([.-][0-9A-Za-z.-]+)?$/'
+    - if: '$CI_COMMIT_BRANCH == "main"'
+      changes:
+        - firmware/**/*
+        - demo/*.blood
+        - docs/**/*
+        - ci/jobs/build_esp8266_firmware.sh
+        - ci/gitlab/firmware.yml
+    - if: '$CI_PIPELINE_SOURCE == "web"'
+      when: manual
+  before_script:
+    - apt-get update -qq && apt-get install -y -qq --no-install-recommends curl git make gcc flex bison gperf libncurses-dev
+  script:
+    - OUTPUT_DIR=firmware/dist ./ci/jobs/build_esp8266_firmware.sh
+  artifacts:
+    expire_in: 7 days
+    paths:
+      - firmware/dist/*.bin
+
+build-baremetal-firmware:
+  stage: heavy
+  image: debian:bookworm-slim
+  interruptible: true
+  timeout: 10m
+  rules:
+    - if: '$CI_COMMIT_TAG =~ /^v[0-9]+\.[0-9]+\.[0-9]+([.-][0-9A-Za-z.-]+)?$/'
+    - if: '$CI_COMMIT_BRANCH == "main"'
+      changes:
+        - firmware/**/*
+        - demo/*.blood
+        - docs/**/*
+        - ci/jobs/build_baremetal_firmware.sh
+        - ci/jobs/bin_to_uf2.py
+        - ci/gitlab/firmware.yml
+    - if: '$CI_PIPELINE_SOURCE == "web"'
+      when: manual
+  before_script:
+    - apt-get update -qq && apt-get install -y -qq --no-install-recommends python3 gcc-avr binutils-avr avr-libc gcc-arm-none-eabi binutils-arm-none-eabi
+  script:
+    - OUTPUT_DIR=firmware/dist ./ci/jobs/build_baremetal_firmware.sh
+  artifacts:
+    expire_in: 7 days
+    paths:
+      - firmware/dist/*.bin
+      - firmware/dist/*.hex
+      - firmware/dist/*.uf2
+
+merge-esp-firmware:
+  stage: heavy
+  image: python:3.12-slim
+  interruptible: true
+  timeout: 5m
+  needs:
+    - job: build-esp-firmware
+      artifacts: true
+    - job: build-esp8266-firmware
+      artifacts: true
+    - job: build-baremetal-firmware
+      artifacts: true
+  rules:
+    - if: '$CI_COMMIT_TAG =~ /^v[0-9]+\.[0-9]+\.[0-9]+([.-][0-9A-Za-z.-]+)?$/'
+    - if: '$CI_COMMIT_BRANCH == "main"'
+      changes:
+        - firmware/**/*
+        - demo/*.blood
+        - docs/**/*
+        - ci/jobs/build_esp_firmware.sh
+        - ci/jobs/build_esp8266_firmware.sh
+        - ci/jobs/build_baremetal_firmware.sh
+        - ci/gitlab/firmware.yml
+    - if: '$CI_PIPELINE_SOURCE == "web"'
+      when: manual
+  script:
+    - MANIFEST_ONLY=true OUTPUT_DIR=firmware/dist ./ci/jobs/build_esp_firmware.sh
+  artifacts:
+    expire_in: 14 days
+    paths:
+      - firmware/dist/

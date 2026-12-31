@@ -1,0 +1,136 @@
+name: Reusable Build All Device Firmware (Zero Arduino)
+
+on:
+  workflow_call:
+    inputs:
+      artifact-name:
+        description: "Artifact name for all compiled firmware binaries and manifest"
+        required: false
+        type: string
+        default: "firmware-dist"
+
+permissions:
+  contents: read
+
+jobs:
+  compile-esp-idf:
+    name: ESP-IDF (${{ matrix.chip }})
+    runs-on: ubuntu-latest
+    timeout-minutes: 20
+    container:
+      image: espressif/idf:v5.3.2
+    strategy:
+      fail-fast: false
+      matrix:
+        chip:
+          - esp32
+          - esp32s3
+          - esp32c3
+          - esp32c6
+    steps:
+      - name: Checkout repository
+        uses: actions/checkout@v4
+
+      - name: Build merged ESP-IDF binaries via ci/jobs/build_esp_firmware.sh
+        env:
+          TARGET_CHIPS: ${{ matrix.chip }}
+          OUTPUT_DIR: firmware/dist
+        run: ./ci/jobs/build_esp_firmware.sh
+
+      - name: Upload per-chip ESP-IDF binaries
+        uses: actions/upload-artifact@v4
+        with:
+          name: firmware-part-esp-${{ matrix.chip }}
+          path: firmware/dist/*.bin
+          if-no-files-found: error
+          retention-days: 1
+
+  compile-esp8266:
+    name: ESP8266 RTOS SDK
+    runs-on: ubuntu-latest
+    timeout-minutes: 20
+    container:
+      image: python:3.9-bullseye
+    steps:
+      - name: Checkout repository
+        uses: actions/checkout@v4
+
+      - name: Install ESP8266 RTOS SDK build dependencies
+        run: |
+          apt-get update -qq
+          apt-get install -y -qq --no-install-recommends curl git make gcc flex bison gperf libncurses-dev
+
+      - name: Build merged ESP8266 binaries via ci/jobs/build_esp8266_firmware.sh
+        env:
+          OUTPUT_DIR: firmware/dist
+        run: ./ci/jobs/build_esp8266_firmware.sh
+
+      - name: Upload ESP8266 binaries
+        uses: actions/upload-artifact@v4
+        with:
+          name: firmware-part-esp8266
+          path: firmware/dist/*.bin
+          if-no-files-found: error
+          retention-days: 1
+
+  compile-baremetal:
+    name: Bare-Metal AVR & ARM Cortex-M
+    runs-on: ubuntu-latest
+    timeout-minutes: 10
+    steps:
+      - name: Checkout repository
+        uses: actions/checkout@v4
+
+      - name: Install bare-metal gcc-avr and gcc-arm-none-eabi
+        run: |
+          sudo apt-get update -qq
+          sudo apt-get install -y -qq --no-install-recommends gcc-avr binutils-avr avr-libc gcc-arm-none-eabi binutils-arm-none-eabi
+
+      - name: Build AVR, STM32, RP2040 UF2, SAMD, nRF52840 & Teensy binaries
+        env:
+          OUTPUT_DIR: firmware/dist
+        run: ./ci/jobs/build_baremetal_firmware.sh
+
+      - name: Upload bare-metal binaries
+        uses: actions/upload-artifact@v4
+        with:
+          name: firmware-part-baremetal
+          path: |
+            firmware/dist/*.bin
+            firmware/dist/*.hex
+            firmware/dist/*.uf2
+          if-no-files-found: error
+          retention-days: 1
+
+  merge-firmware-bundle:
+    name: Merge 33-Device Firmware Manifest
+    needs:
+      - compile-esp-idf
+      - compile-esp8266
+      - compile-baremetal
+    runs-on: ubuntu-latest
+    timeout-minutes: 5
+    steps:
+      - name: Checkout repository
+        uses: actions/checkout@v4
+
+      - name: Download all architecture firmware artifacts
+        uses: actions/download-artifact@v4
+        with:
+          pattern: firmware-part-*
+          path: firmware/dist
+          merge-multiple: true
+
+      - name: Generate unified firmware-manifest.json
+        env:
+          MANIFEST_ONLY: "true"
+          OUTPUT_DIR: firmware/dist
+        run: ./ci/jobs/build_esp_firmware.sh
+
+      - name: Upload unified firmware bundle
+        uses: actions/upload-artifact@v4
+        with:
+          name: ${{ inputs.artifact-name }}
+          path: firmware/dist
+          if-no-files-found: error
+          retention-days: 7

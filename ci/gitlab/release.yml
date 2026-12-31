@@ -7,11 +7,19 @@ package-release:
     - verify-repo
     - security-gates
     - build-docs
+    - job: merge-esp-firmware
+      artifacts: true
+      optional: true
   rules:
     - if: '$CI_COMMIT_TAG =~ /^v[0-9]+\.[0-9]+\.[0-9]+([.-][0-9A-Za-z.-]+)?$/'
   before_script:
     - apt-get update -qq && apt-get install -y -qq --no-install-recommends python3
   script:
+    - |
+      if [ -d firmware/dist ]; then
+        mkdir -p docs/dist/firmware
+        cp -r firmware/dist/* docs/dist/firmware/
+      fi
     - tar -czf tinyblood-docs.tar.gz -C docs/dist .
     - RELEASE_TAG="${CI_COMMIT_TAG}" DOCS_ARCHIVE=tinyblood-docs.tar.gz OUTPUT_DIR=release-assets ./ci/jobs/package_release.sh
   artifacts:

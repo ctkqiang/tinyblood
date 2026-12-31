@@ -12,11 +12,14 @@ fi
 
 mkdir -p "${OUTPUT_DIR}"
 cp "${DOCS_ARCHIVE}" "${OUTPUT_DIR}/"
-for bin in demo/*.bin demo/build/*.bin; do
+for bin in demo/*.bin demo/build/*.bin firmware/dist/*.bin firmware/dist/*.hex firmware/dist/*.uf2; do
   if [ -f "${bin}" ]; then
     cp "${bin}" "${OUTPUT_DIR}/"
   fi
 done
+if [ -f "firmware/dist/firmware-manifest.json" ]; then
+  cp "firmware/dist/firmware-manifest.json" "${OUTPUT_DIR}/"
+fi
 
 python3 - "${OUTPUT_DIR}" <<'PY'
 import glob, hashlib, json, os, pathlib, sys

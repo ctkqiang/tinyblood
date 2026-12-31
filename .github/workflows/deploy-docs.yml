@@ -7,10 +7,16 @@ on:
     paths:
       - "docs/**"
       - "demo/*.blood"
+      - "firmware/**"
       - "ci/jobs/build_docs.sh"
+      - "ci/jobs/build_esp_firmware.sh"
+      - "ci/jobs/build_esp8266_firmware.sh"
+      - "ci/jobs/build_baremetal_firmware.sh"
+      - "ci/jobs/bin_to_uf2.py"
       - "ci/jobs/deploy_docs.sh"
       - ".github/actions/build-docs/**"
       - ".github/workflows/_reusable-build-docs.yml"
+      - ".github/workflows/_reusable-build-firmware.yml"
       - ".github/workflows/deploy-docs.yml"
   workflow_dispatch:
 
@@ -28,8 +34,15 @@ jobs:
       upload-artifact: true
       artifact-name: docs-dist
 
+  build-firmware:
+    uses: ./.github/workflows/_reusable-build-firmware.yml
+    with:
+      artifact-name: firmware-dist
+
   deploy:
-    needs: build
+    needs:
+      - build
+      - build-firmware
     runs-on: ubuntu-latest
     timeout-minutes: 15
     steps:
@@ -46,6 +59,12 @@ jobs:
         with:
           name: docs-dist
           path: docs/dist
+
+      - name: Bundle compiled ESP-IDF firmware binaries into docs/dist/firmware
+        uses: actions/download-artifact@v4
+        with:
+          name: firmware-dist
+          path: docs/dist/firmware
 
       - name: Deploy docs via shared ci/jobs/deploy_docs.sh
         env:

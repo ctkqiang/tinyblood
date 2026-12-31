@@ -30,11 +30,17 @@ jobs:
       package-archive: true
       archive-artifact-name: docs-archive
 
+  build-firmware:
+    uses: ./.github/workflows/_reusable-build-firmware.yml
+    with:
+      artifact-name: firmware-dist
+
   publish:
     needs:
       - verify
       - security-gates
       - build-docs
+      - build-firmware
     runs-on: ubuntu-latest
     timeout-minutes: 15
     permissions:
@@ -50,6 +56,12 @@ jobs:
         with:
           name: docs-archive
           path: .
+
+      - name: Download compiled ESP-IDF firmware bundle
+        uses: actions/download-artifact@v4
+        with:
+          name: firmware-dist
+          path: firmware/dist
 
       - name: Stage release assets and firmware manifest
         id: assets

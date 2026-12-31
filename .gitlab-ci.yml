@@ -21,6 +21,7 @@ include:
   - local: "ci/gitlab/fast.yml"
   - local: "ci/gitlab/sast.yml"
   - local: "ci/gitlab/heavy.yml"
+  - local: "ci/gitlab/firmware.yml"
   - local: "ci/gitlab/cross-platform.yml"
   - local: "ci/gitlab/release-train.yml"
   - local: "ci/gitlab/deploy.yml"

@@ -658,10 +658,13 @@ export function WebSerialFlasher({ locale }: WebSerialFlasherProps) {
     if (localBinary) {
       firmwareBytes = localBinary.bytes;
     } else if (matchedReleaseAsset) {
+      const sourceLabel = matchedReleaseAsset.downloadUrl.startsWith("./firmware/")
+        ? "CI ESP-IDF Bundle"
+        : `GitHub Release (${matchedReleaseAsset.tag})`;
       appendLog(
         locale === "zh"
-          ? `正在从 GitHub Release (${matchedReleaseAsset.tag}) 下载 ${matchedReleaseAsset.name}...`
-          : `Downloading ${matchedReleaseAsset.name} from GitHub Release (${matchedReleaseAsset.tag})...`
+          ? `正在下载原生 ESP-IDF 合并固件 ${matchedReleaseAsset.name} (${sourceLabel})...`
+          : `Downloading native ESP-IDF merged firmware ${matchedReleaseAsset.name} (${sourceLabel})...`
       );
       try {
         const res = await fetch(matchedReleaseAsset.downloadUrl);
@@ -673,8 +676,8 @@ export function WebSerialFlasher({ locale }: WebSerialFlasherProps) {
         const reason = err instanceof Error ? err.message : String(err);
         appendLog(
           locale === "zh"
-            ? `下载 Release 固件失败（${reason}），可点击“选择本地 .bin”直接烧录。`
-            : `Failed to fetch release binary (${reason}). Select a local .bin file to flash directly.`
+            ? `下载固件失败（${reason}），可点击“选择本地 .bin”直接烧录。`
+            : `Failed to fetch firmware binary (${reason}). Select a local .bin file to flash directly.`
         );
         setStatusKind("error");
         return;
@@ -682,8 +685,8 @@ export function WebSerialFlasher({ locale }: WebSerialFlasherProps) {
     } else {
       appendLog(
         locale === "zh"
-          ? `GitHub Releases 尚未发布 ${selectedDemo.binaryFileName}；请先发布 Release 二进制资产，或点击“选择本地 .bin”直接烧录测试。`
-          : `${selectedDemo.binaryFileName} is not yet published in GitHub Releases. Publish the release binary or load a local .bin file.`
+          ? `CI 尚未部署 ${selectedDemo.binaryFileName}；请等待 main 分支 Deploy Docs / Release 流水线完成 ESP-IDF 编译，或点击“选择本地 .bin”直接烧录。`
+          : `${selectedDemo.binaryFileName} has not been deployed by CI yet. Push main to run the ESP-IDF firmware pipeline, or load a local .bin file.`
       );
       setStatusKind("error");
       return;
@@ -1138,9 +1141,17 @@ export function WebSerialFlasher({ locale }: WebSerialFlasherProps) {
                     <div className="flex items-center gap-1.5">
                       <span>.{demo.boardKey}</span>
                       <span>·</span>
-                      <span>
+                      <span
+                        className={
+                          asset
+                            ? "font-semibold text-emerald-600 dark:text-emerald-400"
+                            : undefined
+                        }
+                      >
                         {asset
-                          ? `${asset.tag} .bin`
+                          ? locale === "zh"
+                            ? "可直接烧录 .bin"
+                            : "Ready .bin"
                           : `0x${demo.flashAddress.toString(16)}`}
                       </span>
                     </div>
@@ -1248,19 +1259,41 @@ export function WebSerialFlasher({ locale }: WebSerialFlasherProps) {
           </div>
 
           <div className="flex flex-wrap gap-2 lg:col-span-4 lg:justify-end">
-            <Button
-              onClick={() => void handleInstallAndFlash()}
-              disabled={flashing || budgetBlocked || !webSerialAvailable}
-            >
-              <HardDriveUpload className="size-4" />
-              {flashing
-                ? locale === "zh"
-                  ? "正在烧录..."
-                  : "Flashing..."
-                : locale === "zh"
-                  ? "安装并烧录固件"
-                  : "Install & Flash"}
-            </Button>
+            {isEspBoard ? (
+              <Button
+                onClick={() => void handleInstallAndFlash()}
+                disabled={flashing || budgetBlocked || !webSerialAvailable}
+              >
+                <HardDriveUpload className="size-4" />
+                {flashing
+                  ? locale === "zh"
+                    ? "正在烧录..."
+                    : "Flashing..."
+                  : locale === "zh"
+                    ? "安装并烧录固件"
+                    : "Install & Flash"}
+              </Button>
+            ) : matchedReleaseAsset?.downloads &&
+              matchedReleaseAsset.downloads.length > 0 ? (
+              matchedReleaseAsset.downloads.map((dl) => (
+                <Button key={dl.format} asChild variant="default">
+                  <a href={dl.url} download={dl.file}>
+                    <Download className="size-4" />
+                    {locale === "zh"
+                      ? `下载 .${dl.format}`
+                      : `Download .${dl.format}`}
+                  </a>
+                </Button>
+              ))
+            ) : (
+              <Button
+                onClick={() => void handleInstallAndFlash()}
+                disabled={flashing || budgetBlocked || !webSerialAvailable}
+              >
+                <HardDriveUpload className="size-4" />
+                {locale === "zh" ? "安装并烧录固件" : "Install & Flash"}
+              </Button>
+            )}
             <Button
               variant={monitorOpen ? "destructive" : "secondary"}
               onClick={() => void handleToggleMonitor()}
@@ -1277,6 +1310,19 @@ export function WebSerialFlasher({ locale }: WebSerialFlasherProps) {
             </Button>
           </div>
         </div>
+
+        {!isEspBoard && matchedReleaseAsset?.flashCmd && (
+          <div className="rounded-xl border border-border/80 bg-muted/30 px-4 py-3 text-xs space-y-1">
+            <div className="font-semibold text-foreground">
+              {locale === "zh"
+                ? `${selectedBoard.name} 原生烧录方式（${matchedReleaseAsset.flashMethod ?? "CLI"}）`
+                : `Native Flash Command for ${selectedBoard.name} (${matchedReleaseAsset.flashMethod ?? "CLI"})`}
+            </div>
+            <div className="font-mono text-[11px] text-primary break-all">
+              {matchedReleaseAsset.flashCmd}
+            </div>
+          </div>
+        )}
 
         {budgetBlocked && (
           <div className="rounded-xl border border-red-500/40 bg-red-500/10 p-4 text-xs leading-relaxed text-red-700 dark:text-red-300">
