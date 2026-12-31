@@ -1,0 +1,66 @@
+name: Mirror to Gitee
+
+on:
+  push:
+    branches:
+      - main
+      - dev
+      - develop
+    tags:
+      - "v*.*.*"
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+concurrency:
+  group: mirror-gitee-${{ github.ref }}
+  cancel-in-progress: false
+
+jobs:
+  push-to-gitee:
+    name: Push GitHub Ref to Gitee
+    runs-on: ubuntu-latest
+    timeout-minutes: 10
+    steps:
+      - name: Checkout full git history
+        uses: actions/checkout@v4
+        with:
+          fetch-depth: 0
+
+      - name: Push ref to Gitee mirror
+        env:
+          GITEE_PUSH_TOKEN: ${{ secrets.GITEE_PUSH_TOKEN }}
+          GITEE_REPO_URL: ${{ vars.GITEE_REPO_URL || 'https://gitee.com/ctkqiang/tinyblood.git' }}
+          GITEE_USERNAME: ${{ vars.GITEE_USERNAME || 'ctkqiang' }}
+          REF_TYPE: ${{ github.ref_type }}
+          REF_NAME: ${{ github.ref_name }}
+        run: |
+          set -euo pipefail
+
+          if [ -z "${GITEE_PUSH_TOKEN}" ]; then
+            echo "Skipping Gitee mirror: GITEE_PUSH_TOKEN secret is not configured." | tee -a "${GITHUB_STEP_SUMMARY}"
+            exit 0
+          fi
+
+          askpass="$(mktemp)"
+          trap 'rm -f "${askpass}"' EXIT
+          chmod 700 "${askpass}"
+          cat > "${askpass}" <<'EOF'
+          #!/bin/sh
+          case "$1" in
+            *Username*) printf '%s\n' "${GITEE_USERNAME}" ;;
+            *) printf '%s\n' "${GITEE_PUSH_TOKEN}" ;;
+          esac
+          EOF
+
+          export GIT_ASKPASS="${askpass}"
+          export GIT_TERMINAL_PROMPT=0
+
+          if [ "${REF_TYPE}" = "tag" ]; then
+            git push "${GITEE_REPO_URL}" "refs/tags/${REF_NAME}:refs/tags/${REF_NAME}"
+            echo "Mirrored tag \`${REF_NAME}\` to Gitee (Gitee Go triggered)." >> "${GITHUB_STEP_SUMMARY}"
+          else
+            git push "${GITEE_REPO_URL}" "HEAD:refs/heads/${REF_NAME}"
+            echo "Mirrored branch \`${REF_NAME}\` to Gitee (Gitee Go triggered)." >> "${GITHUB_STEP_SUMMARY}"
+          fi
