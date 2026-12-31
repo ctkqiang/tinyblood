@@ -16,6 +16,7 @@ pub struct CliConfig {
     pub studio_mode: bool,
     pub studio_port: u16,
     pub auto_open_browser: bool,
+    pub share_tunnel: bool,
     pub show_help: bool,
     pub show_version: bool,
 }
@@ -75,6 +76,7 @@ pub fn parse_cli_args(args: Vec<str>) -> CliConfig {
     let studio_mode = false
     let studio_port: u16 = 4177u16
     let auto_open_browser = true
+    let share_tunnel = false
     let show_help = false
     let show_version = false
 
@@ -90,6 +92,9 @@ pub fn parse_cli_args(args: Vec<str>) -> CliConfig {
             hardware_mode = true
         } else if arg == "--studio" || arg == "--web" || arg == "studio" || arg == "web" {
             studio_mode = true
+        } else if arg == "--share" || arg == "--tunnel" {
+            studio_mode = true
+            share_tunnel = true
         } else if arg == "--no-open" {
             auto_open_browser = false
         } else if arg == "monitor" {
@@ -180,6 +185,7 @@ pub fn parse_cli_args(args: Vec<str>) -> CliConfig {
         studio_mode,
         studio_port,
         auto_open_browser,
+        share_tunnel,
         show_help,
         show_version,
     }
@@ -195,8 +201,8 @@ priv fn cli_help_text(locale: tinyblood.i18n.Locale) -> str {
     let rst = "${esc}[0m"
     let bar = "${red}━━━━━━━━━━━━━━━━━${rst} ${dim}━━━${rst} ${cyan}━━━━━━━━━━━━━━━━━━━━━━━${rst} ${dim}━━━━━━━━━━━━━━━━━━━━━${rst} ${green}━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━${rst} ${dim}━${rst}"
     match locale {
-        .Zh => "${red}usage${rst}  ${bold}tinyblood${rst} ${dim}[options] <verb> [args]${rst}\n${bar}\n  ${red}studio${rst}      启动纯 Blood 本地硬件分析与直刷网页门户 ${dim}(自动打开浏览器 · 127.0.0.1:4177)${rst}\n  ${red}flash${rst}       内置原生 USB 烧录 .bin/.hex/.uf2 ${dim}(SLIP · STK500 · AN3155 · UF2)${rst}\n  ${red}run${rst}         编译 .blood -> TBB1 字节码并直传开发板 NVS 持久化运行\n  ${red}monitor${rst}     启动交互式串口监视器、10 列硬件表与热重载工具链\n\n${dim}flags:${rst} --board SLUG · --port DEV · --baud RATE · --image ELF|BIN · --offset ADDR\n       --runtime BIN · --flash-only · --hardware · --studio-port PORT · --no-open · --locale zh|en · -V · -h\n${dim}more:${rst}  监视器内按 ${bold}w${rst} 一键打开网页门户 · ${cyan}tinyblood studio --hardware${rst} · ${cyan}tinyblood flash app.bin --board esp32${rst}",
-        .En => "${red}usage${rst}  ${bold}tinyblood${rst} ${dim}[options] <verb> [args]${rst}\n${bar}\n  ${red}studio${rst}      launch pure-Blood localhost hardware profiler & flash portal ${dim}(auto-opens browser · 127.0.0.1:4177)${rst}\n  ${red}flash${rst}       flash .bin/.hex/.uf2 over native USB ${dim}(SLIP · STK500 · AN3155 · UF2)${rst}\n  ${red}run${rst}         compile .blood -> TBB1 bytecode & push to on-chip NVS VM\n  ${red}monitor${rst}     start interactive serial monitor, 10-col hardware table & hot reload\n\n${dim}flags:${rst} --board SLUG · --port DEV · --baud RATE · --image ELF|BIN · --offset ADDR\n       --runtime BIN · --flash-only · --hardware · --studio-port PORT · --no-open · --locale zh|en · -V · -h\n${dim}more:${rst}  press ${bold}w${rst} inside monitor to launch web portal · ${cyan}tinyblood studio --hardware${rst} · ${cyan}tinyblood flash app.bin --board esp32${rst}",
+        .Zh => "${red}usage${rst}  ${bold}tinyblood${rst} ${dim}[options] <verb> [args]${rst}\n${bar}\n  ${red}studio${rst}      启动纯 Blood 本地硬件分析与直刷网页门户 ${dim}(自动打开浏览器 · 127.0.0.1:4177 · 256-bit 令牌)${rst}\n  ${red}flash${rst}       内置原生 USB 烧录 .bin/.hex/.uf2 ${dim}(SLIP · STK500 · AN3155 · UF2)${rst}\n  ${red}run${rst}         编译 .blood -> TBB1 字节码并直传开发板 NVS 持久化运行\n  ${red}monitor${rst}     启动交互式串口监视器、10 列硬件表与热重载工具链\n\n${dim}flags:${rst} --board SLUG · --port DEV · --baud RATE · --image ELF|BIN · --offset ADDR\n       --runtime BIN · --flash-only · --hardware · --studio-port PORT · --share · --no-open · --locale zh|en · -V · -h\n${dim}more:${rst}  监视器内按 ${bold}w${rst} 一键打开网页门户 · ${cyan}tinyblood studio --share${rst} (免安装 Cloudflare 隧道跨网分享)",
+        .En => "${red}usage${rst}  ${bold}tinyblood${rst} ${dim}[options] <verb> [args]${rst}\n${bar}\n  ${red}studio${rst}      launch pure-Blood localhost hardware profiler & flash portal ${dim}(auto-opens browser · 127.0.0.1:4177 · 256-bit token)${rst}\n  ${red}flash${rst}       flash .bin/.hex/.uf2 over native USB ${dim}(SLIP · STK500 · AN3155 · UF2)${rst}\n  ${red}run${rst}         compile .blood -> TBB1 bytecode & push to on-chip NVS VM\n  ${red}monitor${rst}     start interactive serial monitor, 10-col hardware table & hot reload\n\n${dim}flags:${rst} --board SLUG · --port DEV · --baud RATE · --image ELF|BIN · --offset ADDR\n       --runtime BIN · --flash-only · --hardware · --studio-port PORT · --share · --no-open · --locale zh|en · -V · -h\n${dim}more:${rst}  press ${bold}w${rst} inside monitor to launch web portal · ${cyan}tinyblood studio --share${rst} (zero-install Cloudflare Quick Tunnel)",
     }
 }
 
@@ -425,14 +431,19 @@ pub fn main() fails { std.sys.IoError, std.Malformed } {
             write_line(cli_help_text(cfg.locale))?
             return
         }
+        let studio_opts = tinyblood.studio.StudioLaunchOptions {
+            studio_port: cfg.studio_port,
+            auto_open_browser: cfg.auto_open_browser,
+            share_tunnel: cfg.share_tunnel,
+        }
         if cfg.studio_mode {
             if cfg.hardware_mode {
                 provide { tinyblood.flasher.NativeByteLink, tinyblood.monitor.HostUploader, tinyblood.monitor.HostSerialPort } {
-                    tinyblood.studio.run_studio_server(cfg.board, cfg.port, cfg.baud, cfg.locale, cfg.studio_port, cfg.auto_open_browser)?
+                    tinyblood.studio.run_studio_server(cfg.board, cfg.port, cfg.baud, cfg.locale, studio_opts)?
                 }
             } else {
                 provide { tinyblood.flasher.NativeByteLink, tinyblood.monitor.SimUploader, tinyblood.monitor.SimSerialPort } {
-                    tinyblood.studio.run_studio_server(cfg.board, cfg.port, cfg.baud, cfg.locale, cfg.studio_port, cfg.auto_open_browser)?
+                    tinyblood.studio.run_studio_server(cfg.board, cfg.port, cfg.baud, cfg.locale, studio_opts)?
                 }
             }
             return
@@ -453,7 +464,7 @@ pub fn main() fails { std.sys.IoError, std.Malformed } {
                 }
                 let next_studio = run_session(cfg)?
                 if next_studio is .Some(loc) {
-                    tinyblood.studio.run_studio_server(cfg.board, cfg.port, cfg.baud, loc, cfg.studio_port, cfg.auto_open_browser)?
+                    tinyblood.studio.run_studio_server(cfg.board, cfg.port, cfg.baud, loc, studio_opts)?
                 }
             }
         } else {
@@ -462,7 +473,7 @@ pub fn main() fails { std.sys.IoError, std.Malformed } {
             }
             if next_studio is .Some(loc) {
                 provide { tinyblood.flasher.NativeByteLink, tinyblood.monitor.SimUploader, tinyblood.monitor.SimSerialPort } {
-                    tinyblood.studio.run_studio_server(cfg.board, cfg.port, cfg.baud, loc, cfg.studio_port, cfg.auto_open_browser)?
+                    tinyblood.studio.run_studio_server(cfg.board, cfg.port, cfg.baud, loc, studio_opts)?
                 }
             }
         }

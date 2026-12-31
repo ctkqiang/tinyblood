@@ -1,7 +1,14 @@
 namespace tinyblood.studio
 
-priv fn generate_session_token() -> str needs { std.sys.Random } {
-    let raw: Vec<u8> = try { std.sys.Random.bytes(8)? } catch { std.os.Errno { .. } => [116u8, 98u8, 45u8, 115u8, 116u8, 117u8, 100u8, 105u8] }
+pub fn generate_session_token() -> str needs { std.sys.Random } {
+    let raw: Vec<u8> = try { std.sys.Random.bytes(32)? } catch {
+        std.os.Errno { .. } => [
+            116u8, 98u8, 45u8, 115u8, 116u8, 117u8, 100u8, 105u8,
+            111u8, 45u8, 50u8, 53u8, 54u8, 45u8, 98u8, 105u8,
+            116u8, 45u8, 102u8, 97u8, 108u8, 108u8, 98u8, 97u8,
+            99u8, 107u8, 45u8, 116u8, 111u8, 107u8, 101u8, 110u8,
+        ]
+    }
     std.enc.hex_str(raw)
 }
 
@@ -177,13 +184,176 @@ priv fn open_browser_url(url: str) -> bool needs { std.sys.Process, std.sys.Env 
     try_launch_browser_cmd("cmd", ["/c", "start", "", url.clone()])
 }
 
+priv fn close_opt_child(move opt: Option<std.sys.IoChild>) needs { std.sys.Process } {
+    match move opt {
+        .Some(child) => std.sys.IoChild.abort(move child),
+        .None => (),
+    }
+}
+
+priv fn command_succeeds(program: str, args: Vec<str>, timeout_ns: u64) -> bool needs { std.sys.Process } {
+    let cmd = std.sys.command(program)
+    cmd.args = args.clone()
+    cmd.timeout_ns = timeout_ns
+    try {
+        let _ = std.sys.Process.run(cmd)?
+        true
+    } catch {
+        std.sys.IoError { .. } => false,
+        std.sys.Nonzero { .. } => false,
+    }
+}
+
+priv fn detect_host_arch() -> str needs { std.sys.Process } {
+    let cmd = std.sys.command("uname")
+    cmd.args = ["-m"]
+    cmd.timeout_ns = 3000000000u64
+    let res: Option<str> = try {
+        let out = std.sys.Process.run(cmd)?
+        Option.Some(std.text.from_utf8_lossy(out.stdout).trim())
+    } catch {
+        std.sys.IoError { .. } => Option.None,
+        std.sys.Nonzero { .. } => Option.None,
+    }
+    match res {
+        .Some(a) => a,
+        .None => "x86_64",
+    }
+}
+
+priv fn ensure_cloudflared_binary(locale: tinyblood.i18n.Locale) -> Option<str> needs { std.sys.Stdio, std.sys.Fs, std.sys.Env, std.sys.Process } fails { std.sys.IoError } {
+    if command_succeeds("cloudflared", ["--version"], 5000000000u64) {
+        return .Some("cloudflared")
+    }
+    let home = std.sys.Env.var("HOME") ?? std.sys.Env.var("USERPROFILE") ?? "/tmp"
+    let bin_dir = "${home}/.tinyblood/bin"
+    let is_win = std.os.target() is .Windows
+    let bin_path = if is_win { "${bin_dir}/cloudflared.exe" } else { "${bin_dir}/cloudflared" }
+    let cached = try { std.sys.Fs.exists(bin_path)? } catch { std.sys.IoError { .. } => false }
+    if cached && command_succeeds(bin_path, ["--version"], 5000000000u64) {
+        return .Some(bin_path)
+    }
+    let dir_ok = try {
+        std.sys.Fs.make_dir_all(bin_dir)?
+        true
+    } catch {
+        std.sys.IoError { .. } => false,
+    }
+    if !dir_ok {
+        return .None
+    }
+    let esc = std.text.from_utf8_lossy([27u8])
+    let cyan = "${esc}[36m"
+    let dim = "${esc}[90m"
+    let rst = "${esc}[0m"
+    match locale {
+        .Zh => std.sys.Stdio.write_out("${cyan}tunnel${rst}  首次使用 --share，正在自动下载官方 cloudflared 到 ${dim}${bin_path}${rst} ...\n")?,
+        .En => std.sys.Stdio.write_out("${cyan}tunnel${rst}  bootstrapping official cloudflared into ${dim}${bin_path}${rst} ...\n")?,
+    }
+    let base = "https://github.com/cloudflare/cloudflared/releases/latest/download"
+    if std.os.target() is .MacOs {
+        let arch = detect_host_arch()
+        let asset = if arch == "arm64" || arch == "aarch64" { "cloudflared-darwin-arm64.tgz" } else { "cloudflared-darwin-amd64.tgz" }
+        let tgz_path = "${bin_dir}/${asset}"
+        let dl_ok = command_succeeds("curl", ["-fsSL", "${base}/${asset}", "-o", tgz_path.clone()], 90000000000u64)
+        if !dl_ok {
+            return .None
+        }
+        let untar_ok = command_succeeds("tar", ["-xzf", tgz_path.clone(), "-C", bin_dir.clone()], 30000000000u64)
+        let _cleaned = try {
+            std.sys.Fs.remove(tgz_path)?
+            true
+        } catch {
+            std.sys.IoError { .. } => false,
+        }
+        if !untar_ok {
+            return .None
+        }
+        let _ = command_succeeds("chmod", ["+x", bin_path.clone()], 5000000000u64)
+        return .Some(bin_path)
+    }
+    if std.os.target() is .Linux {
+        let arch = detect_host_arch()
+        let asset = if arch == "aarch64" || arch == "arm64" { "cloudflared-linux-arm64" } else { "cloudflared-linux-amd64" }
+        let dl_ok = command_succeeds("curl", ["-fsSL", "${base}/${asset}", "-o", bin_path.clone()], 90000000000u64)
+        if !dl_ok {
+            return .None
+        }
+        let _ = command_succeeds("chmod", ["+x", bin_path.clone()], 5000000000u64)
+        return .Some(bin_path)
+    }
+    if is_win {
+        let dl_ok = command_succeeds("curl", ["-fsSL", "${base}/cloudflared-windows-amd64.exe", "-o", bin_path.clone()], 90000000000u64)
+        if dl_ok {
+            return .Some(bin_path)
+        }
+    }
+    .None
+}
+
+priv fn spawn_cloudflare_tunnel(
+    cf_bin: str,
+    actual_port: u16,
+    log_path: str,
+) -> Option<std.sys.IoChild> needs { std.sys.Process } {
+    let cmd = std.sys.command(cf_bin)
+    cmd.args = ["tunnel", "--url", "http://127.0.0.1:${actual_port}", "--no-autoupdate"]
+    let opts = std.sys.SpawnOptions {
+        stdin: std.sys.StdinMode.Null,
+        stdout: std.sys.Stream.File { path: log_path.clone(), append: false },
+        stderr: std.sys.Stream.MergeStdout,
+        own_group: true,
+        reset_sigpipe: false,
+        detached: false,
+    }
+    try {
+        Option.Some(std.sys.spawn_io(cmd, opts)?)
+    } catch {
+        std.sys.IoError { .. } => Option.None,
+    }
+}
+
+priv fn wait_for_tunnel_url(log_path: str) -> Option<str> needs { std.sys.Fs, tinyblood.flasher.ByteLink } {
+    let tries: u64 = 0
+    while tries < 80 {
+        let text_opt: Option<str> = try {
+            Option.Some(std.sys.Fs.read_text(log_path)?)
+        } catch {
+            std.sys.IoError { .. } => Option.None,
+            std.Malformed { .. } => Option.None,
+        }
+        if text_opt is .Some(txt) {
+            if extract_trycloudflare_url(txt) is .Some(found) {
+                return .Some(found)
+            }
+        }
+        tinyblood.flasher.ByteLink.sleep_ms(150u32)
+        tries = tries + 1
+    }
+    .None
+}
+
+@derive(Copy, Eq, Show)
+pub struct StudioLaunchOptions {
+    pub studio_port: u16,
+    pub auto_open_browser: bool,
+    pub share_tunnel: bool,
+}
+
+priv fn check_studio_auth(req: HttpRequest, token: str, allowed_origin: str) -> bool {
+    if allowed_origin.is_empty() {
+        verify_request_auth(req, token)
+    } else {
+        verify_request_auth_with_origin(req, token, allowed_origin)
+    }
+}
+
 pub fn run_studio_server(
     board: tinyblood.monitor.BoardTarget,
     port: str,
     baud: u32,
     locale: tinyblood.i18n.Locale,
-    studio_port: u16,
-    auto_open_browser: bool,
+    launch: StudioLaunchOptions,
 ) -> () needs { std.sys.Stdio, std.sys.Clock, std.sys.Fs, std.sys.Net, std.sys.Random, std.sys.Process, std.sys.Env, tinyblood.monitor.Uploader, tinyblood.monitor.SerialPort, tinyblood.flasher.ByteLink } fails { std.sys.IoError } {
     let boot_start_ns = std.sys.Clock.now()
     let token = generate_session_token()
@@ -193,16 +363,36 @@ pub fn run_studio_server(
         backlog: 32,
         v6_only: .None,
     }
-    let addr = std.sys.SocketAddr.localhost(studio_port)
+    let addr = std.sys.SocketAddr.localhost(launch.studio_port)
     let listener = std.sys.Net.listen(addr, opts)?
     defer std.sys.Net.close_quiet(move listener)
     std.sys.Net.set_nonblocking(listener, true)?
     let actual_port = std.sys.Net.local_port(listener)?
 
     let st = StudioState.new(board, port, baud, locale, token, actual_port)
-    let url = "http://127.0.0.1:${actual_port}/?token=${token}"
+    let local_url = "http://127.0.0.1:${actual_port}/?token=${token}"
+    let allowed_origin = ""
+    let share_url = ""
+    let tunnel_child: Option<std.sys.IoChild> = if launch.share_tunnel {
+        let cf_opt = ensure_cloudflared_binary(locale)?
+        if cf_opt is .Some(cf_bin) {
+            let log_path = "/tmp/tinyblood-cloudflared-${actual_port}.log"
+            let child = spawn_cloudflare_tunnel(cf_bin, actual_port, log_path)
+            if wait_for_tunnel_url(log_path) is .Some(origin) {
+                allowed_origin = origin.clone()
+                share_url = "${origin}/?token=${token}"
+                st.public_url = share_url.clone()
+            }
+            move child
+        } else {
+            .None
+        }
+    } else {
+        .None
+    }
+    defer close_opt_child(move tunnel_child)
     let spec = board.spec()
-    let opened = if auto_open_browser { open_browser_url(url) } else { false }
+    let opened = if launch.auto_open_browser { open_browser_url(local_url) } else { false }
     let boot_ms = (std.sys.Clock.now() - boot_start_ns) / 1000000
     let esc = std.text.from_utf8_lossy([27u8])
     let red = "${esc}[1;31m"
@@ -217,20 +407,19 @@ pub fn run_studio_server(
         .Zh => if opened { "${green}已自动打开浏览器${rst}" } else { "${amber}请手动打开上方链接${rst}" },
         .En => if opened { "${green}browser opened${rst}" } else { "${amber}open URL manually${rst}" },
     }
-    match locale {
-        .Zh => {
-            std.sys.Stdio.write_out("${red}studio${rst}  ${bold}tinyblood${rst}  ${cyan}127.0.0.1:${actual_port}${rst}  ${spec.name} ${dim}(${spec.arch})${rst}  ${green}ready${rst}  ${dim}${boot_ms} ms${rst}\n")?
-            std.sys.Stdio.write_out("${bar}\n")?
-            std.sys.Stdio.write_out("${dim}portal${rst}  ${bold}${url}${rst}\n")?
-            std.sys.Stdio.write_out("${dim}socket${rst}  ws://127.0.0.1:${actual_port}/ws    ${dim}scope${rst}  127.0.0.1    ${dim}ui${rst}  ${browser_tag}    ${dim}stop${rst}  Ctrl+C\n")?
-        },
-        .En => {
-            std.sys.Stdio.write_out("${red}studio${rst}  ${bold}tinyblood${rst}  ${cyan}127.0.0.1:${actual_port}${rst}  ${spec.name} ${dim}(${spec.arch})${rst}  ${green}ready${rst}  ${dim}${boot_ms} ms${rst}\n")?
-            std.sys.Stdio.write_out("${bar}\n")?
-            std.sys.Stdio.write_out("${dim}portal${rst}  ${bold}${url}${rst}\n")?
-            std.sys.Stdio.write_out("${dim}socket${rst}  ws://127.0.0.1:${actual_port}/ws    ${dim}scope${rst}  127.0.0.1    ${dim}ui${rst}  ${browser_tag}    ${dim}stop${rst}  Ctrl+C\n")?
-        },
+    std.sys.Stdio.write_out("${red}studio${rst}  ${bold}tinyblood${rst}  ${cyan}127.0.0.1:${actual_port}${rst}  ${spec.name} ${dim}(${spec.arch})${rst}  ${green}ready${rst}  ${dim}${boot_ms} ms${rst}\n")?
+    std.sys.Stdio.write_out("${bar}\n")?
+    std.sys.Stdio.write_out("${dim}portal${rst}  ${bold}${local_url}${rst}\n")?
+    if !share_url.is_empty() {
+        std.sys.Stdio.write_out("${green}share ${rst}  ${bold}${share_url}${rst}  ${dim}(Cloudflare Quick Tunnel · 256-bit token)${rst}\n")?
+    } else if launch.share_tunnel {
+        match locale {
+            .Zh => std.sys.Stdio.write_out("${amber}share ${rst}  Cloudflare Tunnel 未能建立（请检查网络），当前仍可使用本地 127.0.0.1 访问\n")?,
+            .En => std.sys.Stdio.write_out("${amber}share ${rst}  Cloudflare Tunnel unavailable (check network); local 127.0.0.1 portal remains active\n")?,
+        }
     }
+    let scope_txt = if !share_url.is_empty() { "127.0.0.1 + trycloudflare" } else { "127.0.0.1" }
+    std.sys.Stdio.write_out("${dim}socket${rst}  ws://127.0.0.1:${actual_port}/ws    ${dim}scope${rst}  ${scope_txt}    ${dim}token${rst}  256-bit    ${dim}ui${rst}  ${browser_tag}    ${dim}stop${rst}  Ctrl+C\n")?
 
     let active_ws: Option<std.os.Fd> = .None
     let ws_rx = std.bytes.Bytes.with_capacity(4096)
@@ -248,7 +437,7 @@ pub fn run_studio_server(
                 let keep_ws = false
                 if parse_http_request(raw.view_of()) is .Some(req) {
                     if req.path == "/ws" {
-                        let authed = verify_request_auth(req, token)
+                        let authed = check_studio_auth(req, token, allowed_origin)
                         let ws_key = header_value(req, "sec-websocket-key")
                         if authed && ws_key is .Some(k) {
                             let hs = build_ws_handshake_response(k)
@@ -258,11 +447,11 @@ pub fn run_studio_server(
                                 keep_ws = true
                             }
                         } else {
-                            let resp = build_http_response("403 Forbidden", "text/plain; charset=utf-8", "Forbidden: invalid localhost token or origin")
+                            let resp = build_http_response("403 Forbidden", "text/plain; charset=utf-8", "Forbidden: invalid session token or origin")
                             let _ = send_all_quiet(client, resp)
                         }
                     } else if req.path == "/api/state" {
-                        if verify_request_auth(req, token) {
+                        if check_studio_auth(req, token, allowed_origin) {
                             let resp = build_http_response("200 OK", "application/json; charset=utf-8", st.snapshot_json())
                             let _ = send_all_quiet(client, resp)
                         } else {
@@ -273,12 +462,12 @@ pub fn run_studio_server(
                         let resp = build_http_response("204 No Content", "image/x-icon", "")
                         let _ = send_all_quiet(client, resp)
                     } else if req.path == "/" {
-                        if verify_request_auth(req, token) {
+                        if check_studio_auth(req, token, allowed_origin) {
                             let html = render_portal_html(token)
                             let resp = build_http_response("200 OK", "text/html; charset=utf-8", html)
                             let _ = send_all_quiet(client, resp)
                         } else {
-                            let resp = build_http_response("401 Unauthorized", "text/plain; charset=utf-8", "TinyBlood Studio requires the tokenized localhost URL printed in your terminal.")
+                            let resp = build_http_response("401 Unauthorized", "text/plain; charset=utf-8", "TinyBlood Studio requires the tokenized URL printed in your terminal.")
                             let _ = send_all_quiet(client, resp)
                         }
                     } else {

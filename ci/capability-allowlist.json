@@ -1478,10 +1478,10 @@
       "snippet": "pub fn StudioState.snapshot_json(st: StudioState) -> str needs { std.sys.Fs } {"
     },
     {
-      "fingerprint": "0ec481076d2e9dcb",
+      "fingerprint": "ebdfa216846e904a",
       "file": "studio/server.blood",
       "rule": "blood_capability_needs",
-      "snippet": "priv fn generate_session_token() -> str needs { std.sys.Random } {"
+      "snippet": "pub fn generate_session_token() -> str needs { std.sys.Random } {"
     },
     {
       "fingerprint": "b8b61a68a89e2403",
@@ -1518,6 +1518,42 @@
       "file": "studio/server.blood",
       "rule": "blood_capability_needs",
       "snippet": "priv fn open_browser_url(url: str) -> bool needs { std.sys.Process, std.sys.Env } {"
+    },
+    {
+      "fingerprint": "5819ee2e5b6d5fc8",
+      "file": "studio/server.blood",
+      "rule": "blood_capability_needs",
+      "snippet": "priv fn close_opt_child(move opt: Option<std.sys.IoChild>) needs { std.sys.Process } {"
+    },
+    {
+      "fingerprint": "4dde67f39f24b080",
+      "file": "studio/server.blood",
+      "rule": "blood_capability_needs",
+      "snippet": "priv fn command_succeeds(program: str, args: Vec<str>, timeout_ns: u64) -> bool needs { std.sys.Process } {"
+    },
+    {
+      "fingerprint": "549a4277acde4ecf",
+      "file": "studio/server.blood",
+      "rule": "blood_capability_needs",
+      "snippet": "priv fn detect_host_arch() -> str needs { std.sys.Process } {"
+    },
+    {
+      "fingerprint": "5e55e765d066ba2b",
+      "file": "studio/server.blood",
+      "rule": "blood_capability_needs",
+      "snippet": "priv fn ensure_cloudflared_binary(locale: tinyblood.i18n.Locale) -> Option<str> needs { std.sys.Stdio, std.sys.Fs, std.sys.Env, std.sys.Process } fails { std.sys.IoError } {"
+    },
+    {
+      "fingerprint": "31b669017543ed35",
+      "file": "studio/server.blood",
+      "rule": "blood_capability_needs",
+      "snippet": ") -> Option<std.sys.IoChild> needs { std.sys.Process } {"
+    },
+    {
+      "fingerprint": "bf9da64789e91c23",
+      "file": "studio/server.blood",
+      "rule": "blood_capability_needs",
+      "snippet": "priv fn wait_for_tunnel_url(log_path: str) -> Option<str> needs { std.sys.Fs, tinyblood.flasher.ByteLink } {"
     },
     {
       "fingerprint": "caaf9cc9b9e18fb4",
@@ -1566,6 +1602,12 @@
       "file": "test/studio_tests.blood",
       "rule": "blood_capability_provide",
       "snippet": "provide { std.sys.Clock.Fixed, tinyblood.monitor.SimUploader } {"
+    },
+    {
+      "fingerprint": "310049f83902cb06",
+      "file": "test/studio_tests.blood",
+      "rule": "blood_capability_provide",
+      "snippet": "provide { std.sys.Host } {"
     },
     {
       "fingerprint": "dd70bb8c4f0a101b",
