@@ -19,16 +19,16 @@ concurrency:
 
 jobs:
   push-to-gitee:
-    name: Push GitHub Ref to Gitee
+    name: Push GitHub Ref & Sync Gitee Releases
     runs-on: ubuntu-latest
-    timeout-minutes: 10
+    timeout-minutes: 15
     steps:
       - name: Checkout full git history
         uses: actions/checkout@v4
         with:
           fetch-depth: 0
 
-      - name: Push ref to Gitee mirror
+      - name: Push ref and tags to Gitee mirror
         env:
           GITEE_PUSH_TOKEN: ${{ secrets.GITEE_PUSH_TOKEN }}
           GITEE_REPO_URL: ${{ vars.GITEE_REPO_URL || 'https://gitee.com/ctkqiang/tinyblood.git' }}
@@ -62,5 +62,21 @@ jobs:
             echo "Mirrored tag \`${REF_NAME}\` to Gitee (Gitee Go triggered)." >> "${GITHUB_STEP_SUMMARY}"
           else
             git push "${GITEE_REPO_URL}" "HEAD:refs/heads/${REF_NAME}"
-            echo "Mirrored branch \`${REF_NAME}\` to Gitee (Gitee Go triggered)." >> "${GITHUB_STEP_SUMMARY}"
+            git push "${GITEE_REPO_URL}" --tags || true
+            echo "Mirrored branch \`${REF_NAME}\` and tags to Gitee (Gitee Go triggered)." >> "${GITHUB_STEP_SUMMARY}"
           fi
+
+      - name: Backfill and sync GitHub Releases to Gitee Releases
+        if: github.ref == 'refs/heads/main' || github.ref_type == 'tag' || github.event_name == 'workflow_dispatch'
+        env:
+          GITEE_PUSH_TOKEN: ${{ secrets.GITEE_PUSH_TOKEN }}
+          GITEE_API_TOKEN: ${{ secrets.GITEE_API_TOKEN }}
+          GITHUB_TOKEN: ${{ secrets.GITHUB_TOKEN }}
+          GITEE_OWNER: ${{ vars.GITEE_OWNER || 'ctkqiang' }}
+          GITEE_REPO_NAME: ${{ vars.GITEE_REPO_NAME || 'tinyblood' }}
+        run: |
+          set -euo pipefail
+          python3 ci/jobs/publish_gitee_release.py \
+            --owner "${GITEE_OWNER}" \
+            --repo "${GITEE_REPO_NAME}" \
+            --sync-from-github "${GITHUB_REPOSITORY}"
