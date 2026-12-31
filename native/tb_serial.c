@@ -174,6 +174,42 @@ int64_t tb_serial_read(int32_t handle, uint8_t *buf, size_t max_len, uint32_t ti
     return (int64_t)got;
 }
 
+int64_t tb_serial_list_ports(uint8_t *buf, size_t max_len) {
+    if (buf == NULL || max_len == 0) {
+        return 0;
+    }
+    char names[65536];
+    DWORD got = QueryDosDeviceA(NULL, names, (DWORD)sizeof(names));
+    if (got == 0) {
+        return 0;
+    }
+    size_t out = 0;
+    size_t i = 0;
+    while (i < (size_t)got && names[i] != '\0') {
+        const char *entry = names + i;
+        size_t len = strlen(entry);
+        if (len >= 4 && (entry[0] == 'C' || entry[0] == 'c') &&
+            (entry[1] == 'O' || entry[1] == 'o') &&
+            (entry[2] == 'M' || entry[2] == 'm') &&
+            entry[3] >= '0' && entry[3] <= '9') {
+            int digits_only = 1;
+            for (size_t j = 3; j < len; j++) {
+                if (entry[j] < '0' || entry[j] > '9') {
+                    digits_only = 0;
+                    break;
+                }
+            }
+            if (digits_only && out + len + 1 < max_len) {
+                memcpy(buf + out, entry, len);
+                out += len;
+                buf[out++] = '\n';
+            }
+        }
+        i += len + 1;
+    }
+    return (int64_t)out;
+}
+
 #else
 
 #include <errno.h>
@@ -222,7 +258,32 @@ int32_t tb_serial_open(const uint8_t *path, size_t path_len, uint32_t baud) {
     }
     path_buf[path_len] = '\0';
 
-    int fd = open(path_buf, O_RDWR | O_NOCTTY | O_NONBLOCK);
+    int fd = -1;
+    if (path_len > 5 && path_buf[0] == 'f' && path_buf[1] == 'd' &&
+        path_buf[2] == ':' && path_buf[3] == '/' && path_buf[4] == '/') {
+        int parsed = 0;
+        for (size_t i = 5; i < path_len; i++) {
+            if (path_buf[i] < '0' || path_buf[i] > '9') {
+                return -1;
+            }
+            parsed = (parsed * 10) + (path_buf[i] - '0');
+            if (parsed > 65535) {
+                return -1;
+            }
+        }
+        if (fcntl(parsed, F_GETFD) < 0) {
+            return -1;
+        }
+        fd = dup(parsed);
+        if (fd < 0) {
+            return -1;
+        }
+        if (!isatty(fd)) {
+            return (int32_t)fd;
+        }
+    } else {
+        fd = open(path_buf, O_RDWR | O_NOCTTY | O_NONBLOCK);
+    }
     if (fd < 0) {
         return -1;
     }
@@ -357,6 +418,12 @@ int64_t tb_serial_read(int32_t handle, uint8_t *buf, size_t max_len, uint32_t ti
         return -1;
     }
     return (int64_t)n;
+}
+
+int64_t tb_serial_list_ports(uint8_t *buf, size_t max_len) {
+    (void)buf;
+    (void)max_len;
+    return 0;
 }
 
 #endif

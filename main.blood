@@ -9,8 +9,14 @@ pub struct CliConfig {
     pub flash_only: bool,
     pub flash_offset: Option<u32>,
     pub board: tinyblood.monitor.BoardTarget,
+    pub programmer: tinyblood.flasher.ProgrammerKind,
     pub port: str,
+    pub port_explicit: bool,
     pub baud: u32,
+    pub bind_header_path: str,
+    pub bind_channel_name: str,
+    pub bind_out_path: str,
+    pub bind_namespace: str,
     pub locale: tinyblood.i18n.Locale,
     pub hardware_mode: bool,
     pub studio_mode: bool,
@@ -69,9 +75,14 @@ pub fn parse_cli_args(args: Vec<str>) -> CliConfig {
     let flash_only = false
     let flash_offset: Option<u32> = .None
     let board = tinyblood.monitor.BoardTarget.Esp32C3
+    let programmer = tinyblood.flasher.ProgrammerKind.Auto
     let port = "/dev/cu.usbmodem101"
     let port_explicit = false
     let baud: u32 = 0
+    let bind_header_path = ""
+    let bind_channel_name = ""
+    let bind_out_path = ""
+    let bind_namespace = "tinyblood.custom"
     let locale = tinyblood.i18n.default_locale()
     let hardware_mode = false
     let studio_mode = false
@@ -108,6 +119,23 @@ pub fn parse_cli_args(args: Vec<str>) -> CliConfig {
             i = i + 1
             run_blood_path = args[i].clone()
             hardware_mode = true
+        } else if arg == "bind" && (i + 1) < n {
+            i = i + 1
+            bind_header_path = args[i].clone()
+        } else if arg == "--channel" && (i + 1) < n {
+            i = i + 1
+            bind_channel_name = args[i].clone()
+        } else if (arg == "--out" || arg == "-o") && (i + 1) < n {
+            i = i + 1
+            bind_out_path = args[i].clone()
+        } else if arg == "--namespace" && (i + 1) < n {
+            i = i + 1
+            bind_namespace = args[i].clone()
+        } else if (arg == "--programmer" || arg == "--bridge") && (i + 1) < n {
+            i = i + 1
+            if tinyblood.flasher.parse_programmer(args[i]) is .Some(parsed_prog) {
+                programmer = parsed_prog
+            }
         } else if arg == "--studio-port" && (i + 1) < n {
             i = i + 1
             studio_mode = true
@@ -184,8 +212,14 @@ pub fn parse_cli_args(args: Vec<str>) -> CliConfig {
         flash_only,
         flash_offset,
         board,
+        programmer,
         port,
+        port_explicit,
         baud,
+        bind_header_path,
+        bind_channel_name,
+        bind_out_path,
+        bind_namespace,
         locale,
         hardware_mode,
         studio_mode,
@@ -207,8 +241,8 @@ priv fn cli_help_text(locale: tinyblood.i18n.Locale) -> str {
     let rst = "${esc}[0m"
     let bar = "${red}━━━━━━━━━━━━━━━━━${rst} ${dim}━━━${rst} ${cyan}━━━━━━━━━━━━━━━━━━━━━━━${rst} ${dim}━━━━━━━━━━━━━━━━━━━━━${rst} ${green}━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━${rst} ${dim}━${rst}"
     match locale {
-        .Zh => "${red}usage${rst}  ${bold}tinyblood${rst} ${dim}[options] <verb> [args]${rst}\n${bar}\n  ${red}studio${rst}      启动纯 Blood 本地硬件分析与直刷网页门户 ${dim}(自动打开浏览器 · 127.0.0.1:4177 · 256-bit 令牌)${rst}\n  ${red}flash${rst}       内置原生 USB 烧录 .bin/.hex/.uf2 ${dim}(SLIP · STK500 · AN3155 · UF2)${rst}\n  ${red}run${rst}         编译 .blood -> TBB1 字节码并直传开发板 NVS 持久化运行\n  ${red}monitor${rst}     启动交互式串口监视器、10 列硬件表与热重载工具链\n\n${dim}flags:${rst} --board SLUG · --port DEV · --baud RATE · --image ELF|BIN · --offset ADDR\n       --runtime BIN · --flash-only · --hardware · --studio-port PORT · --share · --no-open · --locale zh|en · -V · -h\n${dim}more:${rst}  监视器内按 ${bold}w${rst} 一键打开网页门户 · ${cyan}tinyblood studio --share${rst} (免安装 Cloudflare 隧道跨网分享)",
-        .En => "${red}usage${rst}  ${bold}tinyblood${rst} ${dim}[options] <verb> [args]${rst}\n${bar}\n  ${red}studio${rst}      launch pure-Blood localhost hardware profiler & flash portal ${dim}(auto-opens browser · 127.0.0.1:4177 · 256-bit token)${rst}\n  ${red}flash${rst}       flash .bin/.hex/.uf2 over native USB ${dim}(SLIP · STK500 · AN3155 · UF2)${rst}\n  ${red}run${rst}         compile .blood -> TBB1 bytecode & push to on-chip NVS VM\n  ${red}monitor${rst}     start interactive serial monitor, 10-col hardware table & hot reload\n\n${dim}flags:${rst} --board SLUG · --port DEV · --baud RATE · --image ELF|BIN · --offset ADDR\n       --runtime BIN · --flash-only · --hardware · --studio-port PORT · --share · --no-open · --locale zh|en · -V · -h\n${dim}more:${rst}  press ${bold}w${rst} inside monitor to launch web portal · ${cyan}tinyblood studio --share${rst} (zero-install Cloudflare Quick Tunnel)",
+        .Zh => "${red}usage${rst}  ${bold}tinyblood${rst} ${dim}[options] <verb> [args]${rst}\n${bar}\n  ${red}studio${rst}      启动纯 Blood 本地硬件分析与直刷网页门户 ${dim}(自动打开浏览器 · 127.0.0.1:4177 · 256-bit 令牌)${rst}\n  ${red}flash${rst}       内置原生 USB 烧录 .bin/.hex/.uf2 ${dim}(SLIP · STK500 · AN3155 · UF2)${rst}\n  ${red}run${rst}         编译 .blood -> TBB1 字节码并直传开发板 NVS 持久化运行\n  ${red}bind${rst}        解析自定义 C 头文件 (.h) 并生成纯 Blood 原生互操作通道\n  ${red}monitor${rst}     启动交互式串口监视器、10 列硬件表与热重载工具链\n\n${dim}flags:${rst} --board SLUG · --programmer ch340|ch343|cp2102|ftdi|esp-jtag|stk500|auto\n       --port DEV (COM3 / /dev/cu.* / /dev/ttyUSB0 / fd://3 Termux) · --baud RATE · --offset ADDR\n       --channel NAME · --out FILE · --namespace NS · --studio-port PORT · --share · --locale zh|en\n${dim}more:${rst}  监视器内按 ${bold}w${rst} 一键打开网页门户 · ${cyan}tinyblood bind driver.h --out bridge.blood${rst}",
+        .En => "${red}usage${rst}  ${bold}tinyblood${rst} ${dim}[options] <verb> [args]${rst}\n${bar}\n  ${red}studio${rst}      launch pure-Blood localhost hardware profiler & flash portal ${dim}(auto-opens browser · 127.0.0.1:4177 · 256-bit token)${rst}\n  ${red}flash${rst}       flash .bin/.hex/.uf2 over native USB ${dim}(SLIP · STK500 · AN3155 · UF2)${rst}\n  ${red}run${rst}         compile .blood -> TBB1 bytecode & push to on-chip NVS VM\n  ${red}bind${rst}        parse a custom C header (.h) and emit a pure-Blood interop channel\n  ${red}monitor${rst}     start interactive serial monitor, 10-col hardware table & hot reload\n\n${dim}flags:${rst} --board SLUG · --programmer ch340|ch343|cp2102|ftdi|esp-jtag|stk500|auto\n       --port DEV (COM3 / /dev/cu.* / /dev/ttyUSB0 / fd://3 Termux) · --baud RATE · --offset ADDR\n       --channel NAME · --out FILE · --namespace NS · --studio-port PORT · --share · --locale zh|en\n${dim}more:${rst}  press ${bold}w${rst} inside monitor to launch web portal · ${cyan}tinyblood bind driver.h --out bridge.blood${rst}",
     }
 }
 
@@ -425,16 +459,92 @@ priv fn run_blood_push(cfg: CliConfig) -> bool needs { std.sys.Stdio, std.sys.Cl
     }
 }
 
+priv fn derive_channel_name(path: str) -> str {
+    let parts = path.split("/")
+    let base = if parts.len() > 0 { parts[parts.len() - 1] } else { path }
+    let stem = base.replace(".hpp", "").replace(".h", "").replace("-", "_").replace(".", "_")
+    if stem.trim().is_empty() { "native_header" } else { stem.trim() }
+}
+
+priv fn verify_interop_channel_selfcheck(ch_name: str, header_path: str) -> bool {
+    let ch = tinyblood.interop.NativeChannel.new(ch_name, header_path).with_max_payload(4096)
+    provide { tinyblood.interop.SimNativeBridge } {
+        let ping_ok = match (try ch.invoke_i64("ping", [])) {
+            .Ok(v) => v == 1,
+            .Err(_) => false,
+        }
+        let u64_ok = match (try ch.invoke_u64("ping", [])) {
+            .Ok(v) => v == 1,
+            .Err(_) => false,
+        }
+        let ready_ok = match (try ch.invoke_bool("is_ready", [])) {
+            .Ok(v) => v,
+            .Err(_) => false,
+        }
+        let bytes_ok = match (try ch.invoke_bytes("echo_bytes", [1u8])) {
+            .Ok(buf) => buf.len() == 1,
+            .Err(_) => false,
+        }
+        let void_ok = match (try ch.invoke_void("noop", [])) {
+            .Ok(_) => true,
+            .Err(_) => false,
+        }
+        ping_ok && u64_ok && ready_ok && bytes_ok && void_ok
+    }
+}
+
+priv fn run_header_bind(cfg: CliConfig) -> () needs { std.sys.Stdio, std.sys.Fs } fails { std.sys.IoError } {
+    let src_opt: Option<str> = try {
+        Option.Some(std.sys.Fs.read_text(cfg.bind_header_path)?)
+    } catch {
+        std.sys.IoError { .. } => Option.None,
+        std.Malformed { .. } => Option.None,
+    }
+    let header_src = match src_opt {
+        .Some(t) => t,
+        .None => {
+            write_line("[bind:error] cannot read C header: ${cfg.bind_header_path}")?
+            return
+        },
+    }
+    let ch_name = if cfg.bind_channel_name.trim().is_empty() {
+        derive_channel_name(cfg.bind_header_path)
+    } else {
+        cfg.bind_channel_name.trim()
+    }
+    let spec = tinyblood.interop.parse_c_header(ch_name, cfg.bind_header_path, header_src)
+    let bridge = tinyblood.interop.emit_blood_bridge(spec, cfg.bind_namespace)
+    let ffi_snippet = tinyblood.interop.emit_package_ffi_snippet(spec, "", ".")
+    let selfcheck_ok = verify_interop_channel_selfcheck(ch_name, cfg.bind_header_path)
+    if !cfg.bind_out_path.trim().is_empty() {
+        let fd = std.sys.Fs.open(cfg.bind_out_path, std.sys.OpenHow.Truncate)?
+        defer std.sys.Fs.close_quiet(move fd)
+        std.sys.Fs.write_all(fd, std.bytes.of_str(bridge))?
+        let check_tag = if selfcheck_ok { "ok" } else { "warn" }
+        write_line("[bind:${check_tag}] ${cfg.bind_header_path} -> ${cfg.bind_out_path} (${spec.functions.len()} C symbols bound to channel '${ch_name}')")?
+        write_line(ffi_snippet)?
+    } else {
+        write_line(bridge)?
+    }
+}
+
 pub fn main() fails { std.sys.IoError, std.Malformed } {
     provide { std.sys.Host } {
         let args = std.os.args()
         let cfg = parse_cli_args(args)
+        if !cfg.port_explicit && !cfg.studio_mode {
+            cfg.port = tinyblood.flasher.default_port_for_os(tinyblood.flasher.detect_host_os())
+        }
         if cfg.show_version {
             write_line("tinyblood 0.1.0")?
             return
         }
         if cfg.show_help {
             write_line(cli_help_text(cfg.locale))?
+            return
+        }
+        if !cfg.bind_header_path.is_empty() {
+            run_header_bind(cfg)?
             return
         }
         let studio_opts = tinyblood.studio.StudioLaunchOptions {

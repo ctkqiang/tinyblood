@@ -65,7 +65,7 @@ priv fn parse_u32_offset(raw: str) -> Option<u32> {
 pub fn dispatch_ws_command(
     mut st: StudioState,
     raw_msg: str,
-) -> str needs { std.sys.Clock, std.sys.Fs, tinyblood.flasher.ByteLink } {
+) -> str needs { std.sys.Clock, std.sys.Fs, std.sys.Env, tinyblood.flasher.ByteLink } {
     let (cmd, payload) = split_first_line(raw_msg)
     if cmd == "SELECT" {
         let parts = payload.split("|")
@@ -77,6 +77,11 @@ pub fn dispatch_ws_command(
                 std.Overflow { .. } => 115200,
             }
             let next_baud: u32 = if next_baud_u64 > 0 && next_baud_u64 <= 4000000 { next_baud_u64.to_u32() } else { 115200u32 }
+            if parts.len() >= 4 {
+                if tinyblood.flasher.parse_programmer(parts[3]) is .Some(parsed_prog) {
+                    st.programmer = parsed_prog
+                }
+            }
             st.switch_target(next_board, next_port, next_baud)
             if !next_port.is_empty() {
                 let _ = st.connect_serial()

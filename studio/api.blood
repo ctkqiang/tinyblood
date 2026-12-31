@@ -25,6 +25,7 @@ pub struct StudioBuildSummary {
 
 pub struct StudioState {
     pub session: tinyblood.monitor.MonitorSession,
+    pub programmer: tinyblood.flasher.ProgrammerKind,
     pub token: str,
     pub port_num: u16,
     pub public_url: str,
@@ -120,19 +121,44 @@ pub fn board_slug(board: tinyblood.monitor.BoardTarget) -> str {
     }
 }
 
-pub fn scan_serial_ports() -> Vec<str> needs { std.sys.Fs } {
+priv fn is_virtual_serial_path(port: str) -> bool {
+    port.starts_with("COM")
+        || port.starts_with("com")
+        || port.starts_with("\\\\.\\COM")
+        || port.starts_with("fd://")
+}
+
+pub fn scan_serial_ports() -> Vec<str> needs { std.sys.Fs, std.sys.Env } {
     let ports: Vec<str> = []
+    if std.sys.Env.var("TINYBLOOD_TERMUX_FD") is .Some(tfd) {
+        let trimmed = tfd.trim()
+        if !trimmed.is_empty() {
+            if trimmed.starts_with("fd://") {
+                ports.push(trimmed)
+            } else {
+                ports.push("fd://${trimmed}")
+            }
+        }
+    }
     let dev_res = try { std.sys.Fs.list("/dev")? } catch { std.sys.IoError { .. } => [] }
     for entry in dev_res {
         let name = entry.name
         let is_usb = name.starts_with("cu.usb")
             || name.starts_with("cu.SLAB")
-            || name.starts_with("cu.wchusb")
+            || name.starts_with("cu.wch")
+            || name.starts_with("cu.CH34")
+            || name.starts_with("cu.FT")
+            || name.starts_with("cu.PL2303")
             || name.starts_with("ttyUSB")
             || name.starts_with("ttyACM")
+            || name.starts_with("ttyGS")
         if is_usb {
             ports.push("/dev/${name}")
         }
+    }
+    let by_id_res = try { std.sys.Fs.list("/dev/serial/by-id")? } catch { std.sys.IoError { .. } => [] }
+    for entry in by_id_res {
+        ports.push("/dev/serial/by-id/${entry.name}")
     }
     let vol_res = try { std.sys.Fs.list("/Volumes")? } catch { std.sys.IoError { .. } => [] }
     for entry in vol_res {
@@ -140,6 +166,22 @@ pub fn scan_serial_ports() -> Vec<str> needs { std.sys.Fs } {
         if name.contains("RPI-RP2") || name.contains("FEATHER") || name.contains("BOOT") {
             ports.push("/Volumes/${name}")
         }
+    }
+    let host_os = tinyblood.flasher.detect_host_os()
+    match host_os {
+        .Windows => {
+            let com_idx: u32 = 1
+            while com_idx <= 16 {
+                let candidate = "COM${com_idx}"
+                let dev_path = "\\\\.\\${candidate}"
+                let ok = try { std.sys.Fs.exists(dev_path)? } catch { std.sys.IoError { .. } => false }
+                if ok {
+                    ports.push(candidate)
+                }
+                com_idx = com_idx + 1
+            }
+        },
+        _ => (),
     }
     ports
 }
@@ -338,6 +380,7 @@ pub fn StudioState.new(
 
     StudioState {
         session,
+        programmer: tinyblood.flasher.ProgrammerKind.Auto,
         token: token.clone(),
         port_num,
         public_url: "",
@@ -457,10 +500,14 @@ pub fn StudioState.connect_serial(mut st: StudioState) -> bool needs { std.sys.C
     }
 }
 
-pub fn StudioState.auto_connect_if_needed(mut st: StudioState) -> bool needs { std.sys.Clock, std.sys.Fs, tinyblood.flasher.ByteLink } {
+pub fn StudioState.auto_connect_if_needed(mut st: StudioState) -> bool needs { std.sys.Clock, std.sys.Fs, std.sys.Env, tinyblood.flasher.ByteLink } {
     let ports = scan_serial_ports()
     if st.device_connected {
-        let still_there = try { std.sys.Fs.exists(st.session.port)? } catch { std.sys.IoError { .. } => false }
+        let still_there = if is_virtual_serial_path(st.session.port) {
+            true
+        } else {
+            try { std.sys.Fs.exists(st.session.port)? } catch { std.sys.IoError { .. } => false }
+        }
         if !still_there {
             let lost = st.session.port.clone()
             st.disconnect_serial()
@@ -478,7 +525,11 @@ pub fn StudioState.auto_connect_if_needed(mut st: StudioState) -> bool needs { s
         return false
     }
     if !st.session.port.trim().is_empty() {
-        let exists = try { std.sys.Fs.exists(st.session.port)? } catch { std.sys.IoError { .. } => false }
+        let exists = if is_virtual_serial_path(st.session.port) {
+            true
+        } else {
+            try { std.sys.Fs.exists(st.session.port)? } catch { std.sys.IoError { .. } => false }
+        }
         if exists {
             return st.connect_serial()
         }
@@ -924,13 +975,17 @@ pub fn StudioState.flash_binary_path(
     out_msg
 }
 
-pub fn StudioState.snapshot_json(st: StudioState) -> str needs { std.sys.Fs } {
+pub fn StudioState.snapshot_json(st: StudioState) -> str needs { std.sys.Fs, std.sys.Env } {
     let spec = st.session.board.spec()
+    let host_os = tinyblood.flasher.detect_host_os()
     let ports = scan_serial_ports()
     let demos = scan_demo_files()
     let out = std.bytes.Bytes.with_capacity(4096)
     let conn_str = if st.device_connected { "true" } else { "false" }
     out.push_str("{")
+    out.push_str("\"host_os\":\"${tinyblood.flasher.host_os_slug(host_os)}\",")
+    out.push_str("\"port_placeholder\":\"${json_escape(tinyblood.flasher.port_placeholder_for_os(host_os))}\",")
+    out.push_str("\"programmer\":\"${tinyblood.flasher.programmer_slug(st.programmer)}\",")
     out.push_str("\"board\":{")
     out.push_str("\"slug\":\"${json_escape(board_slug(st.session.board))}\",")
     out.push_str("\"name\":\"${json_escape(spec.name)}\",")

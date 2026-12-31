@@ -41,11 +41,20 @@ import { tokenClass, tokenizeBlood } from "@/lib/highlight";
 import { RELEASES_URL } from "@/lib/release";
 import { formatBytesHuman, formatVoltageV } from "@/lib/sandbox";
 import {
+  detectBrowserHostOs,
+  detectSiliconFromSerialBanner,
+  HOST_OS_PROFILES,
   identifyUsbDevice,
+  inferProgrammerId,
   parseSerialTelemetry,
+  PROGRAMMER_OPTIONS,
+  upgradeWithAvrSiliconProbe,
   upgradeWithEspSiliconProbe,
+  upgradeWithSerialBanner,
   VIRTUAL_PLUG_PRESETS,
   type DetectedHardware,
+  type HostOsId,
+  type ProgrammerId,
   type VirtualPlugPreset,
 } from "@/lib/usbDetect";
 import {
@@ -54,6 +63,7 @@ import {
   getAuthorizedWebSerialPorts,
   getWebSerialApi,
   isWebSerialSupported,
+  probeAvrChip,
   probeEspChip,
   requestWebSerialPort,
   type WebSerialConnectionEvent,
@@ -124,6 +134,8 @@ export function WebSerialFlasher({ locale }: WebSerialFlasherProps) {
       "Esp32S3"
   );
   const [baudRate, setBaudRate] = useState<number>(115200);
+  const [programmerId, setProgrammerId] = useState<ProgrammerId>("auto");
+  const [hostOs, setHostOs] = useState<HostOsId>(() => detectBrowserHostOs());
   const [eraseAll, setEraseAll] = useState(false);
   const [showSource, setShowSource] = useState(false);
 
@@ -143,7 +155,23 @@ export function WebSerialFlasher({ locale }: WebSerialFlasherProps) {
 
   const readerRef = useRef<ReadableStreamDefaultReader<Uint8Array> | null>(null);
   const readingRef = useRef(false);
+  const probingRef = useRef(false);
+  const flashingRef = useRef(false);
+  const detectedRef = useRef<DetectedHardware | null>(null);
+  const localeRef = useRef<Locale>(locale);
   const consoleEndRef = useRef<HTMLDivElement | null>(null);
+
+  useEffect(() => {
+    detectedRef.current = detected;
+  }, [detected]);
+
+  useEffect(() => {
+    localeRef.current = locale;
+  }, [locale]);
+
+  useEffect(() => {
+    flashingRef.current = flashing;
+  }, [flashing]);
 
   const recommendedSet = useMemo(
     () => new Set(detected?.recommendedDemoIds ?? []),
@@ -234,10 +262,16 @@ export function WebSerialFlasher({ locale }: WebSerialFlasherProps) {
     setConsoleLines((prev) => [...prev.slice(-140), `[${now}] ${line}`]);
   };
 
+  const activeHostProfile = useMemo(
+    () => HOST_OS_PROFILES.find((item) => item.id === hostOs) ?? HOST_OS_PROFILES[0],
+    [hostOs]
+  );
+
   const applyDetectedHardware = (
     hw: DetectedHardware,
     autoSelectTopDemo: boolean,
   ) => {
+    detectedRef.current = hw;
     setDetected(hw);
     setBoardKey(hw.boardKey);
     setBaudRate(hw.recommendedBaud);
@@ -251,6 +285,14 @@ export function WebSerialFlasher({ locale }: WebSerialFlasherProps) {
       }
     }
   };
+
+  const runSiliconProbeRef = useRef<
+    (
+      targetPort: WebSerialPort,
+      baseHw: DetectedHardware,
+      mode: "auto" | "manual",
+    ) => Promise<DetectedHardware | null>
+  >(async () => null);
 
   useEffect(() => {
     let mounted = true;
@@ -270,17 +312,22 @@ export function WebSerialFlasher({ locale }: WebSerialFlasherProps) {
 
     void getAuthorizedWebSerialPorts().then((ports) => {
       if (!active || ports.length === 0) return;
-      const first = ports[0];
-      const info = first.getInfo();
+      const chosen = ports[ports.length - 1];
+      const info = chosen.getInfo();
       const hw = identifyUsbDevice(info, "usb-hotplug");
-      setPort(first);
+      setPort(chosen);
       setPortLabel(formatUsbInfo(info));
+      setProgrammerId(inferProgrammerId(info));
       applyDetectedHardware(hw, true);
+      setFilterKey("Matched");
       appendLog(
-        locale === "zh"
+        localeRef.current === "zh"
           ? `自动检测到已授权 USB 设备：${hw.deviceLabelZh} (${hw.vidHex}:${hw.pidHex} · ${hw.usbBridge})`
           : `Auto-detected authorized USB device: ${hw.deviceLabelEn} (${hw.vidHex}:${hw.pidHex} · ${hw.usbBridge})`
       );
+      if (hw.needsAutoProbe) {
+        void runSiliconProbeRef.current(chosen, hw, "auto");
+      }
     });
 
     const api = getWebSerialApi();
@@ -294,13 +341,17 @@ export function WebSerialFlasher({ locale }: WebSerialFlasherProps) {
       const hw = identifyUsbDevice(info, "usb-hotplug");
       setPort(connectedPort);
       setPortLabel(formatUsbInfo(info));
+      setProgrammerId(inferProgrammerId(info));
       applyDetectedHardware(hw, true);
       setFilterKey("Matched");
       appendLog(
-        locale === "zh"
+        localeRef.current === "zh"
           ? `USB 插入自动识别：${hw.deviceLabelZh} (${hw.vidHex}:${hw.pidHex}) → 已切换目标板 .${hw.boardKey}`
           : `USB plug-in auto-detected: ${hw.deviceLabelEn} (${hw.vidHex}:${hw.pidHex}) → switched target to .${hw.boardKey}`
       );
+      if (hw.needsAutoProbe) {
+        void runSiliconProbeRef.current(connectedPort, hw, "auto");
+      }
     };
 
     const handleDisconnect = (event: WebSerialConnectionEvent) => {
@@ -312,7 +363,7 @@ export function WebSerialFlasher({ locale }: WebSerialFlasherProps) {
           setMonitorOpen(false);
           setDetected((prev) => (prev?.source === "preview" ? prev : null));
           appendLog(
-            locale === "zh"
+            localeRef.current === "zh"
               ? "USB 设备已拔出，串口监视器已断开"
               : "USB device unplugged; serial monitor detached"
           );
@@ -392,6 +443,25 @@ export function WebSerialFlasher({ locale }: WebSerialFlasherProps) {
           for (const line of parts) {
             if (line.length > 0) {
               appendLog(`RX | ${line}`);
+              const curHw = detectedRef.current;
+              if (!curHw || curHw.confidence !== "silicon") {
+                const bannerMatch = detectSiliconFromSerialBanner(line);
+                if (bannerMatch) {
+                  const baseHw =
+                    curHw ?? identifyUsbDevice(activePort.getInfo(), "usb-selected");
+                  const upgraded = upgradeWithSerialBanner(
+                    baseHw,
+                    bannerMatch.boardKey,
+                    bannerMatch.chipName,
+                  );
+                  applyDetectedHardware(upgraded, false);
+                  appendLog(
+                    localeRef.current === "zh"
+                      ? `串口日志自动锁定芯片：${bannerMatch.chipName} → .${upgraded.boardKey}`
+                      : `Serial banner locked silicon: ${bannerMatch.chipName} → .${upgraded.boardKey}`
+                  );
+                }
+              }
             }
           }
         }
@@ -436,21 +506,139 @@ export function WebSerialFlasher({ locale }: WebSerialFlasherProps) {
     event.target.value = "";
   };
 
-  const handlePickAndAutoDetect = async (): Promise<WebSerialPort | null> => {
+  const runSiliconProbe = async (
+    targetPort: WebSerialPort,
+    baseHw: DetectedHardware,
+    mode: "auto" | "manual",
+  ): Promise<DetectedHardware | null> => {
+    if (probingRef.current || flashingRef.current) return null;
+    probingRef.current = true;
+    setProbingChip(true);
+    const curLocale = localeRef.current;
+    try {
+      await stopMonitorStream(targetPort);
+
+      if (baseHw.supportsEspProbe) {
+        appendLog(
+          curLocale === "zh"
+            ? "正在自动握手 ESP ROM 引导程序读取精确芯片型号、MAC 与 Flash 容量..."
+            : "Auto-probing ESP ROM bootloader for exact silicon, MAC, and flash size..."
+        );
+        try {
+          const res = await probeEspChip(targetPort, 115200, appendLog, {
+            attempts: mode === "manual" ? 5 : 2,
+          });
+          const upgraded = upgradeWithEspSiliconProbe(
+            baseHw,
+            res.chipName,
+            res.macAddress,
+            res.flashSize,
+          );
+          applyDetectedHardware(upgraded, true);
+          setFilterKey("Matched");
+          setStatusKind("ok");
+          appendLog(
+            curLocale === "zh"
+              ? `芯片校验成功：${res.chipName}${res.macAddress ? ` · MAC ${res.macAddress}` : ""}${res.flashSize ? ` · Flash ${res.flashSize}` : ""} → 已锁定 .${upgraded.boardKey}`
+              : `Silicon verified: ${res.chipName}${res.macAddress ? ` · MAC ${res.macAddress}` : ""}${res.flashSize ? ` · Flash ${res.flashSize}` : ""} → locked to .${upgraded.boardKey}`
+          );
+          return upgraded;
+        } catch {
+          if (!baseHw.supportsAvrProbe && mode === "manual") {
+            setStatusKind("error");
+            appendLog(
+              curLocale === "zh"
+                ? "ESP ROM 握手超时：若板载无自动下载电路，请按住 BOOT 键后再点击“深度读取芯片”。"
+                : "ESP ROM handshake timed out: if your board lacks auto-reset, hold BOOT and click Deep Chip Probe."
+            );
+            return null;
+          }
+        }
+      }
+
+      if (baseHw.supportsAvrProbe) {
+        appendLog(
+          curLocale === "zh"
+            ? "未检测到 ESP 引导，正在通过 STK500v1 探测 Arduino / AVR 芯片签名..."
+            : "No ESP bootloader response; probing STK500v1 Optiboot for Arduino / AVR silicon signature..."
+        );
+        const avrRes = await probeAvrChip(targetPort);
+        if (avrRes) {
+          const upgraded = upgradeWithAvrSiliconProbe(
+            baseHw,
+            avrRes.boardKey,
+            avrRes.chipName,
+            avrRes.signatureHex,
+            avrRes.bootloaderBaud,
+          );
+          applyDetectedHardware(upgraded, true);
+          setFilterKey("Matched");
+          setStatusKind("ok");
+          appendLog(
+            curLocale === "zh"
+              ? `AVR 芯片校验成功：${avrRes.chipName} (签名 ${avrRes.signatureHex} @ ${avrRes.bootloaderBaud}bps) → 已锁定 .${upgraded.boardKey}`
+              : `AVR silicon verified: ${avrRes.chipName} (sig ${avrRes.signatureHex} @ ${avrRes.bootloaderBaud}bps) → locked to .${upgraded.boardKey}`
+          );
+          return upgraded;
+        }
+      }
+
+      if (mode === "manual") {
+        setStatusKind("error");
+        appendLog(
+          curLocale === "zh"
+            ? "芯片深度识别未收到引导应答（ESP 请按住 BOOT 键重试；也可打开串口监视器按 RST 从启动日志自动识别）。"
+            : "Deep silicon probe got no bootloader reply (hold BOOT on ESP, or open Serial Monitor and press RST for passive banner detection)."
+        );
+      } else {
+        appendLog(
+          curLocale === "zh"
+            ? `自动引导探测未应答，已保留 USB 桥接匹配 (.${baseHw.boardKey})；按住 BOOT 点击“深度读取芯片”或打开串口监视器可进一步校验。`
+            : `Auto-probe got no bootloader reply; keeping USB bridge match (.${baseHw.boardKey}). Hold BOOT and click Deep Chip Probe or open Serial Monitor.`
+        );
+      }
+      return null;
+    } finally {
+      probingRef.current = false;
+      setProbingChip(false);
+    }
+  };
+
+  runSiliconProbeRef.current = runSiliconProbe;
+
+  const handlePickAndAutoDetect = async (
+    skipAutoProbe = false,
+  ): Promise<WebSerialPort | null> => {
     try {
       const requested = await requestWebSerialPort();
       const info = requested.getInfo();
       const label = formatUsbInfo(info);
       const hw = identifyUsbDevice(info, "usb-selected");
+      const prog = PROGRAMMER_OPTIONS.find((item) => item.id === programmerId);
+      const effectiveHw: DetectedHardware =
+        programmerId !== "auto" && prog
+          ? {
+              ...hw,
+              supportsEspProbe: prog.supportsEspProbe,
+              supportsAvrProbe: prog.supportsAvrProbe,
+              needsAutoProbe: prog.supportsEspProbe || prog.supportsAvrProbe,
+            }
+          : hw;
       setPort(requested);
       setPortLabel(label);
-      applyDetectedHardware(hw, true);
+      if (programmerId === "auto") {
+        setProgrammerId(inferProgrammerId(info));
+      }
+      applyDetectedHardware(effectiveHw, true);
       setFilterKey("Matched");
       appendLog(
         locale === "zh"
-          ? `USB 自动识别完成：${hw.deviceLabelZh} (${hw.vidHex}:${hw.pidHex} · ${hw.usbBridge}) → 目标板 .${hw.boardKey}`
-          : `USB auto-detected: ${hw.deviceLabelEn} (${hw.vidHex}:${hw.pidHex} · ${hw.usbBridge}) → target .${hw.boardKey}`
+          ? `USB 已连接：${effectiveHw.deviceLabelZh} (${effectiveHw.vidHex}:${effectiveHw.pidHex} · ${effectiveHw.usbBridge}) → 初步匹配 .${effectiveHw.boardKey}`
+          : `USB attached: ${effectiveHw.deviceLabelEn} (${effectiveHw.vidHex}:${effectiveHw.pidHex} · ${effectiveHw.usbBridge}) → initial target .${effectiveHw.boardKey}`
       );
+      if (!skipAutoProbe && effectiveHw.needsAutoProbe) {
+        await runSiliconProbe(requested, effectiveHw, "auto");
+      }
       return requested;
     } catch (err) {
       const reason = err instanceof Error ? err.message : String(err);
@@ -466,44 +654,22 @@ export function WebSerialFlasher({ locale }: WebSerialFlasherProps) {
 
   const handleDeepSiliconProbe = async () => {
     if (!webSerialAvailable || flashing || probingChip) return;
-    const targetPort = port ?? (await handlePickAndAutoDetect());
+    const targetPort = port ?? (await handlePickAndAutoDetect(true));
     if (!targetPort) return;
     const baseHw =
-      detected ?? identifyUsbDevice(targetPort.getInfo(), "usb-selected");
-    setProbingChip(true);
-    appendLog(
-      locale === "zh"
-        ? "正在通过 esptool-js 握手 ROM 引导程序读取芯片型号、MAC 与 Flash 容量..."
-        : "Handshaking ROM bootloader via esptool-js to read exact silicon chip, MAC, and flash size..."
+      detectedRef.current ?? identifyUsbDevice(targetPort.getInfo(), "usb-selected");
+    const prog = PROGRAMMER_OPTIONS.find((item) => item.id === programmerId);
+    await runSiliconProbe(
+      targetPort,
+      {
+        ...baseHw,
+        supportsEspProbe:
+          programmerId === "auto" ? true : prog?.supportsEspProbe ?? true,
+        supportsAvrProbe:
+          programmerId === "auto" ? true : prog?.supportsAvrProbe ?? true,
+      },
+      "manual",
     );
-    try {
-      await stopMonitorStream(targetPort);
-      const res = await probeEspChip(targetPort, 115200, appendLog);
-      const upgraded = upgradeWithEspSiliconProbe(
-        baseHw,
-        res.chipName,
-        res.macAddress,
-        res.flashSize,
-      );
-      applyDetectedHardware(upgraded, true);
-      setFilterKey("Matched");
-      setStatusKind("ok");
-      appendLog(
-        locale === "zh"
-          ? `芯片校验成功：${res.chipName}${res.macAddress ? ` · MAC ${res.macAddress}` : ""}${res.flashSize ? ` · Flash ${res.flashSize}` : ""} → 已匹配 .${upgraded.boardKey}`
-          : `Silicon verified: ${res.chipName}${res.macAddress ? ` · MAC ${res.macAddress}` : ""}${res.flashSize ? ` · Flash ${res.flashSize}` : ""} → locked to .${upgraded.boardKey}`
-      );
-    } catch (err) {
-      const reason = err instanceof Error ? err.message : String(err);
-      setStatusKind("error");
-      appendLog(
-        locale === "zh"
-          ? `芯片深度识别失败（非 ESP 设备或需按住 BOOT 键进入下载模式）：${reason}`
-          : `Deep silicon probe failed (non-ESP device or hold BOOT button): ${reason}`
-      );
-    } finally {
-      setProbingChip(false);
-    }
   };
 
   const handleSimulatePlugIn = (preset: VirtualPlugPreset) => {
@@ -720,7 +886,7 @@ export function WebSerialFlasher({ locale }: WebSerialFlasherProps) {
         ? matchedReleaseAsset.flashAddress
         : selectedDemo.flashAddress;
 
-    const targetPort = port ?? (await handlePickAndAutoDetect());
+    const targetPort = port ?? (await handlePickAndAutoDetect(true));
     if (!targetPort) return;
 
     setFlashing(true);
@@ -848,7 +1014,8 @@ export function WebSerialFlasher({ locale }: WebSerialFlasherProps) {
                   ? "连接并自动识别设备"
                   : "Plug & Auto-Detect"}
             </Button>
-            {webSerialAvailable && (port || detected?.supportsEspProbe) && (
+            {webSerialAvailable &&
+              (port || detected?.supportsEspProbe || detected?.supportsAvrProbe) && (
               <Button
                 size="sm"
                 variant="outline"
@@ -858,10 +1025,10 @@ export function WebSerialFlasher({ locale }: WebSerialFlasherProps) {
                 <SearchCheck className="size-3.5" />
                 {probingChip
                   ? locale === "zh"
-                    ? "读取芯片中..."
+                    ? "探测芯片中..."
                     : "Probing..."
                   : locale === "zh"
-                    ? "深度读取 ESP 芯片"
+                    ? "深度读取芯片"
                     : "Deep Chip Probe"}
               </Button>
             )}
@@ -927,8 +1094,8 @@ export function WebSerialFlasher({ locale }: WebSerialFlasherProps) {
                         locale === "zh" ? detected.likelyBoardsZh : detected.likelyBoardsEn
                       }`
                     : locale === "zh"
-                      ? "支持 Espressif 原生 USB（LILYGO T-Deck / S3 / C3 / C6）、CH9102 / CP2102（M5Stack C1 / ESP32 / ESP8266）、Pico、STM32、Arduino、Feather 与 Teensy。"
-                      : "Auto-identifies Espressif Native USB (LILYGO T-Deck / S3 / C3 / C6), CH9102 / CP2102 (M5Stack C1 / ESP32 / ESP8266), Pico, STM32, Arduino, Feather & Teensy."}
+                      ? "支持 Espressif 原生 USB（ESP32-S3 / T-Deck / C3 / C6）、CH343 / CH340 / CH9102 / CP2102 / FTDI（自动握手 ESP ROM 与 Arduino STK500v1 签名）、Pico、STM32、Feather、Teensy 与 ATtiny85。"
+                      : "Auto-detects Espressif Native USB (ESP32-S3 / T-Deck / C3 / C6), CH343 / CH340 / CH9102 / CP2102 / FTDI (auto-probes ESP ROM & Arduino STK500v1 silicon signatures), Pico, STM32, Feather, Teensy & ATtiny85."}
                 </p>
               </div>
             </div>
@@ -1231,6 +1398,58 @@ export function WebSerialFlasher({ locale }: WebSerialFlasherProps) {
             </select>
           </div>
 
+          <div className="space-y-1.5 lg:col-span-3">
+            <label className="flex items-center gap-1.5 text-xs font-medium text-muted-foreground">
+              <Usb className="size-3.5" />
+              {locale === "zh" ? "烧录器 / USB 芯片" : "Programmer / Bridge"}
+            </label>
+            <select
+              aria-label={
+                locale === "zh"
+                  ? "选择 USB 串口烧录器芯片"
+                  : "Select USB programmer or UART bridge"
+              }
+              value={programmerId}
+              onChange={(e) => {
+                const nextId = e.target.value as ProgrammerId;
+                setProgrammerId(nextId);
+                const opt = PROGRAMMER_OPTIONS.find((item) => item.id === nextId);
+                if (opt) {
+                  setBaudRate(opt.defaultBaud);
+                }
+              }}
+              className="h-9 w-full rounded-lg border border-border bg-background px-3 font-mono text-xs text-foreground outline-none focus:border-primary cursor-pointer"
+            >
+              {PROGRAMMER_OPTIONS.map((opt) => (
+                <option key={opt.id} value={opt.id}>
+                  {locale === "zh" ? opt.labelZh : opt.labelEn}
+                </option>
+              ))}
+            </select>
+          </div>
+
+          <div className="space-y-1.5 lg:col-span-3">
+            <label className="text-xs font-medium text-muted-foreground">
+              {locale === "zh" ? "宿主系统与端口格式" : "Host OS & Port Format"}
+            </label>
+            <select
+              aria-label={
+                locale === "zh"
+                  ? "选择宿主操作系统端口格式"
+                  : "Select host OS serial port convention"
+              }
+              value={hostOs}
+              onChange={(e) => setHostOs(e.target.value as HostOsId)}
+              className="h-9 w-full rounded-lg border border-border bg-background px-3 font-mono text-xs text-foreground outline-none focus:border-primary cursor-pointer"
+            >
+              {HOST_OS_PROFILES.map((prof) => (
+                <option key={prof.id} value={prof.id}>
+                  {locale === "zh" ? prof.labelZh : prof.labelEn} ({prof.defaultPort})
+                </option>
+              ))}
+            </select>
+          </div>
+
           <div className="space-y-1.5 lg:col-span-2">
             <label className="text-xs font-medium text-muted-foreground">
               {locale === "zh" ? "波特率" : "Baud Rate"}
@@ -1249,19 +1468,23 @@ export function WebSerialFlasher({ locale }: WebSerialFlasherProps) {
             </select>
           </div>
 
-          <div className="flex items-center lg:col-span-2 lg:h-9">
-            <label className="inline-flex items-center gap-2 text-xs text-muted-foreground cursor-pointer select-none">
-              <input
-                type="checkbox"
-                checked={eraseAll}
-                onChange={(e) => setEraseAll(e.target.checked)}
-                className="size-3.5 rounded border-border accent-primary"
-              />
-              <span>{locale === "zh" ? "烧录前清空 Flash" : "Erase all flash"}</span>
-            </label>
-          </div>
+          <div className="flex flex-wrap items-center justify-between gap-3 border-t border-border/60 pt-3 lg:col-span-12">
+            <div className="flex flex-wrap items-center gap-4">
+              <label className="inline-flex items-center gap-2 text-xs text-muted-foreground cursor-pointer select-none">
+                <input
+                  type="checkbox"
+                  checked={eraseAll}
+                  onChange={(e) => setEraseAll(e.target.checked)}
+                  className="size-3.5 rounded border-border accent-primary"
+                />
+                <span>{locale === "zh" ? "烧录前清空 Flash" : "Erase all flash"}</span>
+              </label>
+              <span className="font-mono text-[11px] text-muted-foreground">
+                {locale === "zh" ? "端口规范：" : "Port:"} {activeHostProfile.portPattern}
+              </span>
+            </div>
 
-          <div className="flex flex-wrap gap-2 lg:col-span-4 lg:justify-end">
+            <div className="flex flex-wrap gap-2">
             {isEspBoard ? (
               <Button
                 onClick={() => void handleInstallAndFlash()}
@@ -1312,17 +1535,21 @@ export function WebSerialFlasher({ locale }: WebSerialFlasherProps) {
                   : "Open Serial Monitor"}
             </Button>
           </div>
+          </div>
         </div>
 
         {!isEspBoard && matchedReleaseAsset?.flashCmd && (
           <div className="rounded-xl border border-border/80 bg-muted/30 px-4 py-3 text-xs space-y-1">
             <div className="font-semibold text-foreground">
               {locale === "zh"
-                ? `${selectedBoard.name} 原生烧录方式（${matchedReleaseAsset.flashMethod ?? "CLI"}）`
-                : `Native Flash Command for ${selectedBoard.name} (${matchedReleaseAsset.flashMethod ?? "CLI"})`}
+                ? `${selectedBoard.name} 原生烧录方式（${matchedReleaseAsset.flashMethod ?? "CLI"} · ${activeHostProfile.labelZh}）`
+                : `Native Flash Command for ${selectedBoard.name} (${matchedReleaseAsset.flashMethod ?? "CLI"} · ${activeHostProfile.labelEn})`}
             </div>
             <div className="font-mono text-[11px] text-primary break-all">
-              {matchedReleaseAsset.flashCmd}
+              {matchedReleaseAsset.flashCmd
+                .replace(/\/dev\/cu\.usb[a-zA-Z0-9_-]*/g, activeHostProfile.defaultPort)
+                .replace(/\/dev\/tty(?:USB|ACM)\d+/g, activeHostProfile.defaultPort)}
+              {programmerId !== "auto" ? ` --programmer ${programmerId}` : ""}
             </div>
           </div>
         )}

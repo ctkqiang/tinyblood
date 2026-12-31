@@ -268,3 +268,25 @@ test "all five external bootloader boards report ExternalBootloader and cli pars
     let bad_hex = parse_cli_args(["tinyblood", "--offset", "0xZZZZ"])
     assert bad_hex.flash_offset == Option.None
 }
+
+test "programmer parser accepts ch340, cs340 alias, ch343, ftdi, cp2102, and os port profiles include windows com and termux" {
+    assert tinyblood.flasher.parse_programmer("ch340") == Option.Some(tinyblood.flasher.ProgrammerKind.Ch340)
+    assert tinyblood.flasher.parse_programmer("CS340") == Option.Some(tinyblood.flasher.ProgrammerKind.Ch340)
+    assert tinyblood.flasher.parse_programmer("ch343") == Option.Some(tinyblood.flasher.ProgrammerKind.Ch343)
+    assert tinyblood.flasher.parse_programmer("ftdi") == Option.Some(tinyblood.flasher.ProgrammerKind.Ftdi)
+    assert tinyblood.flasher.parse_programmer("cp2102") == Option.Some(tinyblood.flasher.ProgrammerKind.Cp2102)
+    assert tinyblood.flasher.parse_programmer("esp-jtag") == Option.Some(tinyblood.flasher.ProgrammerKind.EspUsbJtag)
+    assert tinyblood.flasher.parse_programmer("stk500") == Option.Some(tinyblood.flasher.ProgrammerKind.Stk500)
+    assert tinyblood.flasher.parse_programmer("unknown_chip") == Option.None
+
+    assert tinyblood.flasher.default_port_for_os(.Windows) == "COM3"
+    assert tinyblood.flasher.default_port_for_os(.MacOs) == "/dev/cu.usbmodem101"
+    assert tinyblood.flasher.default_port_for_os(.Linux) == "/dev/ttyUSB0"
+    assert tinyblood.flasher.default_port_for_os(.AndroidTermux) == "/dev/ttyUSB0"
+    assert tinyblood.flasher.port_placeholder_for_os(.AndroidTermux).contains("fd://3")
+
+    let cli_prog = parse_cli_args(["tinyblood", "flash", "app.bin", "--programmer", "ch340", "--port", "COM4"])
+    assert cli_prog.programmer == tinyblood.flasher.ProgrammerKind.Ch340
+    assert cli_prog.port == "COM4"
+    assert cli_prog.port_explicit
+}

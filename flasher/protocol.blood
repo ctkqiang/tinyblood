@@ -10,6 +10,177 @@ pub enum FlashProtocol {
 }
 
 @derive(Copy, Eq, Show)
+pub enum ProgrammerKind {
+    Auto,
+    Ch340,
+    Ch343,
+    Ch9102,
+    Cp2102,
+    Ftdi,
+    EspUsbJtag,
+    Stk500,
+    StLink,
+    Uf2,
+    Pl2303,
+}
+
+@derive(Copy, Eq, Show)
+pub enum HostOs {
+    MacOs,
+    Linux,
+    Windows,
+    AndroidTermux,
+}
+
+priv fn ascii_lower(raw: str) -> str {
+    let bytes = std.bytes.of_str(raw)
+    let out = std.bytes.Bytes.with_capacity(bytes.len())
+    let i: u64 = 0
+    while i < bytes.len() {
+        let b = bytes[i]
+        if b >= 65u8 && b <= 90u8 {
+            out.push_byte(b + 32u8)
+        } else {
+            out.push_byte(b)
+        }
+        i = i + 1
+    }
+    std.text.from_utf8_lossy(out.view_of())
+}
+
+pub fn parse_programmer(raw: str) -> Option<ProgrammerKind> {
+    let s = ascii_lower(raw.trim())
+    if s == "auto" || s == "" {
+        .Some(ProgrammerKind.Auto)
+    } else if s == "ch340" || s == "ch341" || s == "cs340" {
+        .Some(ProgrammerKind.Ch340)
+    } else if s == "ch343" || s == "ch342" {
+        .Some(ProgrammerKind.Ch343)
+    } else if s == "ch9102" || s == "ch9102f" {
+        .Some(ProgrammerKind.Ch9102)
+    } else if s == "cp2102" || s == "cp2104" || s == "cp210x" {
+        .Some(ProgrammerKind.Cp2102)
+    } else if s == "ftdi" || s == "ft232" || s == "ft232r" || s == "ft2232" {
+        .Some(ProgrammerKind.Ftdi)
+    } else if s == "esp-jtag" || s == "esp_jtag" || s == "jtag" || s == "usb-jtag" {
+        .Some(ProgrammerKind.EspUsbJtag)
+    } else if s == "stk500" || s == "optiboot" || s == "arduino" {
+        .Some(ProgrammerKind.Stk500)
+    } else if s == "stlink" || s == "st-link" || s == "stm32" {
+        .Some(ProgrammerKind.StLink)
+    } else if s == "uf2" || s == "rp2040" {
+        .Some(ProgrammerKind.Uf2)
+    } else if s == "pl2303" || s == "prolific" {
+        .Some(ProgrammerKind.Pl2303)
+    } else {
+        .None
+    }
+}
+
+pub fn programmer_slug(kind: ProgrammerKind) -> str {
+    match kind {
+        .Auto => "auto",
+        .Ch340 => "ch340",
+        .Ch343 => "ch343",
+        .Ch9102 => "ch9102",
+        .Cp2102 => "cp2102",
+        .Ftdi => "ftdi",
+        .EspUsbJtag => "esp-jtag",
+        .Stk500 => "stk500",
+        .StLink => "stlink",
+        .Uf2 => "uf2",
+        .Pl2303 => "pl2303",
+    }
+}
+
+pub fn programmer_label(kind: ProgrammerKind) -> str {
+    match kind {
+        .Auto => "Auto-Detect",
+        .Ch340 => "WCH CH340 / CH341",
+        .Ch343 => "WCH CH343 (ESP32-S3)",
+        .Ch9102 => "WCH CH9102F",
+        .Cp2102 => "Silicon Labs CP2102 / CP2104",
+        .Ftdi => "FTDI FT232R / FT2232",
+        .EspUsbJtag => "Espressif Native USB-JTAG",
+        .Stk500 => "Arduino STK500 / Optiboot",
+        .StLink => "ST-Link / STM32 VCP",
+        .Uf2 => "RP2040 / Feather UF2",
+        .Pl2303 => "Prolific PL2303",
+    }
+}
+
+pub fn programmer_reset_pulse_ms(kind: ProgrammerKind) -> u32 {
+    match kind {
+        .Ch340 => 120u32,
+        .Ch343 => 80u32,
+        .Ch9102 => 100u32,
+        .Cp2102 => 100u32,
+        .Ftdi => 100u32,
+        .EspUsbJtag => 120u32,
+        .Stk500 => 60u32,
+        .StLink => 100u32,
+        .Uf2 => 50u32,
+        .Pl2303 => 140u32,
+        .Auto => 100u32,
+    }
+}
+
+pub fn host_os_slug(os: HostOs) -> str {
+    match os {
+        .MacOs => "macos",
+        .Linux => "linux",
+        .Windows => "windows",
+        .AndroidTermux => "termux",
+    }
+}
+
+pub fn default_port_for_os(os: HostOs) -> str {
+    match os {
+        .Windows => "COM3",
+        .MacOs => "/dev/cu.usbmodem101",
+        .Linux => "/dev/ttyUSB0",
+        .AndroidTermux => "/dev/ttyUSB0",
+    }
+}
+
+pub fn port_placeholder_for_os(os: HostOs) -> str {
+    match os {
+        .Windows => "COM3",
+        .MacOs => "/dev/cu.usbserial-...",
+        .Linux => "/dev/ttyUSB0",
+        .AndroidTermux => "fd://3 or /dev/ttyUSB0",
+    }
+}
+
+pub fn detect_host_os() -> HostOs needs { std.sys.Env, std.sys.Fs } {
+    if std.sys.Env.var("TERMUX_VERSION") is .Some(_) {
+        return HostOs.AndroidTermux
+    }
+    if std.sys.Env.var("PREFIX") is .Some(prefix) {
+        if prefix.contains("com.termux") {
+            return HostOs.AndroidTermux
+        }
+    }
+    if std.sys.Env.var("OS") is .Some(os_val) {
+        if ascii_lower(os_val).contains("windows") {
+            return HostOs.Windows
+        }
+    }
+    if std.sys.Env.var("COMSPEC") is .Some(_) {
+        return HostOs.Windows
+    }
+    let has_macos = try { std.sys.Fs.exists("/System/Library")? } catch { std.sys.IoError { .. } => false }
+    if has_macos {
+        return HostOs.MacOs
+    }
+    let has_termux_dir = try { std.sys.Fs.exists("/data/data/com.termux/files/usr")? } catch { std.sys.IoError { .. } => false }
+    if has_termux_dir {
+        return HostOs.AndroidTermux
+    }
+    HostOs.Linux
+}
+
+@derive(Copy, Eq, Show)
 pub struct FlashOutcome {
     pub protocol: FlashProtocol,
     pub bytes_written: u64,

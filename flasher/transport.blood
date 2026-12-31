@@ -8,6 +8,27 @@ pub extern service NativeSerialSys {
     fn sleep_ms(ms: u32) -> i32 = "tb_serial_sleep_ms";
     fn write(handle: i32, data: [u8]) -> i64 = "tb_serial_write";
     fn read(handle: i32, mut buf: [u8], timeout_ms: u32) -> i64 = "tb_serial_read";
+    fn list_ports(mut buf: [u8]) -> i64 = "tb_serial_list_ports";
+}
+
+pub fn native_list_windows_com_ports() -> Vec<str> needs { NativeSerialSys } {
+    let buf = std.bytes.Bytes.zeroed(4096)
+    let n = NativeSerialSys.list_ports(mut buf.slice_mut(0, 4096))
+    if n <= 0 {
+        return []
+    }
+    let got = n.to_u64()
+    let view = buf.view_of()
+    let limit = if got < view.len() { got } else { view.len() }
+    let text = std.text.from_utf8_lossy(view[0..limit])
+    let out: Vec<str> = []
+    for line in text.lines() {
+        let trimmed = line.trim()
+        if !trimmed.is_empty() {
+            out.push(trimmed)
+        }
+    }
+    out
 }
 
 pub service ByteLink {

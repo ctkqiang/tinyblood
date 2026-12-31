@@ -114,9 +114,13 @@ pub layer HostUploader: Uploader needs { std.sys.Fs, std.sys.Clock, tinyblood.fl
         revision: u64,
     ) -> UploadReceipt fails { MonitorError } {
         let proto = tinyblood.flasher.protocol_for_board(board)
+        let is_virtual_port = port.starts_with("COM")
+            || port.starts_with("com")
+            || port.starts_with("\\\\.\\COM")
+            || port.starts_with("fd://")
         let check_serial = match proto {
             .Uf2MassStorage => false,
-            _ => true,
+            _ => !is_virtual_port,
         }
         if check_serial {
             let port_exists = try { std.sys.Fs.exists(port)? } catch { std.sys.IoError { .. } => false }
@@ -158,9 +162,10 @@ pub layer HostUploader: Uploader needs { std.sys.Fs, std.sys.Clock, tinyblood.fl
     }
 }
 
-pub layer HostSerialPort: SerialPort needs { std.sys.Env, tinyblood.flasher.ByteLink } {
+pub layer HostSerialPort: SerialPort needs { std.sys.Env, std.sys.Fs, tinyblood.flasher.ByteLink } {
     fn read_line() -> Option<str> fails { MonitorError } {
-        let port = std.sys.Env.var("TINYBLOOD_SERIAL_PORT") ?? "/dev/cu.usbmodem101"
+        let default_port = tinyblood.flasher.default_port_for_os(tinyblood.flasher.detect_host_os())
+        let port = std.sys.Env.var("TINYBLOOD_SERIAL_PORT") ?? default_port
         let baud_str = std.sys.Env.var("TINYBLOOD_SERIAL_BAUD") ?? "115200"
         let baud_u64 = try { std.num.parse_u64(baud_str)? } catch {
             std.Malformed { .. } => 115200,
@@ -184,7 +189,8 @@ pub layer HostSerialPort: SerialPort needs { std.sys.Env, tinyblood.flasher.Byte
     }
 
     fn write_line(data: str) -> () fails { MonitorError } {
-        let port = std.sys.Env.var("TINYBLOOD_SERIAL_PORT") ?? "/dev/cu.usbmodem101"
+        let default_port = tinyblood.flasher.default_port_for_os(tinyblood.flasher.detect_host_os())
+        let port = std.sys.Env.var("TINYBLOOD_SERIAL_PORT") ?? default_port
         let baud_str = std.sys.Env.var("TINYBLOOD_SERIAL_BAUD") ?? "115200"
         let baud_u64 = try { std.num.parse_u64(baud_str)? } catch {
             std.Malformed { .. } => 115200,
