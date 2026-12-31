@@ -178,56 +178,56 @@ export default function App() {
     <div className="min-h-screen overflow-x-clip bg-background text-foreground">
       <header className="sticky top-0 z-40 border-b border-border/80 bg-background/85 backdrop-blur-md">
         <div className="mx-auto flex h-16 max-w-7xl items-center justify-between gap-2 px-4 sm:px-6">
-          <a href="#top" className="flex min-w-0 items-center gap-2.5">
+          <a href="#top" className="flex shrink-0 items-center gap-2.5">
             <TinyBloodLogo className="size-8 shrink-0 sm:size-9" />
-            <div className="flex min-w-0 flex-col">
-              <span className="truncate text-sm font-bold tracking-tight">TinyBlood</span>
-              <span className="hidden truncate text-[11px] text-muted-foreground sm:block">{t.brandSub}</span>
+            <div className="flex flex-col">
+              <span className="whitespace-nowrap text-sm font-bold tracking-tight">TinyBlood</span>
+              <span className="hidden whitespace-nowrap text-[11px] text-muted-foreground 2xl:block">{t.brandSub}</span>
             </div>
           </a>
 
-          <nav className="hidden items-center gap-5 text-sm text-muted-foreground lg:flex">
-            <a href="#features" className="transition-colors hover:text-foreground">
+          <nav className="hidden items-center gap-3.5 text-[13px] font-medium text-muted-foreground xl:flex">
+            <a href="#features" className="whitespace-nowrap transition-colors hover:text-foreground">
               {t.navFeatures}
             </a>
-            <a href="#benchmarks" className="transition-colors hover:text-foreground">
+            <a href="#benchmarks" className="whitespace-nowrap transition-colors hover:text-foreground">
               {locale === "zh" ? "实测基准" : "Benchmarks"}
             </a>
-            <a href="#install" className="transition-colors hover:text-foreground">
+            <a href="#install" className="whitespace-nowrap transition-colors hover:text-foreground">
               {t.navInstall}
             </a>
-            <a href="#api" className="transition-colors hover:text-foreground">
+            <a href="#api" className="whitespace-nowrap transition-colors hover:text-foreground">
               {t.navApi}
             </a>
-            <a href="#playground" className="transition-colors hover:text-foreground">
+            <a href="#playground" className="whitespace-nowrap transition-colors hover:text-foreground">
               {t.navPlayground}
             </a>
-            <a href="#ui-playground" className="transition-colors hover:text-foreground">
+            <a href="#ui-playground" className="whitespace-nowrap transition-colors hover:text-foreground">
               {t.navUiPlayground}
             </a>
-            <a href="#flasher" className="transition-colors hover:text-foreground">
+            <a href="#flasher" className="whitespace-nowrap transition-colors hover:text-foreground">
               {t.navFlasher}
             </a>
-            <a href="#boards" className="transition-colors hover:text-foreground">
+            <a href="#boards" className="whitespace-nowrap transition-colors hover:text-foreground">
               {t.navBoards}
             </a>
-            <a href="#skills" className="transition-colors hover:text-foreground">
+            <a href="#skills" className="whitespace-nowrap transition-colors hover:text-foreground">
               {t.navSkills}
             </a>
-            <a href="#faq" className="transition-colors hover:text-foreground">
+            <a href="#faq" className="whitespace-nowrap transition-colors hover:text-foreground">
               {t.navFaq}
             </a>
           </nav>
 
-          <div className="flex items-center gap-1.5 sm:gap-2">
+          <div className="flex shrink-0 items-center gap-1.5 sm:gap-2">
             <a
               href={REPO_URL}
               target="_blank"
               rel="noreferrer noopener"
               title="GitHub: github.com/ctkqiang/tinyblood"
-              className="hidden items-center gap-1.5 rounded-md border border-border/80 bg-card/80 px-2.5 py-1.5 text-xs font-medium text-foreground transition-colors hover:border-primary/50 hover:text-primary sm:inline-flex"
+              className="hidden shrink-0 whitespace-nowrap items-center gap-1.5 rounded-md border border-border/80 bg-card/80 px-2.5 py-1.5 text-xs font-medium text-foreground transition-colors hover:border-primary/50 hover:text-primary sm:inline-flex"
             >
-              <GitHubIcon className="size-3.5" />
+              <GitHubIcon className="size-3.5 shrink-0" />
               <span>GitHub</span>
             </a>
             <a
@@ -235,9 +235,9 @@ export default function App() {
               target="_blank"
               rel="noreferrer noopener"
               title="GitLab: gitlab.com/ctkqiang/tinyblood"
-              className="hidden items-center gap-1.5 rounded-md border border-border/80 bg-card/80 px-2.5 py-1.5 text-xs font-medium text-foreground transition-colors hover:border-orange-500/60 hover:text-orange-500 sm:inline-flex"
+              className="hidden shrink-0 whitespace-nowrap items-center gap-1.5 rounded-md border border-border/80 bg-card/80 px-2.5 py-1.5 text-xs font-medium text-foreground transition-colors hover:border-orange-500/60 hover:text-orange-500 sm:inline-flex"
             >
-              <GitLabIcon className="size-3.5 text-orange-500" />
+              <GitLabIcon className="size-3.5 shrink-0 text-orange-500" />
               <span>GitLab</span>
             </a>
             <Button
@@ -282,7 +282,7 @@ export default function App() {
             <Button
               variant="ghost"
               size="icon"
-              className="lg:hidden"
+              className="xl:hidden"
               aria-expanded={mobileMenuOpen}
               aria-label={
                 locale === "zh"
@@ -300,7 +300,7 @@ export default function App() {
           </div>
         </div>
         {mobileMenuOpen ? (
-          <nav className="border-t border-border/80 bg-background/95 px-4 py-3 backdrop-blur-md lg:hidden">
+          <nav className="border-t border-border/80 bg-background/95 px-4 py-3 backdrop-blur-md xl:hidden">
             <div className="mb-3 grid grid-cols-2 gap-2">
               <a
                 href={REPO_URL}
