@@ -27,6 +27,7 @@ pub struct StudioState {
     pub session: tinyblood.monitor.MonitorSession,
     pub token: str,
     pub port_num: u16,
+    pub public_url: str,
     pub points: Vec<ProfilePoint>,
     pub last_build: StudioBuildSummary,
     pub last_flash_status: str,
@@ -200,6 +201,7 @@ pub fn StudioState.new(
         session,
         token: token.clone(),
         port_num,
+        public_url: "",
         points: [],
         last_build: StudioBuildSummary {
             ok: false,
@@ -476,6 +478,7 @@ pub fn StudioState.snapshot_json(st: StudioState) -> str needs { std.sys.Fs } {
     out.push_str("},")
     out.push_str("\"port\":\"${json_escape(st.session.port)}\",")
     out.push_str("\"baud\":${st.session.baud},")
+    out.push_str("\"public_url\":\"${json_escape(st.public_url)}\",")
     out.push_str("\"active_source_name\":\"${json_escape(st.active_source_name)}\",")
     out.push_str("\"last_flash_status\":\"${json_escape(st.last_flash_status)}\",")
     out.push_str("\"build\":{")
