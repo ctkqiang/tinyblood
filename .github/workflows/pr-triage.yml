@@ -28,7 +28,7 @@ jobs:
     timeout-minutes: 10
     steps:
       - name: Triage PR, auto-label, assign reviewer, and comment
-        uses: actions/github-script@v7
+        uses: actions/github-script@v9
         with:
           script: |
             const pr = context.payload.pull_request;
@@ -302,7 +302,7 @@ jobs:
       - name: Add PR to GitHub Project (optional)
         if: vars.TINYBLOOD_PROJECT_URL != ''
         continue-on-error: true
-        uses: actions/add-to-project@v1
+        uses: actions/add-to-project@v2
         with:
           project-url: ${{ vars.TINYBLOOD_PROJECT_URL }}
           github-token: ${{ secrets.PROJECTS_TOKEN }}
