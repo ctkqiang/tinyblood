@@ -24,6 +24,7 @@ concurrency:
 jobs:
   triage-and-assign:
     name: Auto-Label, Assign Reviewer & Review Checklist
+    if: github.actor != 'dependabot[bot]' && github.actor != 'github-actions[bot]'
     runs-on: ubuntu-latest
     timeout-minutes: 10
     steps:
@@ -302,7 +303,7 @@ jobs:
       - name: Add PR to GitHub Project (optional)
         if: vars.TINYBLOOD_PROJECT_URL != ''
         continue-on-error: true
-        uses: actions/add-to-project@v1
+        uses: actions/add-to-project@v2
         with:
           project-url: ${{ vars.TINYBLOOD_PROJECT_URL }}
           github-token: ${{ secrets.PROJECTS_TOKEN }}
