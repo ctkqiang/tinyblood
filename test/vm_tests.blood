@@ -1,0 +1,65 @@
+namespace tinyblood
+
+test "tbb1 compiler builds verified crc16 bytecode for gpio pwm ui and loop" {
+    let src = "gpio.mode(GPIO2, OUTPUT)\nloop {\n    gpio.write(GPIO2, HIGH)\n    pwm.write(GPIO4, 75)\n    serial.print(\"LED ON\")\n    ui.clear(0x0000)\n    ui.text(8, 12, \"TinyBlood\")\n    sleep(500)\n    gpio.toggle(GPIO2)\n}\n"
+    let prog = tinyblood.vm.compile_blood_source(src, .Esp32)?
+    assert prog.instruction_count == 9
+    assert prog.code_bytes > 20
+    assert tinyblood.vm.verify_tbb1(prog.binary)
+
+    let corrupted = prog.binary.clone()
+    corrupted[12] = corrupted[12] ^ 255u8
+    assert !tinyblood.vm.verify_tbb1(corrupted)
+}
+
+test "tbb1 pusher sends valid @TBVM hex frame and receives TB_VM_OK" {
+    provide { std.sys.Host, tinyblood.vm.VmSimByteLink } {
+        let src = "gpio.mode(GPIO2, OUTPUT)\ngpio.write(GPIO2, HIGH)\nwifi.scan()\nserial.print(\"READY\")\n"
+        let prog = tinyblood.vm.compile_blood_source(src, .Esp32S3)?
+        let frame = tinyblood.vm.build_vm_upload_frame(prog.binary)
+        assert frame.starts_with("@TBVM ")
+        assert frame.ends_with("\n")
+
+        let receipt = tinyblood.vm.push_tbb1_over_serial(prog, "/dev/cu.sim-vm", 115200u32)?
+        assert receipt.instruction_count == prog.instruction_count
+        assert receipt.total_bytes == prog.binary.len()
+        assert receipt.crc16 == prog.crc16
+        assert receipt.ack_line.starts_with("TB_VM_OK")
+    }
+}
+
+test "tbb1 compiler compiles existing demo blood source file end-to-end" {
+    provide { std.sys.Host, tinyblood.vm.VmSimByteLink } {
+        let receipt = tinyblood.vm.compile_and_push_file(
+            "demo/m5stack_c1_wifi_analyzer_ui.blood",
+            .Esp32,
+            "/dev/cu.sim-m5c1",
+            115200u32,
+        )?
+        assert receipt.instruction_count >= 2
+        assert receipt.total_bytes >= 14
+        assert receipt.ack_line.starts_with("TB_VM_OK")
+    }
+}
+
+test "cli parser supports --run blood file and --runtime bootstrap flags" {
+    let args: Vec<str> = [
+        "tinyblood",
+        "--board",
+        "esp32",
+        "--port",
+        "/dev/cu.usbserial-0001",
+        "--runtime",
+        "tinyblood_esp32_vm.bin",
+        "--run",
+        "demo/m5stack_c1_wifi_analyzer_ui.blood",
+        "--flash-only",
+    ]
+    let cfg = parse_cli_args(args)
+    assert cfg.board == tinyblood.monitor.BoardTarget.Esp32
+    assert cfg.port == "/dev/cu.usbserial-0001"
+    assert cfg.runtime_bin_path == "tinyblood_esp32_vm.bin"
+    assert cfg.run_blood_path == "demo/m5stack_c1_wifi_analyzer_ui.blood"
+    assert cfg.hardware_mode
+    assert cfg.flash_only
+}

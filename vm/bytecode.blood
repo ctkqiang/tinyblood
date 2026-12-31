@@ -1,0 +1,145 @@
+namespace tinyblood.vm
+
+pub const TBB1_MAX_CODE_BYTES: u64 = 4096
+
+pub const OP_NOP: u8 = 0u8
+pub const OP_GPIO_MODE: u8 = 1u8
+pub const OP_GPIO_WRITE: u8 = 2u8
+pub const OP_GPIO_TOGGLE: u8 = 3u8
+pub const OP_PWM_WRITE: u8 = 4u8
+pub const OP_SLEEP_MS: u8 = 5u8
+pub const OP_LOG_TEXT: u8 = 6u8
+pub const OP_UI_CLEAR: u8 = 7u8
+pub const OP_UI_TEXT: u8 = 8u8
+pub const OP_WIFI_SCAN: u8 = 9u8
+pub const OP_LOOP_FOREVER: u8 = 10u8
+pub const OP_HALT: u8 = 255u8
+
+pub const GPIO_MODE_INPUT: u8 = 0u8
+pub const GPIO_MODE_OUTPUT: u8 = 1u8
+pub const GPIO_MODE_INPUT_PULLUP: u8 = 2u8
+
+@derive(Eq, Show)
+pub struct CompiledProgram {
+    pub board: tinyblood.monitor.BoardTarget,
+    pub instruction_count: u16,
+    pub code_bytes: u16,
+    pub crc16: u16,
+    pub binary: Vec<u8>,
+}
+
+pub fn board_id(board: tinyblood.monitor.BoardTarget) -> u8 {
+    match board {
+        .ArduinoUno => 0u8,
+        .ArduinoMega => 1u8,
+        .ArduinoNano => 2u8,
+        .ArduinoLeonardo => 3u8,
+        .ArduinoDue => 4u8,
+        .ArduinoUnoR4 => 5u8,
+        .ArduinoMkrWifi1010 => 6u8,
+        .Esp32 => 7u8,
+        .Esp32C3 => 8u8,
+        .Esp32S3 => 9u8,
+        .Esp32C6 => 10u8,
+        .Esp8266 => 11u8,
+        .RaspberryPiPico => 12u8,
+        .RaspberryPiPicoW => 13u8,
+        .Stm32F103 => 14u8,
+        .Stm32F411 => 15u8,
+        .AdafruitFeather => 16u8,
+        .AdafruitFeatherNrf52840 => 17u8,
+        .Teensy41 => 18u8,
+        .Attiny85 => 19u8,
+    }
+}
+
+pub fn crc16_ccitt(data: [u8]) -> u16 {
+    let crc: u32 = 65535u32
+    let i: u64 = 0
+    while i < data.len() {
+        crc = crc ^ (data[i].to_u32() << 8u32)
+        let bit: u64 = 0
+        while bit < 8 {
+            if (crc & 32768u32) != 0u32 {
+                crc = ((crc << 1u32) ^ 4129u32) & 65535u32
+            } else {
+                crc = (crc << 1u32) & 65535u32
+            }
+            bit = bit + 1
+        }
+        i = i + 1
+    }
+    crc.to_u16()
+}
+
+pub fn pack_tbb1(board: tinyblood.monitor.BoardTarget, instruction_count: u16, code: [u8]) -> CompiledProgram fails { tinyblood.monitor.MonitorError } {
+    if code.len() > TBB1_MAX_CODE_BYTES {
+        fail tinyblood.monitor.MonitorError.UploadRejected {
+            reason: "compiled TBB1 bytecode (${code.len()}B) exceeds VM limit (${TBB1_MAX_CODE_BYTES}B)",
+        }
+    }
+    let body = std.bytes.Bytes.with_capacity(10 + code.len())
+    body.push_byte(84u8)
+    body.push_byte(66u8)
+    body.push_byte(66u8)
+    body.push_byte(49u8)
+    body.push_byte(1u8)
+    body.push_byte(board_id(board))
+    body.push_u16_le(instruction_count)
+    body.push_u16_le(code.len().to_u16())
+    body.push_bytes(code)
+    let crc = crc16_ccitt(body.view_of())
+
+    let full = std.bytes.Bytes.with_capacity(12 + code.len())
+    full.push_bytes(body.view_of()[0..10])
+    full.push_u16_le(crc)
+    full.push_bytes(code)
+    CompiledProgram {
+        board,
+        instruction_count,
+        code_bytes: code.len().to_u16(),
+        crc16: crc,
+        binary: full.into_vec(),
+    }
+}
+
+pub fn verify_tbb1(binary: [u8]) -> bool {
+    if binary.len() < 12 {
+        return false
+    }
+    if binary[0] != 84u8 || binary[1] != 66u8 || binary[2] != 66u8 || binary[3] != 49u8 || binary[4] != 1u8 {
+        return false
+    }
+    let code_len = binary[8].to_u64() + (binary[9].to_u64() * 256)
+    if binary.len() != 12 + code_len || code_len > TBB1_MAX_CODE_BYTES {
+        return false
+    }
+    let expected_crc = (binary[10].to_u32() + (binary[11].to_u32() * 256u32)).to_u16()
+    let check_buf = std.bytes.Bytes.with_capacity(10 + code_len)
+    check_buf.push_bytes(binary[0..10])
+    check_buf.push_bytes(binary[12..binary.len()])
+    crc16_ccitt(check_buf.view_of()) == expected_crc
+}
+
+priv fn hex_char(nibble: u8) -> u8 {
+    if nibble < 10u8 { 48u8 + nibble } else { 55u8 + nibble }
+}
+
+pub fn encode_hex_upper(data: [u8]) -> str {
+    let out = std.bytes.Bytes.with_capacity(data.len() * 2)
+    let i: u64 = 0
+    while i < data.len() {
+        let b = data[i]
+        out.push_byte(hex_char((b >> 4u8) & 15u8))
+        out.push_byte(hex_char(b & 15u8))
+        i = i + 1
+    }
+    std.text.from_utf8_lossy(out.view_of())
+}
+
+pub fn build_vm_upload_frame(binary: [u8]) -> str {
+    let len_bytes: Vec<u8> = [((binary.len() / 256) % 256).to_u8(), (binary.len() % 256).to_u8()]
+    let len_hex = encode_hex_upper(len_bytes)
+    let body_hex = encode_hex_upper(binary)
+    "@TBVM ${len_hex} ${body_hex}\n"
+}

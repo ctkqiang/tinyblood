@@ -1,0 +1,109 @@
+namespace tinyblood.vm
+
+@derive(Eq, Show)
+pub struct PushReceipt {
+    pub board: tinyblood.monitor.BoardTarget,
+    pub instruction_count: u16,
+    pub total_bytes: u64,
+    pub crc16: u16,
+    pub ack_line: str,
+}
+
+pub fn push_tbb1_over_serial(
+    program: CompiledProgram,
+    port: str,
+    baud: u32,
+) -> PushReceipt needs { tinyblood.flasher.ByteLink } fails { tinyblood.monitor.MonitorError } {
+    if !verify_tbb1(program.binary) {
+        fail tinyblood.monitor.MonitorError.ProtocolError { detail: "compiled TBB1 image failed self-verification" }
+    }
+    let handle = tinyblood.flasher.ByteLink.open(port, baud)?
+    defer tinyblood.flasher.ByteLink.close(handle)
+    tinyblood.flasher.ByteLink.flush(handle)
+
+    let frame = build_vm_upload_frame(program.binary)
+    let _ = tinyblood.flasher.ByteLink.write(handle, std.bytes.of_str(frame))?
+
+    let rx_buf = std.bytes.Bytes.with_capacity(256)
+    let tries: u64 = 0
+    while tries < 12 {
+        let chunk = tinyblood.flasher.ByteLink.read(handle, 256, 250u32)?
+        if chunk.len() > 0 {
+            rx_buf.push_bytes(chunk)
+            let text = std.text.from_utf8_lossy(rx_buf.view_of())
+            for line in text.lines() {
+                let trimmed = line.trim()
+                if trimmed.starts_with("TB_VM_OK") {
+                    return PushReceipt {
+                        board: program.board,
+                        instruction_count: program.instruction_count,
+                        total_bytes: program.binary.len(),
+                        crc16: program.crc16,
+                        ack_line: trimmed,
+                    }
+                }
+                if trimmed.starts_with("TB_VM_ERR") {
+                    fail tinyblood.monitor.MonitorError.ProtocolError { detail: trimmed }
+                }
+            }
+        }
+        tries = tries + 1
+    }
+    fail tinyblood.monitor.MonitorError.ProtocolError {
+        detail: "no TB_VM_OK response from ${port} (ensure TinyBlood VM firmware is booted on the board, or pass --runtime <bin> once)",
+    }
+}
+
+pub fn compile_and_push_file(
+    source_path: str,
+    board: tinyblood.monitor.BoardTarget,
+    port: str,
+    baud: u32,
+) -> PushReceipt needs { std.sys.Fs, tinyblood.flasher.ByteLink } fails { tinyblood.monitor.MonitorError } {
+    let source_opt: Option<str> = try {
+        Option.Some(std.sys.Fs.read_text(source_path)?)
+    } catch {
+        std.sys.IoError { .. } => Option.None,
+        std.Malformed { .. } => Option.None,
+    }
+    let source = match source_opt {
+        .Some(s) => s,
+        .None => fail tinyblood.monitor.MonitorError.UploadRejected { reason: "cannot read Blood source file: ${source_path}" },
+    }
+    let program = compile_blood_source(source, board)?
+    push_tbb1_over_serial(program, port, baud)?
+}
+
+pub layer VmSimByteLink: tinyblood.flasher.ByteLink {
+    fn open(_port: str, _baud: u32) -> i32 fails { tinyblood.monitor.MonitorError } {
+        4
+    }
+
+    fn close(_handle: i32) {}
+
+    fn set_dtr_rts(_handle: i32, _dtr: bool, _rts: bool) fails { tinyblood.monitor.MonitorError } {}
+
+    fn flush(_handle: i32) {}
+
+    fn sleep_ms(_ms: u32) {}
+
+    fn write(_handle: i32, data: [u8]) -> u64 fails { tinyblood.monitor.MonitorError } {
+        let text = std.text.from_utf8_lossy(data)
+        if !text.starts_with("@TBVM ") {
+            fail tinyblood.monitor.MonitorError.ProtocolError { detail: "missing @TBVM header" }
+        }
+        data.len()
+    }
+
+    fn read(_handle: i32, _max_bytes: u64, _timeout_ms: u32) -> Vec<u8> fails { tinyblood.monitor.MonitorError } {
+        let ack = "TB_VM_OK persisted=1\n"
+        let bytes = std.bytes.of_str(ack)
+        let out: Vec<u8> = []
+        let i: u64 = 0
+        while i < bytes.len() {
+            out.push(bytes[i])
+            i = i + 1
+        }
+        out
+    }
+}

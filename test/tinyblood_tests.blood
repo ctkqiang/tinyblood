@@ -345,12 +345,12 @@ test "cli parser and board parser handle flags cleanly" {
     assert cfg.baud == 921600
     assert cfg.locale == tinyblood.i18n.Locale.En
     assert cfg.hardware_mode
-    assert cfg.board.uploader_tool() == "teensy_loader_cli"
+    assert cfg.board.uploader_tool() == "tinyblood-uf2"
     assert tinyblood.monitor.parse_board("unknown-mcu").is_none()
 }
 
 test "host uploader and host serial reject nonexistent device path safely" {
-    provide { std.sys.Host, tinyblood.monitor.HostUploader, tinyblood.monitor.HostSerialPort } {
+    provide { std.sys.Host, tinyblood.flasher.NativeByteLink, tinyblood.monitor.HostUploader, tinyblood.monitor.HostSerialPort } {
         let session = tinyblood.monitor.MonitorSession.new("real-fw", .Esp32, "/dev/null/tinyblood_nonexistent_tty")
         let step = session.handle_input("r")
         assert !step.should_exit

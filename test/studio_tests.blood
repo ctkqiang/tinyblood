@@ -1,0 +1,88 @@
+namespace tinyblood
+
+test "rfc6455 websocket accept key matches standard vector and frames roundtrip" {
+    let accept = tinyblood.studio.ws_accept_key("dGhlIHNhbXBsZSBub25jZQ==")
+    assert accept == "s3pPLMBiTxaQ9kYGzzhZRbK+xOo="
+
+    let raw_frame = tinyblood.studio.ws_encode_text("hello tinyblood")
+    let decoded = tinyblood.studio.ws_decode_frame(raw_frame)
+    assert decoded.is_some()
+    if decoded is .Some(frame) {
+        assert frame.opcode == 1u8
+        assert std.text.from_utf8_lossy(frame.payload) == "hello tinyblood"
+        assert frame.consumed == raw_frame.len()
+    }
+}
+
+test "studio http parser enforces localhost origin and session token security" {
+    let good_raw = "GET /api/state?token=abc123 HTTP/1.1\r\nHost: 127.0.0.1:4177\r\nOrigin: http://127.0.0.1:4177\r\n\r\n"
+    let good_req = tinyblood.studio.parse_http_request(std.bytes.of_str(good_raw))
+    assert good_req.is_some()
+    if good_req is .Some(req) {
+        assert req.path == "/api/state"
+        assert tinyblood.studio.verify_request_auth(req, "abc123")
+        assert !tinyblood.studio.verify_request_auth(req, "wrong")
+    }
+
+    let evil_raw = "GET /ws?token=abc123 HTTP/1.1\r\nHost: 127.0.0.1:4177\r\nOrigin: https://evil.example\r\n\r\n"
+    let evil_req = tinyblood.studio.parse_http_request(std.bytes.of_str(evil_raw))
+    assert evil_req.is_some()
+    if evil_req is .Some(req) {
+        assert !tinyblood.studio.verify_request_auth(req, "abc123")
+    }
+}
+
+test "studio profiler state compiles blood code, tracks timeline, and dispatches ws commands" {
+    provide { std.sys.Host, tinyblood.vm.VmSimByteLink, tinyblood.monitor.SimUploader, tinyblood.monitor.SimSerialPort } {
+        let st = tinyblood.studio.StudioState.new(.Esp32, "/dev/cu.sim-esp32", 115200u32, .Zh, "tok999", 4177u16)
+        let before_pts = st.points.len()
+        let snap1 = tinyblood.studio.dispatch_ws_command(mut st, "SAMPLE\n")
+        assert st.points.len() == before_pts + 1
+        assert snap1.contains("\"board\":")
+        assert snap1.contains("\"points\":[")
+        assert snap1.contains("\"pins\":[")
+        assert snap1.contains("\"logs\":[")
+
+        let _ = tinyblood.studio.dispatch_ws_command(
+            mut st,
+            "COMPILE\nblink.blood\ngpio.mode(GPIO2, OUTPUT)\ngpio.write(GPIO2, HIGH)\nserial.print(\"OK\")\n",
+        )
+        assert st.last_build.ok
+        assert st.last_build.instruction_count >= 4u16
+
+        let _ = tinyblood.studio.dispatch_ws_command(
+            mut st,
+            "RUN\nblink.blood\ngpio.mode(GPIO2, OUTPUT)\ngpio.write(GPIO2, HIGH)\n",
+        )
+        assert st.last_flash_status.starts_with("ok: pushed")
+
+        let demo_reply = tinyblood.studio.dispatch_ws_command(mut st, "DEMO\ndemo/m5stack_c1_wifi_analyzer_ui.blood")
+        assert demo_reply.starts_with("DEMO:")
+        assert demo_reply.contains("m5stack_c1")
+    }
+}
+
+test "studio portal html includes bilingual ui, svg profiler chart, and websocket client" {
+    let html = tinyblood.studio.render_portal_html("tok-demo-1")
+    assert html.contains("TinyBlood Studio")
+    assert html.contains("sramChart")
+    assert html.contains("new WebSocket")
+    assert html.contains("内存与性能分析")
+    assert html.contains("Memory Profiler")
+    assert html.contains("tok-demo-1")
+}
+
+test "cli parser supports --studio and --studio-port flags" {
+    let args: Vec<str> = [
+        "tinyblood",
+        "--studio",
+        "--studio-port",
+        "4888",
+        "--board",
+        "esp32-s3",
+    ]
+    let cfg = parse_cli_args(args)
+    assert cfg.studio_mode
+    assert cfg.studio_port == 4888u16
+    assert cfg.board == tinyblood.monitor.BoardTarget.Esp32S3
+}

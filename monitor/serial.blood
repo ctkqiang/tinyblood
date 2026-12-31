@@ -105,7 +105,7 @@ pub layer FailingSerialPort: SerialPort {
     }
 }
 
-pub layer HostUploader: Uploader needs { std.sys.Fs, std.sys.Env, std.sys.Process, std.sys.Clock } {
+pub layer HostUploader: Uploader needs { std.sys.Fs, std.sys.Clock, tinyblood.flasher.ByteLink } {
     fn upload(
         firmware: str,
         board: BoardTarget,
@@ -113,24 +113,35 @@ pub layer HostUploader: Uploader needs { std.sys.Fs, std.sys.Env, std.sys.Proces
         mode: UploadMode,
         revision: u64,
     ) -> UploadReceipt fails { MonitorError } {
-        let port_exists = try { std.sys.Fs.exists(port)? } catch { std.sys.IoError { .. } => false }
-        if !port_exists {
-            fail MonitorError.PortUnavailable { port: port.clone() }
+        let proto = tinyblood.flasher.protocol_for_board(board)
+        let check_serial = match proto {
+            .Uf2MassStorage => false,
+            _ => true,
         }
-        let tool = board.uploader_tool()
+        if check_serial {
+            let port_exists = try { std.sys.Fs.exists(port)? } catch { std.sys.IoError { .. } => false }
+            if !port_exists {
+                fail MonitorError.PortUnavailable { port: port.clone() }
+            }
+        }
         let spec = board.spec()
-        let argv: Vec<str> = [tool.clone(), "--port", port.clone(), "--baud", "${spec.default_baud}", firmware.clone()]
-        let start_ns = std.sys.Clock.now()
-        let run_ok = try {
-            let _ = std.sys.Process.run(std.sys.argv_command(argv))?
-            true
+        let raw_opt: Option<std.bytes.Bytes> = try {
+            Option.Some(std.sys.Fs.read_regular_bounded(firmware, 16777216)?)
         } catch {
-            std.sys.IoError { .. } => false,
-            std.sys.Nonzero { .. } => false,
+            std.sys.IoError { .. } => Option.None,
         }
-        if !run_ok {
-            fail MonitorError.UploadRejected { reason: "${tool} failed on ${port}" }
+        let raw = match raw_opt {
+            .Some(b) => b,
+            .None => fail MonitorError.UploadRejected { reason: "firmware file not readable: ${firmware}" },
         }
+        let start_ns = std.sys.Clock.now()
+        let outcome = tinyblood.flasher.flash_firmware_bytes(
+            board,
+            port,
+            spec.default_baud,
+            raw.view_of(),
+            .None,
+        )?
         let elapsed_ms = (std.sys.Clock.now() - start_ns) / 1000000
         let preserved = match mode {
             .HotReload => true,
@@ -141,54 +152,49 @@ pub layer HostUploader: Uploader needs { std.sys.Fs, std.sys.Env, std.sys.Proces
             revision,
             duration_ms: elapsed_ms,
             sram_used_bytes: spec.sram_bytes / 8,
-            flash_used_bytes: spec.flash_bytes / 10,
+            flash_used_bytes: outcome.bytes_written,
             preserved_state: preserved,
         }
     }
 }
 
-pub layer HostSerialPort: SerialPort needs { std.sys.Fs, std.sys.Env } {
+pub layer HostSerialPort: SerialPort needs { std.sys.Env, tinyblood.flasher.ByteLink } {
     fn read_line() -> Option<str> fails { MonitorError } {
         let port = std.sys.Env.var("TINYBLOOD_SERIAL_PORT") ?? "/dev/cu.usbmodem101"
-        let exists = try { std.sys.Fs.exists(port)? } catch { std.sys.IoError { .. } => false }
-        if !exists {
-            fail MonitorError.PortUnavailable { port }
+        let baud_str = std.sys.Env.var("TINYBLOOD_SERIAL_BAUD") ?? "115200"
+        let baud_u64 = try { std.num.parse_u64(baud_str)? } catch {
+            std.Malformed { .. } => 115200,
+            std.Overflow { .. } => 115200,
         }
-        let content: Option<str> = try {
-            Option.Some(std.sys.Fs.read_text(port)?)
-        } catch {
-            std.sys.IoError { .. } => Option.None,
-            std.Malformed { .. } => Option.None,
+        let baud: u32 = if baud_u64 > 0 && baud_u64 <= 4000000 { baud_u64.to_u32() } else { 115200u32 }
+        let handle = tinyblood.flasher.ByteLink.open(port, baud)?
+        defer tinyblood.flasher.ByteLink.close(handle)
+        let chunk = tinyblood.flasher.ByteLink.read(handle, 512, 250u32)?
+        if chunk.len() == 0 {
+            return .None
         }
-        match content {
-            .None => .None,
-            .Some(text) => {
-                let first: Option<str> = .None
-                for line in text.lines() {
-                    if first.is_none() && !line.trim().is_empty() {
-                        first = .Some(line.trim())
-                    }
-                }
-                first
-            },
+        let text = std.text.from_utf8_lossy(chunk)
+        let first: Option<str> = .None
+        for line in text.lines() {
+            if first.is_none() && !line.trim().is_empty() {
+                first = .Some(line.trim())
+            }
         }
+        first
     }
 
     fn write_line(data: str) -> () fails { MonitorError } {
         let port = std.sys.Env.var("TINYBLOOD_SERIAL_PORT") ?? "/dev/cu.usbmodem101"
-        let exists = try { std.sys.Fs.exists(port)? } catch { std.sys.IoError { .. } => false }
-        if !exists {
-            fail MonitorError.PortUnavailable { port }
+        let baud_str = std.sys.Env.var("TINYBLOOD_SERIAL_BAUD") ?? "115200"
+        let baud_u64 = try { std.num.parse_u64(baud_str)? } catch {
+            std.Malformed { .. } => 115200,
+            std.Overflow { .. } => 115200,
         }
-        let ok = try {
-            std.sys.write_text(port, "${data}\n")?
-            true
-        } catch {
-            std.sys.IoError { .. } => false,
-        }
-        if !ok {
-            fail MonitorError.ProtocolError { detail: "write failed on ${port}" }
-        }
+        let baud: u32 = if baud_u64 > 0 && baud_u64 <= 4000000 { baud_u64.to_u32() } else { 115200u32 }
+        let handle = tinyblood.flasher.ByteLink.open(port, baud)?
+        defer tinyblood.flasher.ByteLink.close(handle)
+        let payload = "${data}\n"
+        let _ = tinyblood.flasher.ByteLink.write(handle, std.bytes.of_str(payload))?
         ()
     }
 }

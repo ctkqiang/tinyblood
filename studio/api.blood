@@ -1,0 +1,564 @@
+namespace tinyblood.studio
+
+@derive(Eq, Show)
+pub struct ProfilePoint {
+    pub seq: u64,
+    pub ts_ms: u64,
+    pub sram_used: u64,
+    pub sram_total: u64,
+    pub flash_used: u64,
+    pub flash_total: u64,
+    pub delta_bytes: i64,
+    pub file: str,
+    pub line: u32,
+}
+
+@derive(Eq, Show)
+pub struct StudioBuildSummary {
+    pub ok: bool,
+    pub instruction_count: u16,
+    pub code_bytes: u16,
+    pub total_bytes: u64,
+    pub crc16: u16,
+    pub message: str,
+}
+
+pub struct StudioState {
+    pub session: tinyblood.monitor.MonitorSession,
+    pub token: str,
+    pub port_num: u16,
+    pub points: Vec<ProfilePoint>,
+    pub last_build: StudioBuildSummary,
+    pub last_flash_status: str,
+    pub active_source_name: str,
+    pub active_source_code: str,
+    pub tick_seq: u64,
+}
+
+pub fn json_escape(raw: str) -> str {
+    let bytes = std.bytes.of_str(raw)
+    let out = std.bytes.Bytes.with_capacity(bytes.len() + 16)
+    let i: u64 = 0
+    while i < bytes.len() {
+        let b = bytes[i]
+        if b == 34u8 {
+            out.push_str("\\\"")
+        } else if b == 92u8 {
+            out.push_str("\\\\")
+        } else if b == 10u8 {
+            out.push_str("\\n")
+        } else if b == 13u8 {
+            out.push_str("\\r")
+        } else if b == 9u8 {
+            out.push_str("\\t")
+        } else if b < 32u8 {
+            out.push_byte(32u8)
+        } else {
+            out.push_byte(b)
+        }
+        i = i + 1
+    }
+    std.text.from_utf8_lossy(out.view_of())
+}
+
+pub fn all_board_slugs() -> Vec<str> {
+    [
+        "esp32",
+        "esp32-s3",
+        "esp32-c3",
+        "esp32-c6",
+        "esp8266",
+        "uno",
+        "nano",
+        "mega",
+        "leonardo",
+        "due",
+        "uno-r4",
+        "mkr1010",
+        "pico",
+        "pico-w",
+        "stm32f103",
+        "stm32f411",
+        "feather",
+        "feather-nrf52840",
+        "teensy41",
+        "attiny85",
+    ]
+}
+
+pub fn board_slug(board: tinyblood.monitor.BoardTarget) -> str {
+    match board {
+        .Esp32 => "esp32",
+        .Esp32S3 => "esp32-s3",
+        .Esp32C3 => "esp32-c3",
+        .Esp32C6 => "esp32-c6",
+        .Esp8266 => "esp8266",
+        .ArduinoUno => "uno",
+        .ArduinoNano => "nano",
+        .ArduinoMega => "mega",
+        .ArduinoLeonardo => "leonardo",
+        .ArduinoDue => "due",
+        .ArduinoUnoR4 => "uno-r4",
+        .ArduinoMkrWifi1010 => "mkr1010",
+        .RaspberryPiPico => "pico",
+        .RaspberryPiPicoW => "pico-w",
+        .Stm32F103 => "stm32f103",
+        .Stm32F411 => "stm32f411",
+        .AdafruitFeather => "feather",
+        .AdafruitFeatherNrf52840 => "feather-nrf52840",
+        .Teensy41 => "teensy41",
+        .Attiny85 => "attiny85",
+    }
+}
+
+pub fn scan_serial_ports() -> Vec<str> needs { std.sys.Fs } {
+    let ports: Vec<str> = []
+    let dev_res = try { std.sys.Fs.list("/dev")? } catch { std.sys.IoError { .. } => [] }
+    for entry in dev_res {
+        let name = entry.name
+        let is_usb = name.starts_with("cu.usb")
+            || name.starts_with("cu.SLAB")
+            || name.starts_with("cu.wchusb")
+            || name.starts_with("ttyUSB")
+            || name.starts_with("ttyACM")
+        if is_usb {
+            ports.push("/dev/${name}")
+        }
+    }
+    let vol_res = try { std.sys.Fs.list("/Volumes")? } catch { std.sys.IoError { .. } => [] }
+    for entry in vol_res {
+        let name = entry.name
+        if name.contains("RPI-RP2") || name.contains("FEATHER") || name.contains("BOOT") {
+            ports.push("/Volumes/${name}")
+        }
+    }
+    ports
+}
+
+pub fn scan_demo_files() -> Vec<str> needs { std.sys.Fs } {
+    let demos: Vec<str> = []
+    let entries = try { std.sys.Fs.list("demo")? } catch { std.sys.IoError { .. } => [] }
+    for entry in entries {
+        if entry.name.ends_with(".blood") {
+            demos.push("demo/${entry.name}")
+        }
+    }
+    demos
+}
+
+pub fn StudioState.new(
+    board: tinyblood.monitor.BoardTarget,
+    port: str,
+    baud: u32,
+    locale: tinyblood.i18n.Locale,
+    token: str,
+    port_num: u16,
+) -> StudioState needs { std.sys.Clock } {
+    let session = tinyblood.monitor.MonitorSession.new("tinyblood-studio", board, port)
+    session.logger.set_locale(locale)
+    session.logger.set_max_entries(512)
+    session.set_max_events(1024)
+    if baud > 0 {
+        session.set_baud(baud)
+    }
+    let spec = board.spec()
+    let base_sram = spec.sram_bytes / 12
+    let base_flash = spec.flash_bytes / 16
+    session.stage_image(base_sram, base_flash, "blink.blood", 1, "gpio.mode(GPIO2, OUTPUT)")
+    let safe_ma = if spec.max_current_ma > 2 { spec.max_current_ma / 2 } else { 1 }
+    let _ = session.record_pin_telemetry(
+        "GPIO2",
+        "PIO0/SM0",
+        101,
+        "PWM",
+        spec.logic_voltage_mv,
+        safe_ma,
+        "DUTY 75%",
+        128,
+        "blink.blood",
+        3,
+        "pwm.write(GPIO2, 75)",
+    )
+    let _ = session.record_pin_telemetry(
+        "GPIO4",
+        "ADC1/CH4",
+        102,
+        "ADC",
+        spec.logic_voltage_mv / 2,
+        2,
+        "RAW 2048",
+        64,
+        "blink.blood",
+        6,
+        "adc.sample(GPIO4)",
+    )
+    let _ = session.ingest_line(.Info, "blink.blood", 1, base_sram, base_flash, "Studio profiler session initialized")
+
+    let default_src = "gpio.mode(GPIO2, OUTPUT)\nloop {\n    gpio.write(GPIO2, HIGH)\n    pwm.write(GPIO4, 75)\n    serial.print(\"LED ON\")\n    ui.clear(0x0000)\n    ui.text(8, 12, \"TinyBlood Studio\")\n    sleep(500)\n    gpio.toggle(GPIO2)\n}\n"
+
+    let st = StudioState {
+        session,
+        token: token.clone(),
+        port_num,
+        points: [],
+        last_build: StudioBuildSummary {
+            ok: false,
+            instruction_count: 0u16,
+            code_bytes: 0u16,
+            total_bytes: 0,
+            crc16: 0u16,
+            message: "idle",
+        },
+        last_flash_status: "ready",
+        active_source_name: "blink.blood",
+        active_source_code: default_src,
+        tick_seq: 0,
+    }
+    st.push_sample(base_sram, base_flash, 0, "blink.blood", 1)
+    st.push_sample(base_sram + 64, base_flash + 32, 64, "blink.blood", 3)
+    st
+}
+
+pub fn StudioState.push_sample(
+    mut st: StudioState,
+    sram_used: u64,
+    flash_used: u64,
+    delta_bytes: i64,
+    file: str,
+    line: u32,
+) needs { std.sys.Clock } {
+    st.tick_seq = st.tick_seq + 1
+    let spec = st.session.board.spec()
+    let ts_ms = std.sys.Clock.now() / 1000000
+    st.points.push(ProfilePoint {
+        seq: st.tick_seq,
+        ts_ms,
+        sram_used,
+        sram_total: spec.sram_bytes,
+        flash_used,
+        flash_total: spec.flash_bytes,
+        delta_bytes,
+        file: file.clone(),
+        line,
+    })
+    if st.points.len() > 120 {
+        let trimmed: Vec<ProfilePoint> = []
+        let start = st.points.len() - 120
+        let i = start
+        while i < st.points.len() {
+            trimmed.push(st.points[i].clone())
+            i = i + 1
+        }
+        st.points = trimmed
+    }
+}
+
+pub fn StudioState.switch_target(
+    mut st: StudioState,
+    board: tinyblood.monitor.BoardTarget,
+    port: str,
+    baud: u32,
+) needs { std.sys.Clock } {
+    let loc = st.session.locale()
+    let next = tinyblood.monitor.MonitorSession.new("tinyblood-studio", board, port)
+    next.logger.set_locale(loc)
+    next.logger.set_max_entries(512)
+    next.set_max_events(1024)
+    if baud > 0 {
+        next.set_baud(baud)
+    }
+    let spec = board.spec()
+    let base_sram = spec.sram_bytes / 12
+    let base_flash = spec.flash_bytes / 16
+    next.stage_image(base_sram, base_flash, st.active_source_name, 1, "target_switched")
+    let safe_ma = if spec.max_current_ma > 2 { spec.max_current_ma / 2 } else { 1 }
+    let _ = next.record_pin_telemetry(
+        "GPIO2",
+        "PIO0/SM0",
+        101,
+        "PWM",
+        spec.logic_voltage_mv,
+        safe_ma,
+        "DUTY 75%",
+        128,
+        st.active_source_name,
+        3,
+        "pwm.write(GPIO2, 75)",
+    )
+    let _ = next.ingest_line(.Info, st.active_source_name, 1, base_sram, base_flash, "Switched target to ${spec.name} on ${port}")
+    st.session = next
+    st.points = []
+    st.push_sample(base_sram, base_flash, 0, st.active_source_name, 1)
+}
+
+pub fn StudioState.compile_active(mut st: StudioState, source: str, name: str) -> StudioBuildSummary needs { std.sys.Clock } {
+    st.active_source_code = source.clone()
+    if !name.is_empty() {
+        st.active_source_name = name.clone()
+    }
+    let spec = st.session.board.spec()
+    let res = try tinyblood.vm.compile_blood_source(source, st.session.board)
+    match res {
+        .Ok(prog) => {
+            let sram_est = (spec.sram_bytes / 12) + (prog.instruction_count.to_u64() * 24)
+            let flash_est = (spec.flash_bytes / 16) + prog.binary.len()
+            st.session.stage_image(sram_est, flash_est, st.active_source_name, 1, "compile_tbb1")
+            let _ = st.session.ingest_line(
+                .Info,
+                st.active_source_name,
+                1,
+                sram_est,
+                flash_est,
+                "Compiled TBB1: ${prog.instruction_count} ops, ${prog.binary.len()}B, crc=${prog.crc16}",
+            )
+            st.push_sample(sram_est, flash_est, prog.binary.len().to_i64(), st.active_source_name, 1)
+            st.last_build = StudioBuildSummary {
+                ok: true,
+                instruction_count: prog.instruction_count,
+                code_bytes: prog.code_bytes,
+                total_bytes: prog.binary.len(),
+                crc16: prog.crc16,
+                message: "ok",
+            }
+            st.last_build.clone()
+        },
+        .Err(err) => {
+            let msg = std.text.show(err)
+            let _ = st.session.ingest_line(.Error, st.active_source_name, 1, 0, 0, "Compile failed: ${msg}")
+            st.last_build = StudioBuildSummary {
+                ok: false,
+                instruction_count: 0u16,
+                code_bytes: 0u16,
+                total_bytes: 0,
+                crc16: 0u16,
+                message: msg,
+            }
+            st.last_build.clone()
+        },
+    }
+}
+
+pub fn StudioState.run_blood_to_board(
+    mut st: StudioState,
+    source: str,
+    name: str,
+) -> str needs { std.sys.Clock, tinyblood.flasher.ByteLink } {
+    let summary = st.compile_active(source, name)
+    if !summary.ok {
+        st.last_flash_status = "compile_error: ${summary.message}"
+        return st.last_flash_status.clone()
+    }
+    let compiled = try tinyblood.vm.compile_blood_source(source, st.session.board)
+    match compiled {
+        .Err(err) => {
+            st.last_flash_status = "error: ${std.text.show(err)}"
+            st.last_flash_status.clone()
+        },
+        .Ok(prog) => {
+            let push_res = try tinyblood.vm.push_tbb1_over_serial(prog, st.session.port, st.session.baud)
+            match push_res {
+                .Ok(receipt) => {
+                    let msg = "ok: pushed ${receipt.total_bytes}B (${receipt.instruction_count} ops, crc=${receipt.crc16}) -> ${st.session.port} [${receipt.ack_line}]"
+                    st.last_flash_status = msg.clone()
+                    let spec = st.session.board.spec()
+                    let sram_now = (spec.sram_bytes / 12) + (receipt.instruction_count.to_u64() * 24)
+                    let _ = st.session.ingest_line(.Info, st.active_source_name, 1, sram_now, receipt.total_bytes, msg)
+                    st.push_sample(sram_now, receipt.total_bytes, 32, st.active_source_name, 1)
+                    msg
+                },
+                .Err(err) => {
+                    let msg = "error: ${std.text.show(err)}"
+                    st.last_flash_status = msg.clone()
+                    let _ = st.session.ingest_line(.Error, st.active_source_name, 1, 0, 0, msg)
+                    msg
+                },
+            }
+        },
+    }
+}
+
+pub fn StudioState.flash_binary_path(
+    mut st: StudioState,
+    bin_path: str,
+    offset_opt: Option<u32>,
+) -> str needs { std.sys.Clock, std.sys.Fs, tinyblood.flasher.ByteLink } {
+    let raw_opt: Option<std.bytes.Bytes> = try {
+        Option.Some(std.sys.Fs.read_regular_bounded(bin_path, 16777216)?)
+    } catch {
+        std.sys.IoError { .. } => Option.None,
+    }
+    let raw = match raw_opt {
+        .Some(b) => b,
+        .None => {
+            let msg = "error: cannot read binary ${bin_path}"
+            st.last_flash_status = msg.clone()
+            let _ = st.session.ingest_line(.Error, bin_path, 1, 0, 0, msg)
+            return msg
+        },
+    }
+    let flash_res = try tinyblood.flasher.flash_firmware_bytes(
+        st.session.board,
+        st.session.port,
+        st.session.baud,
+        raw.view_of(),
+        offset_opt,
+    )
+    match flash_res {
+        .Ok(outcome) => {
+            let engine = st.session.board.uploader_tool()
+            let msg = "ok: ${engine} wrote ${outcome.bytes_written}B (${outcome.blocks_written} blocks) @ ${outcome.flash_offset} -> ${st.session.port}"
+            st.last_flash_status = msg.clone()
+            let spec = st.session.board.spec()
+            let sram_est = spec.sram_bytes / 10
+            let _ = st.session.ingest_line(.Info, bin_path, 1, sram_est, outcome.bytes_written, msg)
+            st.push_sample(sram_est, outcome.bytes_written, outcome.bytes_written.to_i64(), bin_path, 1)
+            msg
+        },
+        .Err(err) => {
+            let msg = "error: ${std.text.show(err)}"
+            st.last_flash_status = msg.clone()
+            let _ = st.session.ingest_line(.Error, bin_path, 1, 0, 0, msg)
+            msg
+        },
+    }
+}
+
+pub fn StudioState.simulate_profile_tick(mut st: StudioState) needs { std.sys.Clock } {
+    let spec = st.session.board.spec()
+    let prev = if st.points.len() > 0 {
+        st.points[st.points.len() - 1].sram_used
+    } else {
+        spec.sram_bytes / 12
+    }
+    let step_idx = st.tick_seq % 6
+    let delta: i64 = if step_idx == 0 {
+        128
+    } else if step_idx == 1 {
+        256
+    } else if step_idx == 2 {
+        -192
+    } else if step_idx == 3 {
+        512
+    } else if step_idx == 4 {
+        -384
+    } else {
+        64
+    }
+    let next_sram: u64 = if delta >= 0 {
+        let cand = prev + delta.to_u64()
+        if cand < spec.sram_bytes { cand } else { spec.sram_bytes - 16 }
+    } else {
+        let dec = (0 - delta).to_u64()
+        if prev > dec + 64 { prev - dec } else { 64 }
+    }
+    let flash_now = if st.points.len() > 0 { st.points[st.points.len() - 1].flash_used } else { spec.flash_bytes / 16 }
+    let line_no = (10 + (st.tick_seq % 30)).to_u32()
+    let _ = st.session.ingest_line(.Debug, st.active_source_name, line_no, next_sram, flash_now, "Telemetry tick #${st.tick_seq + 1} delta=${delta}B")
+    st.push_sample(next_sram, flash_now, delta, st.active_source_name, line_no)
+}
+
+pub fn StudioState.snapshot_json(st: StudioState) -> str needs { std.sys.Fs } {
+    let spec = st.session.board.spec()
+    let ports = scan_serial_ports()
+    let demos = scan_demo_files()
+    let out = std.bytes.Bytes.with_capacity(4096)
+    out.push_str("{")
+    out.push_str("\"board\":{")
+    out.push_str("\"slug\":\"${json_escape(board_slug(st.session.board))}\",")
+    out.push_str("\"name\":\"${json_escape(spec.name)}\",")
+    out.push_str("\"arch\":\"${json_escape(spec.arch)}\",")
+    out.push_str("\"sram_bytes\":${spec.sram_bytes},")
+    out.push_str("\"flash_bytes\":${spec.flash_bytes},")
+    out.push_str("\"logic_voltage_mv\":${spec.logic_voltage_mv},")
+    out.push_str("\"max_current_ma\":${spec.max_current_ma},")
+    out.push_str("\"default_baud\":${spec.default_baud},")
+    out.push_str("\"engine\":\"${json_escape(st.session.board.uploader_tool())}\"")
+    out.push_str("},")
+    out.push_str("\"port\":\"${json_escape(st.session.port)}\",")
+    out.push_str("\"baud\":${st.session.baud},")
+    out.push_str("\"active_source_name\":\"${json_escape(st.active_source_name)}\",")
+    out.push_str("\"last_flash_status\":\"${json_escape(st.last_flash_status)}\",")
+    out.push_str("\"build\":{")
+    let ok_str = if st.last_build.ok { "true" } else { "false" }
+    out.push_str("\"ok\":${ok_str},")
+    out.push_str("\"ops\":${st.last_build.instruction_count},")
+    out.push_str("\"code_bytes\":${st.last_build.code_bytes},")
+    out.push_str("\"total_bytes\":${st.last_build.total_bytes},")
+    out.push_str("\"crc16\":${st.last_build.crc16},")
+    out.push_str("\"message\":\"${json_escape(st.last_build.message)}\"")
+    out.push_str("},")
+
+    out.push_str("\"boards\":[")
+    let slugs = all_board_slugs()
+    let bi: u64 = 0
+    while bi < slugs.len() {
+        if bi > 0 { out.push_str(",") }
+        let slug = slugs[bi]
+        if tinyblood.monitor.parse_board(slug) is .Some(bt) {
+            let bs = bt.spec()
+            out.push_str("{\"slug\":\"${slug}\",\"name\":\"${json_escape(bs.name)}\",\"arch\":\"${json_escape(bs.arch)}\",\"sram\":${bs.sram_bytes},\"flash\":${bs.flash_bytes},\"mv\":${bs.logic_voltage_mv},\"ma\":${bs.max_current_ma},\"baud\":${bs.default_baud},\"engine\":\"${json_escape(bt.uploader_tool())}\"}")
+        }
+        bi = bi + 1
+    }
+    out.push_str("],")
+
+    out.push_str("\"ports\":[")
+    let pi: u64 = 0
+    while pi < ports.len() {
+        if pi > 0 { out.push_str(",") }
+        out.push_str("\"${json_escape(ports[pi])}\"")
+        pi = pi + 1
+    }
+    out.push_str("],")
+
+    out.push_str("\"demos\":[")
+    let di: u64 = 0
+    while di < demos.len() {
+        if di > 0 { out.push_str(",") }
+        out.push_str("\"${json_escape(demos[di])}\"")
+        di = di + 1
+    }
+    out.push_str("],")
+
+    out.push_str("\"points\":[")
+    let si: u64 = 0
+    while si < st.points.len() {
+        if si > 0 { out.push_str(",") }
+        let pt = st.points[si]
+        out.push_str("{\"seq\":${pt.seq},\"ts\":${pt.ts_ms},\"sram\":${pt.sram_used},\"sram_total\":${pt.sram_total},\"flash\":${pt.flash_used},\"flash_total\":${pt.flash_total},\"delta\":${pt.delta_bytes},\"file\":\"${json_escape(pt.file)}\",\"line\":${pt.line}}")
+        si = si + 1
+    }
+    out.push_str("],")
+
+    out.push_str("\"pins\":[")
+    let ri: u64 = 0
+    while ri < st.session.pin_rows.len() {
+        if ri > 0 { out.push_str(",") }
+        let row = st.session.pin_rows[ri]
+        let row_status = if row.voltage_mv > row.max_voltage_mv {
+            "OVER_VOLT"
+        } else if row.current_ma > spec.max_current_ma {
+            "OVER_CURR"
+        } else {
+            "OK"
+        }
+        out.push_str("{\"pin\":\"${json_escape(row.pin_label)}\",\"periph\":\"${json_escape(row.pio_channel)}\",\"pid\":${row.pid},\"mode\":\"${json_escape(row.mode)}\",\"mv\":${row.voltage_mv},\"ma\":${row.current_ma},\"state\":\"${json_escape(row.signal_state)}\",\"mem\":${row.sram_bytes},\"status\":\"${row_status}\",\"file\":\"${json_escape(row.source.file)}\",\"line\":${row.source.line}}")
+        ri = ri + 1
+    }
+    out.push_str("],")
+
+    out.push_str("\"logs\":[")
+    let li: u64 = 0
+    let start_log: u64 = if st.session.logger.entries.len() > 80 { st.session.logger.entries.len() - 80 } else { 0 }
+    let idx = start_log
+    while idx < st.session.logger.entries.len() {
+        if li > 0 { out.push_str(",") }
+        let entry = st.session.logger.entries[idx]
+        let lvl = std.text.show(entry.level)
+        out.push_str("{\"seq\":${entry.seq},\"ts\":${entry.timestamp_ms},\"level\":\"${json_escape(lvl)}\",\"file\":\"${json_escape(entry.source.file)}\",\"line\":${entry.source.line},\"sram\":${entry.memory.sram_used_bytes},\"flash\":${entry.memory.flash_used_bytes},\"delta\":${entry.delta.sram_delta_bytes},\"msg\":\"${json_escape(entry.message)}\"}")
+        li = li + 1
+        idx = idx + 1
+    }
+    out.push_str("]}")
+    std.text.from_utf8_lossy(out.view_of())
+}

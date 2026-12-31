@@ -2,4 +2,10 @@ Package {
     name: "tinyblood"
     version: "0.1.0"
     entry: "tinyblood.main"
+    ffi: Ffi {
+        symbols: ["tb_serial_*"]
+        common: Link {
+            c_sources: ["native/tb_serial.c"]
+        }
+    }
 }

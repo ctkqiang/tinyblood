@@ -20,22 +20,46 @@
       "snippet": "priv fn run_session(cfg: CliConfig) -> () needs { std.sys.Stdio, std.sys.Clock, std.sys.Fs, tinyblood.monitor.Uploader, tinyblood.monitor.SerialPort } fails { std.sys.IoError, std.Malformed } {"
     },
     {
+      "fingerprint": "0a9dca9c13d103f7",
+      "file": "main.blood",
+      "rule": "blood_capability_needs",
+      "snippet": "priv fn run_direct_flash(cfg: CliConfig) -> bool needs { std.sys.Stdio, std.sys.Clock, std.sys.Fs, tinyblood.flasher.ByteLink } fails { std.sys.IoError } {"
+    },
+    {
+      "fingerprint": "0933923f065d6d5b",
+      "file": "main.blood",
+      "rule": "blood_capability_needs",
+      "snippet": "priv fn run_blood_push(cfg: CliConfig) -> bool needs { std.sys.Stdio, std.sys.Clock, std.sys.Fs, tinyblood.flasher.ByteLink } fails { std.sys.IoError } {"
+    },
+    {
       "fingerprint": "f1f8bd7b8ed14579",
       "file": "main.blood",
       "rule": "blood_capability_provide",
       "snippet": "provide { std.sys.Host } {"
     },
     {
-      "fingerprint": "3953ddb9cfebc514",
+      "fingerprint": "d99ca44f853aca5b",
       "file": "main.blood",
       "rule": "blood_capability_provide",
-      "snippet": "provide { tinyblood.monitor.HostUploader, tinyblood.monitor.HostSerialPort } {"
+      "snippet": "provide { tinyblood.flasher.NativeByteLink, tinyblood.monitor.HostUploader, tinyblood.monitor.HostSerialPort } {"
+    },
+    {
+      "fingerprint": "be6fdfecc6a1735f",
+      "file": "main.blood",
+      "rule": "blood_capability_provide",
+      "snippet": "provide { tinyblood.flasher.NativeByteLink, tinyblood.monitor.SimUploader, tinyblood.monitor.SimSerialPort } {"
     },
     {
       "fingerprint": "97164e0ff64b465a",
       "file": "main.blood",
       "rule": "blood_capability_provide",
       "snippet": "provide { tinyblood.monitor.SimUploader, tinyblood.monitor.SimSerialPort } {"
+    },
+    {
+      "fingerprint": "99915a28e02205ec",
+      "file": "package.blood",
+      "rule": "blood_ffi_boundary",
+      "snippet": "ffi: Ffi {"
     },
     {
       "fingerprint": "9371172ff1af8a0f",
@@ -1214,6 +1238,96 @@
       "snippet": "provide { std.sys.Host, tinyblood.monitor.SimUploader, SimTeensyFft } {"
     },
     {
+      "fingerprint": "e068e045ddbc876d",
+      "file": "flasher/protocol.blood",
+      "rule": "blood_capability_needs",
+      "snippet": "priv fn esp_read_slip_response(handle: i32, expected_op: u8, timeout_ms: u32) -> bool needs { ByteLink } fails { tinyblood.monitor.MonitorError } {"
+    },
+    {
+      "fingerprint": "b4c5e7f8a2e02c5d",
+      "file": "flasher/protocol.blood",
+      "rule": "blood_capability_needs",
+      "snippet": "priv fn esp_send_and_expect(handle: i32, op: u8, payload: [u8], checksum: u32, timeout_ms: u32) -> bool needs { ByteLink } fails { tinyblood.monitor.MonitorError } {"
+    },
+    {
+      "fingerprint": "136ab62f18ce3633",
+      "file": "flasher/protocol.blood",
+      "rule": "blood_capability_needs",
+      "snippet": ") -> FlashOutcome needs { ByteLink } fails { tinyblood.monitor.MonitorError } {"
+    },
+    {
+      "fingerprint": "d63deed4c567b548",
+      "file": "flasher/protocol.blood",
+      "rule": "blood_capability_needs",
+      "snippet": "priv fn stk500_expect_ack(handle: i32, timeout_ms: u32) -> bool needs { ByteLink } fails { tinyblood.monitor.MonitorError } {"
+    },
+    {
+      "fingerprint": "b5957d20e883f8bb",
+      "file": "flasher/protocol.blood",
+      "rule": "blood_capability_needs",
+      "snippet": "pub fn flash_avr_stk500(port: str, baud: u32, raw_image: [u8]) -> FlashOutcome needs { ByteLink } fails { tinyblood.monitor.MonitorError } {"
+    },
+    {
+      "fingerprint": "3376dbc622f7351c",
+      "file": "flasher/protocol.blood",
+      "rule": "blood_capability_needs",
+      "snippet": "priv fn stm32_expect_ack(handle: i32, timeout_ms: u32) -> bool needs { ByteLink } fails { tinyblood.monitor.MonitorError } {"
+    },
+    {
+      "fingerprint": "3531ba21df0edbc0",
+      "file": "flasher/protocol.blood",
+      "rule": "blood_capability_needs",
+      "snippet": ") -> FlashOutcome needs { std.sys.Fs } fails { tinyblood.monitor.MonitorError } {"
+    },
+    {
+      "fingerprint": "ec84b578adb7ef17",
+      "file": "flasher/protocol.blood",
+      "rule": "blood_capability_needs",
+      "snippet": ") -> FlashOutcome needs { ByteLink, std.sys.Fs } fails { tinyblood.monitor.MonitorError } {"
+    },
+    {
+      "fingerprint": "a80eefd275be2336",
+      "file": "flasher/transport.blood",
+      "rule": "blood_service_decl",
+      "snippet": "pub extern service NativeSerialSys {"
+    },
+    {
+      "fingerprint": "df51508ac7e7c828",
+      "file": "flasher/transport.blood",
+      "rule": "blood_service_decl",
+      "snippet": "pub service ByteLink {"
+    },
+    {
+      "fingerprint": "aed47a62c525df1d",
+      "file": "flasher/transport.blood",
+      "rule": "blood_capability_needs",
+      "snippet": "pub layer NativeByteLink: ByteLink needs { NativeSerialSys } {"
+    },
+    {
+      "fingerprint": "ff705265a6823552",
+      "file": "flasher/transport.blood",
+      "rule": "blood_layer_decl",
+      "snippet": "pub layer NativeByteLink: ByteLink needs { NativeSerialSys } {"
+    },
+    {
+      "fingerprint": "eeee762e1c58066d",
+      "file": "flasher/transport.blood",
+      "rule": "blood_layer_decl",
+      "snippet": "pub layer EspSimByteLink: ByteLink {"
+    },
+    {
+      "fingerprint": "e37be4f6f8bcf286",
+      "file": "flasher/transport.blood",
+      "rule": "blood_layer_decl",
+      "snippet": "pub layer AvrSimByteLink: ByteLink {"
+    },
+    {
+      "fingerprint": "dcb1fefd3254c7e8",
+      "file": "flasher/transport.blood",
+      "rule": "blood_layer_decl",
+      "snippet": "pub layer Stm32SimByteLink: ByteLink {"
+    },
+    {
       "fingerprint": "5840266d9c7ef003",
       "file": "monitor/serial.blood",
       "rule": "blood_service_decl",
@@ -1250,28 +1364,28 @@
       "snippet": "pub layer FailingSerialPort: SerialPort {"
     },
     {
-      "fingerprint": "ccac7fcaa9c74940",
+      "fingerprint": "309273d1e160d36a",
       "file": "monitor/serial.blood",
       "rule": "blood_capability_needs",
-      "snippet": "pub layer HostUploader: Uploader needs { std.sys.Fs, std.sys.Env, std.sys.Process, std.sys.Clock } {"
+      "snippet": "pub layer HostUploader: Uploader needs { std.sys.Fs, std.sys.Clock, tinyblood.flasher.ByteLink } {"
     },
     {
-      "fingerprint": "056a5a3d3ec14a66",
+      "fingerprint": "7a335f0260ef8555",
       "file": "monitor/serial.blood",
       "rule": "blood_layer_decl",
-      "snippet": "pub layer HostUploader: Uploader needs { std.sys.Fs, std.sys.Env, std.sys.Process, std.sys.Clock } {"
+      "snippet": "pub layer HostUploader: Uploader needs { std.sys.Fs, std.sys.Clock, tinyblood.flasher.ByteLink } {"
     },
     {
-      "fingerprint": "13c9bb3f25c720be",
+      "fingerprint": "6945f41076b5121a",
       "file": "monitor/serial.blood",
       "rule": "blood_capability_needs",
-      "snippet": "pub layer HostSerialPort: SerialPort needs { std.sys.Fs, std.sys.Env } {"
+      "snippet": "pub layer HostSerialPort: SerialPort needs { std.sys.Env, tinyblood.flasher.ByteLink } {"
     },
     {
-      "fingerprint": "833251d69eadc11f",
+      "fingerprint": "66fd736e4207103e",
       "file": "monitor/serial.blood",
       "rule": "blood_layer_decl",
-      "snippet": "pub layer HostSerialPort: SerialPort needs { std.sys.Fs, std.sys.Env } {"
+      "snippet": "pub layer HostSerialPort: SerialPort needs { std.sys.Env, tinyblood.flasher.ByteLink } {"
     },
     {
       "fingerprint": "17f0190abb33b196",
@@ -1310,10 +1424,124 @@
       "snippet": ") -> MonitorStep needs { Uploader, std.sys.Clock } {"
     },
     {
+      "fingerprint": "e1d04e80736a03c6",
+      "file": "studio/api.blood",
+      "rule": "blood_capability_needs",
+      "snippet": "pub fn scan_serial_ports() -> Vec<str> needs { std.sys.Fs } {"
+    },
+    {
+      "fingerprint": "d45aa06fb53a4861",
+      "file": "studio/api.blood",
+      "rule": "blood_capability_needs",
+      "snippet": "pub fn scan_demo_files() -> Vec<str> needs { std.sys.Fs } {"
+    },
+    {
+      "fingerprint": "1b4c3d77f1698aa6",
+      "file": "studio/api.blood",
+      "rule": "blood_capability_needs",
+      "snippet": ") -> StudioState needs { std.sys.Clock } {"
+    },
+    {
+      "fingerprint": "83340b9561fcda19",
+      "file": "studio/api.blood",
+      "rule": "blood_capability_needs",
+      "snippet": ") needs { std.sys.Clock } {"
+    },
+    {
+      "fingerprint": "ed80b32f63a2d08a",
+      "file": "studio/api.blood",
+      "rule": "blood_capability_needs",
+      "snippet": "pub fn StudioState.compile_active(mut st: StudioState, source: str, name: str) -> StudioBuildSummary needs { std.sys.Clock } {"
+    },
+    {
+      "fingerprint": "c54f102471053ff9",
+      "file": "studio/api.blood",
+      "rule": "blood_capability_needs",
+      "snippet": ") -> str needs { std.sys.Clock, tinyblood.flasher.ByteLink } {"
+    },
+    {
+      "fingerprint": "8cfc75ca7a718a54",
+      "file": "studio/api.blood",
+      "rule": "blood_capability_needs",
+      "snippet": ") -> str needs { std.sys.Clock, std.sys.Fs, tinyblood.flasher.ByteLink } {"
+    },
+    {
+      "fingerprint": "020a2e21d59634b1",
+      "file": "studio/api.blood",
+      "rule": "blood_capability_needs",
+      "snippet": "pub fn StudioState.simulate_profile_tick(mut st: StudioState) needs { std.sys.Clock } {"
+    },
+    {
+      "fingerprint": "84263cbcf41a5be7",
+      "file": "studio/api.blood",
+      "rule": "blood_capability_needs",
+      "snippet": "pub fn StudioState.snapshot_json(st: StudioState) -> str needs { std.sys.Fs } {"
+    },
+    {
+      "fingerprint": "0ec481076d2e9dcb",
+      "file": "studio/server.blood",
+      "rule": "blood_capability_needs",
+      "snippet": "priv fn generate_session_token() -> str needs { std.sys.Random } {"
+    },
+    {
+      "fingerprint": "b8b61a68a89e2403",
+      "file": "studio/server.blood",
+      "rule": "blood_capability_needs",
+      "snippet": ") -> str needs { std.sys.Clock, std.sys.Fs, tinyblood.monitor.Uploader, tinyblood.monitor.SerialPort, tinyblood.flasher.ByteLink } {"
+    },
+    {
+      "fingerprint": "1c9b57c73c981616",
+      "file": "studio/server.blood",
+      "rule": "blood_capability_needs",
+      "snippet": "priv fn read_http_packet(fd: std.os.Fd) -> std.bytes.Bytes needs { std.sys.Net, tinyblood.flasher.ByteLink } {"
+    },
+    {
+      "fingerprint": "13013360f9e6c0ed",
+      "file": "studio/server.blood",
+      "rule": "blood_capability_needs",
+      "snippet": "priv fn send_all_quiet(fd: std.os.Fd, bytes: [u8]) -> bool needs { std.sys.Net } {"
+    },
+    {
+      "fingerprint": "01f81135f40929f3",
+      "file": "studio/server.blood",
+      "rule": "blood_capability_needs",
+      "snippet": "priv fn close_opt_fd(move opt: Option<std.os.Fd>) needs { std.sys.Net } {"
+    },
+    {
+      "fingerprint": "e8a8f6e663544701",
+      "file": "studio/server.blood",
+      "rule": "blood_capability_needs",
+      "snippet": ") -> () needs { std.sys.Stdio, std.sys.Clock, std.sys.Fs, std.sys.Net, std.sys.Random, tinyblood.monitor.Uploader, tinyblood.monitor.SerialPort, tinyblood.flasher.ByteLink } fails { std.sys.IoError } {"
+    },
+    {
       "fingerprint": "b7fe8d13dd0a843d",
       "file": "test/esp8266_wifi_scanner_tests.blood",
       "rule": "blood_capability_provide",
       "snippet": "provide { std.sys.Clock.Fixed, tinyblood.monitor.SimUploader, SimEsp8266Radio } {"
+    },
+    {
+      "fingerprint": "930ad7c8bc924990",
+      "file": "test/flasher_tests.blood",
+      "rule": "blood_capability_provide",
+      "snippet": "provide { std.sys.Host, tinyblood.flasher.EspSimByteLink } {"
+    },
+    {
+      "fingerprint": "0a95e02d61bba896",
+      "file": "test/flasher_tests.blood",
+      "rule": "blood_capability_provide",
+      "snippet": "provide { std.sys.Host, tinyblood.flasher.AvrSimByteLink } {"
+    },
+    {
+      "fingerprint": "7875e6b29ef1398d",
+      "file": "test/flasher_tests.blood",
+      "rule": "blood_capability_provide",
+      "snippet": "provide { std.sys.Host, tinyblood.flasher.Stm32SimByteLink } {"
+    },
+    {
+      "fingerprint": "402ba1bfa7bb0c2d",
+      "file": "test/studio_tests.blood",
+      "rule": "blood_capability_provide",
+      "snippet": "provide { std.sys.Host, tinyblood.vm.VmSimByteLink, tinyblood.monitor.SimUploader, tinyblood.monitor.SimSerialPort } {"
     },
     {
       "fingerprint": "dd70bb8c4f0a101b",
@@ -1346,16 +1574,22 @@
       "snippet": "provide { std.sys.Clock.Fixed, tinyblood.monitor.SimUploader, tinyblood.monitor.SimSerialPort } {"
     },
     {
-      "fingerprint": "e5e78109069266f0",
+      "fingerprint": "08409a584660310c",
       "file": "test/tinyblood_tests.blood",
       "rule": "blood_capability_provide",
-      "snippet": "provide { std.sys.Host, tinyblood.monitor.HostUploader, tinyblood.monitor.HostSerialPort } {"
+      "snippet": "provide { std.sys.Host, tinyblood.flasher.NativeByteLink, tinyblood.monitor.HostUploader, tinyblood.monitor.HostSerialPort } {"
     },
     {
       "fingerprint": "a6ac0711ec0d0753",
       "file": "test/tinyblood_tests.blood",
       "rule": "blood_capability_provide",
       "snippet": "provide { std.sys.Clock.Fixed } {"
+    },
+    {
+      "fingerprint": "d44aae6fb63f4bd0",
+      "file": "test/vm_tests.blood",
+      "rule": "blood_capability_provide",
+      "snippet": "provide { std.sys.Host, tinyblood.vm.VmSimByteLink } {"
     },
     {
       "fingerprint": "06e4122d79c7307b",
@@ -1440,6 +1674,24 @@
       "file": "ui/runtime.blood",
       "rule": "blood_capability_needs",
       "snippet": ") -> UiFrameResult needs { DisplayDriver, InputDriver, AmbientLightSensor } {"
+    },
+    {
+      "fingerprint": "d263d0ce1f59c6f3",
+      "file": "vm/pusher.blood",
+      "rule": "blood_capability_needs",
+      "snippet": ") -> PushReceipt needs { tinyblood.flasher.ByteLink } fails { tinyblood.monitor.MonitorError } {"
+    },
+    {
+      "fingerprint": "8c89263397013375",
+      "file": "vm/pusher.blood",
+      "rule": "blood_capability_needs",
+      "snippet": ") -> PushReceipt needs { std.sys.Fs, tinyblood.flasher.ByteLink } fails { tinyblood.monitor.MonitorError } {"
+    },
+    {
+      "fingerprint": "23d7cba24394698e",
+      "file": "vm/pusher.blood",
+      "rule": "blood_layer_decl",
+      "snippet": "pub layer VmSimByteLink: tinyblood.flasher.ByteLink {"
     }
   ]
 }

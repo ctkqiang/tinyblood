@@ -28,6 +28,7 @@ for path in (
     "ci/jobs/verify_cross_platform.py",
     "ci/jobs/check_banned_agents.py",
     "ci/jobs/update_license_year.py",
+    "ci/jobs/bin_to_uf2.py",
 ):
     ast.parse(pathlib.Path(path).read_text(encoding="utf-8"), filename=path)
 PY
@@ -37,6 +38,11 @@ python3 ci/jobs/check_banned_agents.py --mode repo
 
 cc -O2 -std=c11 -Wall -Wextra -Werror benchmark/bench_native.c -o /tmp/tinyblood_bench_check
 rm -f /tmp/tinyblood_bench_check
+cc -O2 -std=c11 -Wall -Wextra -Werror -c native/tb_serial.c -o /tmp/tinyblood_serial_check.o
+rm -f /tmp/tinyblood_serial_check.o
+cc -O2 -std=c11 -Wall -Wextra -Werror -Ifirmware/esp-idf/main test/test_vm_c_smoke.c -o /tmp/tinyblood_vm_check
+/tmp/tinyblood_vm_check
+rm -f /tmp/tinyblood_vm_check
 
 python3 - <<'PY'
 import os, sys

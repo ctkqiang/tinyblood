@@ -1,0 +1,167 @@
+namespace tinyblood.flasher
+
+pub extern service NativeSerialSys {
+    fn open(path: [u8], baud: u32) -> i32 = "tb_serial_open";
+    fn close(handle: i32) -> i32 = "tb_serial_close";
+    fn set_dtr_rts(handle: i32, dtr: i32, rts: i32) -> i32 = "tb_serial_set_dtr_rts";
+    fn flush(handle: i32) -> i32 = "tb_serial_flush";
+    fn sleep_ms(ms: u32) -> i32 = "tb_serial_sleep_ms";
+    fn write(handle: i32, data: [u8]) -> i64 = "tb_serial_write";
+    fn read(handle: i32, mut buf: [u8], timeout_ms: u32) -> i64 = "tb_serial_read";
+}
+
+pub service ByteLink {
+    fn open(port: str, baud: u32) -> i32 fails { tinyblood.monitor.MonitorError };
+    fn close(handle: i32);
+    fn set_dtr_rts(handle: i32, dtr: bool, rts: bool) fails { tinyblood.monitor.MonitorError };
+    fn flush(handle: i32);
+    fn sleep_ms(ms: u32);
+    fn write(handle: i32, data: [u8]) -> u64 fails { tinyblood.monitor.MonitorError };
+    fn read(handle: i32, max_bytes: u64, timeout_ms: u32) -> Vec<u8> fails { tinyblood.monitor.MonitorError };
+}
+
+pub layer NativeByteLink: ByteLink needs { NativeSerialSys } {
+    fn open(port: str, baud: u32) -> i32 fails { tinyblood.monitor.MonitorError } {
+        let fd = NativeSerialSys.open(std.bytes.of_str(port), baud)
+        if fd < 0 {
+            fail tinyblood.monitor.MonitorError.PortUnavailable { port: port.clone() }
+        }
+        fd
+    }
+
+    fn close(handle: i32) {
+        let _ = NativeSerialSys.close(handle)
+    }
+
+    fn set_dtr_rts(handle: i32, dtr: bool, rts: bool) fails { tinyblood.monitor.MonitorError } {
+        let d: i32 = if dtr { 1 } else { 0 }
+        let r: i32 = if rts { 1 } else { 0 }
+        let rc = NativeSerialSys.set_dtr_rts(handle, d, r)
+        if rc < 0 {
+            fail tinyblood.monitor.MonitorError.ProtocolError { detail: "failed to toggle DTR/RTS lines" }
+        }
+    }
+
+    fn flush(handle: i32) {
+        let _ = NativeSerialSys.flush(handle)
+    }
+
+    fn sleep_ms(ms: u32) {
+        let _ = NativeSerialSys.sleep_ms(ms)
+    }
+
+    fn write(handle: i32, data: [u8]) -> u64 fails { tinyblood.monitor.MonitorError } {
+        let wrote = NativeSerialSys.write(handle, data)
+        if wrote < 0 {
+            fail tinyblood.monitor.MonitorError.ProtocolError { detail: "serial write failed" }
+        }
+        wrote.to_u64()
+    }
+
+    fn read(handle: i32, max_bytes: u64, timeout_ms: u32) -> Vec<u8> fails { tinyblood.monitor.MonitorError } {
+        if max_bytes == 0 {
+            return []
+        }
+        let buf = std.bytes.Bytes.zeroed(max_bytes)
+        let n = NativeSerialSys.read(handle, mut buf.slice_mut(0, max_bytes), timeout_ms)
+        if n < 0 {
+            fail tinyblood.monitor.MonitorError.ProtocolError { detail: "serial read failed" }
+        }
+        let got = n.to_u64()
+        let out: Vec<u8> = []
+        let view = buf.view_of()
+        let i: u64 = 0
+        while i < got && i < view.len() {
+            out.push(view[i])
+            i = i + 1
+        }
+        out
+    }
+}
+
+priv fn sim_esp_ack_frame(op: u8) -> Vec<u8> {
+    let raw = std.bytes.Bytes.with_capacity(12)
+    raw.push_byte(1u8)
+    raw.push_byte(op)
+    raw.push_u16_le(4u16)
+    raw.push_u32_le(0u32)
+    raw.push_byte(0u8)
+    raw.push_byte(0u8)
+    raw.push_byte(0u8)
+    raw.push_byte(0u8)
+    slip_encode(raw.view_of())
+}
+
+pub layer EspSimByteLink: ByteLink {
+    let last_op: std.sync.Atomic<u32> = std.sync.Atomic.new(0u32)
+
+    fn open(_port: str, _baud: u32) -> i32 fails { tinyblood.monitor.MonitorError } {
+        1
+    }
+
+    fn close(_handle: i32) {}
+
+    fn set_dtr_rts(_handle: i32, _dtr: bool, _rts: bool) fails { tinyblood.monitor.MonitorError } {}
+
+    fn flush(_handle: i32) {}
+
+    fn sleep_ms(_ms: u32) {}
+
+    fn write(_handle: i32, data: [u8]) -> u64 fails { tinyblood.monitor.MonitorError } {
+        if slip_decode_frame(data) is .Some(frame) {
+            if frame.len() >= 2 {
+                last_op.store(frame[1].to_u32(), .SeqCst)
+            }
+        }
+        data.len()
+    }
+
+    fn read(_handle: i32, _max_bytes: u64, _timeout_ms: u32) -> Vec<u8> fails { tinyblood.monitor.MonitorError } {
+        let op = last_op.load(.SeqCst).to_u8()
+        sim_esp_ack_frame(op)
+    }
+}
+
+pub layer AvrSimByteLink: ByteLink {
+    fn open(_port: str, _baud: u32) -> i32 fails { tinyblood.monitor.MonitorError } {
+        2
+    }
+
+    fn close(_handle: i32) {}
+
+    fn set_dtr_rts(_handle: i32, _dtr: bool, _rts: bool) fails { tinyblood.monitor.MonitorError } {}
+
+    fn flush(_handle: i32) {}
+
+    fn sleep_ms(_ms: u32) {}
+
+    fn write(_handle: i32, data: [u8]) -> u64 fails { tinyblood.monitor.MonitorError } {
+        data.len()
+    }
+
+    fn read(_handle: i32, _max_bytes: u64, _timeout_ms: u32) -> Vec<u8> fails { tinyblood.monitor.MonitorError } {
+        [20u8, 16u8]
+    }
+}
+
+pub layer Stm32SimByteLink: ByteLink {
+    fn open(_port: str, _baud: u32) -> i32 fails { tinyblood.monitor.MonitorError } {
+        3
+    }
+
+    fn close(_handle: i32) {}
+
+    fn set_dtr_rts(_handle: i32, _dtr: bool, _rts: bool) fails { tinyblood.monitor.MonitorError } {}
+
+    fn flush(_handle: i32) {}
+
+    fn sleep_ms(_ms: u32) {}
+
+    fn write(_handle: i32, data: [u8]) -> u64 fails { tinyblood.monitor.MonitorError } {
+        data.len()
+    }
+
+    fn read(_handle: i32, _max_bytes: u64, _timeout_ms: u32) -> Vec<u8> fails { tinyblood.monitor.MonitorError } {
+        [121u8]
+    }
+}

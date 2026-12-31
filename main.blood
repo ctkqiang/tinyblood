@@ -3,23 +3,76 @@ namespace tinyblood
 pub struct CliConfig {
     pub firmware: str,
     pub image_path: str,
+    pub flash_path: str,
+    pub run_blood_path: str,
+    pub runtime_bin_path: str,
+    pub flash_only: bool,
+    pub flash_offset: Option<u32>,
     pub board: tinyblood.monitor.BoardTarget,
     pub port: str,
     pub baud: u32,
     pub locale: tinyblood.i18n.Locale,
     pub hardware_mode: bool,
+    pub studio_mode: bool,
+    pub studio_port: u16,
     pub show_help: bool,
     pub show_version: bool,
+}
+
+priv fn parse_offset_arg(raw: str) -> Option<u32> {
+    let s = raw.trim()
+    if s.starts_with("0x") || s.starts_with("0X") {
+        let hex_bytes = std.bytes.of_str(s)
+        let acc: u64 = 0
+        let i: u64 = 2
+        if hex_bytes.len() <= 2 {
+            return .None
+        }
+        while i < hex_bytes.len() {
+            let b = hex_bytes[i]
+            let digit: u64 = if b >= 48u8 && b <= 57u8 {
+                (b - 48u8).to_u64()
+            } else if b >= 65u8 && b <= 70u8 {
+                (b - 55u8).to_u64()
+            } else if b >= 97u8 && b <= 102u8 {
+                (b - 87u8).to_u64()
+            } else {
+                return .None
+            }
+            acc = (acc * 16) + digit
+            if acc > 4294967295 {
+                return .None
+            }
+            i = i + 1
+        }
+        return .Some(acc.to_u32())
+    }
+    let dec = try { std.num.parse_u64(s)? } catch {
+        std.Malformed { .. } => 4294967296,
+        std.Overflow { .. } => 4294967296,
+    }
+    if dec <= 4294967295 {
+        .Some(dec.to_u32())
+    } else {
+        .None
+    }
 }
 
 pub fn parse_cli_args(args: Vec<str>) -> CliConfig {
     let firmware = "esp32-controller"
     let image_path = ""
+    let flash_path = ""
+    let run_blood_path = ""
+    let runtime_bin_path = ""
+    let flash_only = false
+    let flash_offset: Option<u32> = .None
     let board = tinyblood.monitor.BoardTarget.Esp32C3
     let port = "/dev/cu.usbmodem101"
     let baud: u32 = 0
     let locale = tinyblood.i18n.default_locale()
     let hardware_mode = false
+    let studio_mode = false
+    let studio_port: u16 = 4177u16
     let show_help = false
     let show_version = false
 
@@ -33,6 +86,20 @@ pub fn parse_cli_args(args: Vec<str>) -> CliConfig {
             show_version = true
         } else if arg == "--hardware" {
             hardware_mode = true
+        } else if arg == "--studio" || arg == "--web" {
+            studio_mode = true
+        } else if arg == "--studio-port" && (i + 1) < n {
+            i = i + 1
+            studio_mode = true
+            let parsed_port = try { std.num.parse_u64(args[i])? } catch {
+                std.Malformed { .. } => 4177,
+                std.Overflow { .. } => 4177,
+            }
+            if parsed_port <= 65535 {
+                studio_port = parsed_port.to_u16()
+            }
+        } else if arg == "--flash-only" {
+            flash_only = true
         } else if arg == "--board" && (i + 1) < n {
             i = i + 1
             if tinyblood.monitor.parse_board(args[i]) is .Some(parsed) {
@@ -47,6 +114,21 @@ pub fn parse_cli_args(args: Vec<str>) -> CliConfig {
         } else if arg == "--image" && (i + 1) < n {
             i = i + 1
             image_path = args[i].clone()
+        } else if arg == "--flash" && (i + 1) < n {
+            i = i + 1
+            flash_path = args[i].clone()
+            hardware_mode = true
+        } else if arg == "--run" && (i + 1) < n {
+            i = i + 1
+            run_blood_path = args[i].clone()
+            hardware_mode = true
+        } else if arg == "--runtime" && (i + 1) < n {
+            i = i + 1
+            runtime_bin_path = args[i].clone()
+            hardware_mode = true
+        } else if arg == "--offset" && (i + 1) < n {
+            i = i + 1
+            flash_offset = parse_offset_arg(args[i])
         } else if arg == "--baud" && (i + 1) < n {
             i = i + 1
             let parsed_baud = try { std.num.parse_u64(args[i])? } catch {
@@ -71,11 +153,18 @@ pub fn parse_cli_args(args: Vec<str>) -> CliConfig {
     CliConfig {
         firmware,
         image_path,
+        flash_path,
+        run_blood_path,
+        runtime_bin_path,
+        flash_only,
+        flash_offset,
         board,
         port,
         baud,
         locale,
         hardware_mode,
+        studio_mode,
+        studio_port,
         show_help,
         show_version,
     }
@@ -83,8 +172,8 @@ pub fn parse_cli_args(args: Vec<str>) -> CliConfig {
 
 priv fn cli_help_text(locale: tinyblood.i18n.Locale) -> str {
     match locale {
-        .Zh => "TinyBlood 嵌入式串口监视器与硬件遥测工具链\n用法: tinyblood [选项]\n\n选项:\n  --board <slug>       目标开发板（如 esp32, esp32-c3, esp8266, uno, pico, stm32f103, teensy41, attiny85）\n  --port <device>      串口设备路径（默认 /dev/cu.usbmodem101）\n  --firmware <name>    固件名称（默认 esp32-controller）\n  --image <elf|bin>    自动解析真实 ELF/BIN 固件的 Flash 与 SRAM 占用并载入容量守卫\n  --baud <rate>        自定义波特率（默认使用开发板标准波特率）\n  --locale <zh|en>     界面语言（默认 zh）\n  --hardware           使用真实主机串口与烧录适配器（默认使用安全模拟层）\n  -V, --version        显示版本号\n  -h, --help           显示此帮助信息",
-        .En => "TinyBlood Embedded Serial Monitor & Hardware Telemetry Toolchain\nUsage: tinyblood [options]\n\nOptions:\n  --board <slug>       Target board (e.g. esp32, esp32-c3, esp8266, uno, pico, stm32f103, teensy41, attiny85)\n  --port <device>      Serial device path (default: /dev/cu.usbmodem101)\n  --firmware <name>    Firmware name (default: esp32-controller)\n  --image <elf|bin>    Auto-inspect real ELF/BIN Flash & SRAM section sizes for pre-flash guards\n  --baud <rate>        Custom baud rate (default: board spec default_baud)\n  --locale <zh|en>     Display locale (default: zh)\n  --hardware           Use real host serial and uploader adapter layers (default: simulator layers)\n  -V, --version        Show version\n  -h, --help           Show this help message",
+        .Zh => "TinyBlood 嵌入式原生烧录器、.blood 字节码编译器与硬件遥测监视器\n用法: tinyblood [选项]\n\n选项:\n  --board <slug>        目标开发板（如 esp32, esp32-s3, esp32-c3, esp8266, uno, pico, stm32f103, teensy41, attiny85）\n  --port <device>       串口设备路径或 UF2 挂载目录（默认 /dev/cu.usbmodem101）\n  --run <file.blood>    将 .blood 源码编译为 TBB1 固件字节码并直接通过 USB 写入开发板持久化运行（零 esptool/PIO/Arduino）\n  --runtime <file.bin>  首次引导：先用内置原生烧录器写入 TinyBlood VM 运行时，再推送 --run 字节码\n  --flash <bin|hex|uf2> 使用内置 Blood 原生烧录器直接写入固件二进制（无需 esptool/avrdude/Arduino）\n  --flash-only          仅执行烧录/推送，完成后直接退出而不进入监视器\n  --offset <addr>       自定义烧录起始地址（支持 0x10000 十六进制或十进制）\n  --firmware <name>     固件名称（默认 esp32-controller）\n  --image <elf|bin>     自动解析真实 ELF/BIN 固件的 Flash 与 SRAM 占用并载入容量守卫\n  --baud <rate>         自定义波特率（默认使用开发板标准波特率）\n  --locale <zh|en>      界面语言（默认 zh）\n  --hardware            使用内置原生 USB 串口与烧录层（默认使用安全模拟层）\n  --studio              启动 100% 纯 Blood 驱动的本地 127.0.0.1 硬件性能分析与直连烧录门户（中英双语）\n  --studio-port <port>  指定 TinyBlood Studio 本地监听端口（默认 4177）\n  -V, --version         显示版本号\n  -h, --help            显示此帮助信息",
+        .En => "TinyBlood Native Embedded Flasher, .blood Bytecode Compiler & Hardware Telemetry Monitor\nUsage: tinyblood [options]\n\nOptions:\n  --board <slug>        Target board (e.g. esp32, esp32-s3, esp32-c3, esp8266, uno, pico, stm32f103, teensy41, attiny85)\n  --port <device>       Serial port path or UF2 volume path (default: /dev/cu.usbmodem101)\n  --run <file.blood>    Compile .blood source to TBB1 firmware bytecode and flash directly over USB with NVS persistence (zero esptool/PIO/Arduino)\n  --runtime <file.bin>  Bootstrap: flash the TinyBlood VM runtime first using our built-in native flasher, then push --run bytecode\n  --flash <bin|hex|uf2> Flash raw firmware binary directly with TinyBlood's built-in native flasher (zero esptool/avrdude/Arduino)\n  --flash-only          Exit immediately after flashing/pushing instead of opening the serial monitor\n  --offset <addr>       Override flash offset address (hex 0x... or decimal)\n  --firmware <name>     Firmware name (default: esp32-controller)\n  --image <elf|bin>     Auto-inspect real ELF/BIN Flash & SRAM section sizes for pre-flash guards\n  --baud <rate>         Custom baud rate (default: board spec default_baud)\n  --locale <zh|en>      Display locale (default: zh)\n  --hardware            Use built-in native USB serial and flasher layers (default: simulator layers)\n  --studio              Launch the 100% pure-Blood 127.0.0.1 hardware profiler & direct flash portal (zh/en)\n  --studio-port <port>  Custom localhost port for TinyBlood Studio (default: 4177)\n  -V, --version         Show version\n  -h, --help            Show this help message",
     }
 }
 
@@ -204,6 +293,97 @@ priv fn run_session(cfg: CliConfig) -> () needs { std.sys.Stdio, std.sys.Clock, 
     }
 }
 
+priv fn run_direct_flash(cfg: CliConfig) -> bool needs { std.sys.Stdio, std.sys.Clock, std.sys.Fs, tinyblood.flasher.ByteLink } fails { std.sys.IoError } {
+    let spec = cfg.board.spec()
+    let effective_baud = if cfg.baud > 0 { cfg.baud } else { spec.default_baud }
+    let raw_opt: Option<std.bytes.Bytes> = try {
+        Option.Some(std.sys.Fs.read_regular_bounded(cfg.flash_path, 16777216)?)
+    } catch {
+        std.sys.IoError { .. } => Option.None,
+    }
+    let raw = match raw_opt {
+        .Some(b) => b,
+        .None => {
+            write_line("[flash:error] cannot read firmware image: ${cfg.flash_path}")?
+            return false
+        },
+    }
+    let start_ns = std.sys.Clock.now()
+    let res = try tinyblood.flasher.flash_firmware_bytes(
+        cfg.board,
+        cfg.port,
+        effective_baud,
+        raw.view_of(),
+        cfg.flash_offset,
+    )
+    match res {
+        .Ok(outcome) => {
+            let elapsed_ms = (std.sys.Clock.now() - start_ns) / 1000000
+            let engine = cfg.board.uploader_tool()
+            write_line("[flash:ok] ${spec.name} | engine=${engine} | protocol=${std.text.show(outcome.protocol)} | ${outcome.bytes_written}B (${outcome.blocks_written} blocks) | offset=${outcome.flash_offset} | port=${cfg.port} | ${elapsed_ms}ms")?
+            true
+        },
+        .Err(err) => {
+            write_line("[flash:error] ${std.text.show(err)}")?
+            false
+        },
+    }
+}
+
+priv fn run_blood_push(cfg: CliConfig) -> bool needs { std.sys.Stdio, std.sys.Clock, std.sys.Fs, tinyblood.flasher.ByteLink } fails { std.sys.IoError } {
+    let spec = cfg.board.spec()
+    let effective_baud = if cfg.baud > 0 { cfg.baud } else { spec.default_baud }
+    if !cfg.runtime_bin_path.is_empty() {
+        let rt_opt: Option<std.bytes.Bytes> = try {
+            Option.Some(std.sys.Fs.read_regular_bounded(cfg.runtime_bin_path, 16777216)?)
+        } catch {
+            std.sys.IoError { .. } => Option.None,
+        }
+        let rt_raw = match rt_opt {
+            .Some(b) => b,
+            .None => {
+                write_line("[runtime:error] cannot read runtime firmware: ${cfg.runtime_bin_path}")?
+                return false
+            },
+        }
+        let rt_res = try tinyblood.flasher.flash_firmware_bytes(
+            cfg.board,
+            cfg.port,
+            effective_baud,
+            rt_raw.view_of(),
+            cfg.flash_offset,
+        )
+        match rt_res {
+            .Ok(outcome) => {
+                write_line("[runtime:ok] flashed TinyBlood VM runtime (${outcome.bytes_written}B) -> ${cfg.port}; waiting for boot...")?
+                tinyblood.flasher.ByteLink.sleep_ms(800u32)
+            },
+            .Err(err) => {
+                write_line("[runtime:error] ${std.text.show(err)}")?
+                return false
+            },
+        }
+    }
+    let start_ns = std.sys.Clock.now()
+    let res = try tinyblood.vm.compile_and_push_file(
+        cfg.run_blood_path,
+        cfg.board,
+        cfg.port,
+        effective_baud,
+    )
+    match res {
+        .Ok(receipt) => {
+            let elapsed_ms = (std.sys.Clock.now() - start_ns) / 1000000
+            write_line("[run:ok] ${cfg.run_blood_path} -> ${spec.name} | ${receipt.instruction_count} ops | ${receipt.total_bytes}B TBB1 | crc=${receipt.crc16} | ${elapsed_ms}ms | ${receipt.ack_line}")?
+            true
+        },
+        .Err(err) => {
+            write_line("[run:error] ${std.text.show(err)}")?
+            false
+        },
+    }
+}
+
 pub fn main() fails { std.sys.IoError, std.Malformed } {
     provide { std.sys.Host } {
         let args = std.os.args()
@@ -216,8 +396,32 @@ pub fn main() fails { std.sys.IoError, std.Malformed } {
             write_line(cli_help_text(cfg.locale))?
             return
         }
+        if cfg.studio_mode {
+            if cfg.hardware_mode {
+                provide { tinyblood.flasher.NativeByteLink, tinyblood.monitor.HostUploader, tinyblood.monitor.HostSerialPort } {
+                    tinyblood.studio.run_studio_server(cfg.board, cfg.port, cfg.baud, cfg.locale, cfg.studio_port)?
+                }
+            } else {
+                provide { tinyblood.flasher.NativeByteLink, tinyblood.monitor.SimUploader, tinyblood.monitor.SimSerialPort } {
+                    tinyblood.studio.run_studio_server(cfg.board, cfg.port, cfg.baud, cfg.locale, cfg.studio_port)?
+                }
+            }
+            return
+        }
         if cfg.hardware_mode {
-            provide { tinyblood.monitor.HostUploader, tinyblood.monitor.HostSerialPort } {
+            provide { tinyblood.flasher.NativeByteLink, tinyblood.monitor.HostUploader, tinyblood.monitor.HostSerialPort } {
+                if !cfg.flash_path.is_empty() {
+                    let ok = run_direct_flash(cfg)?
+                    if cfg.flash_only || !ok {
+                        return
+                    }
+                }
+                if !cfg.run_blood_path.is_empty() {
+                    let ok = run_blood_push(cfg)?
+                    if cfg.flash_only || !ok {
+                        return
+                    }
+                }
                 run_session(cfg)?
             }
         } else {

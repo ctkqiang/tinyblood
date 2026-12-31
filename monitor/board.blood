@@ -236,12 +236,10 @@ pub fn BoardTarget.make_memory(
 
 pub fn BoardTarget.uploader_tool(board: BoardTarget) -> str {
     match board {
-        .ArduinoUno | .ArduinoMega | .ArduinoNano | .ArduinoLeonardo | .Attiny85 => "avrdude",
-        .ArduinoDue | .ArduinoUnoR4 | .ArduinoMkrWifi1010 | .AdafruitFeather | .AdafruitFeatherNrf52840 => "bossac",
-        .Esp32 | .Esp32C3 | .Esp32S3 | .Esp32C6 | .Esp8266 => "esptool.py",
-        .RaspberryPiPico | .RaspberryPiPicoW => "picotool",
-        .Stm32F103 | .Stm32F411 => "stm32flash",
-        .Teensy41 => "teensy_loader_cli",
+        .ArduinoUno | .ArduinoMega | .ArduinoNano | .ArduinoLeonardo | .Attiny85 => "tinyblood-avr-stk500",
+        .Esp32 | .Esp32C3 | .Esp32S3 | .Esp32C6 | .Esp8266 => "tinyblood-esp-slip",
+        .Stm32F103 | .Stm32F411 => "tinyblood-stm32-an3155",
+        .RaspberryPiPico | .RaspberryPiPicoW | .ArduinoDue | .ArduinoUnoR4 | .ArduinoMkrWifi1010 | .AdafruitFeather | .AdafruitFeatherNrf52840 | .Teensy41 => "tinyblood-uf2",
     }
 }
 

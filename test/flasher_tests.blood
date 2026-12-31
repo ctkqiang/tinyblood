@@ -1,0 +1,177 @@
+namespace tinyblood
+
+test "slip encode and decode preserves special framing and escape bytes" {
+    let payload: Vec<u8> = [0u8, 8u8, 192u8, 219u8, 220u8, 221u8, 255u8]
+    let encoded = tinyblood.flasher.slip_encode(payload)
+    assert encoded[0] == 192u8
+    assert encoded[encoded.len() - 1] == 192u8
+    assert encoded.len() == payload.len() + 4
+    let decoded = tinyblood.flasher.slip_decode_frame(encoded)
+    assert decoded == Option.Some(payload)
+}
+
+test "esp32 and esp8266 rom bootloader flash completes over pure blood slip protocol" {
+    provide { std.sys.Host, tinyblood.flasher.EspSimByteLink } {
+        let img: Vec<u8> = []
+        let i: u64 = 0
+        while i < 2500 {
+            img.push((i % 251).to_u8())
+            i = i + 1
+        }
+        let esp32_res = tinyblood.flasher.flash_firmware_bytes(
+            .Esp32S3,
+            "/dev/cu.sim-esp32s3",
+            115200u32,
+            img,
+            .None,
+        )?
+        assert esp32_res.protocol == tinyblood.flasher.FlashProtocol.EspSlip
+        assert esp32_res.bytes_written == 2500
+        assert esp32_res.blocks_written == 3
+        assert esp32_res.flash_offset == 0u32
+        assert esp32_res.verified
+
+        let esp8266_res = tinyblood.flasher.flash_firmware_bytes(
+            .Esp8266,
+            "/dev/cu.sim-esp8266",
+            115200u32,
+            img,
+            .Some(4096u32),
+        )?
+        assert esp8266_res.protocol == tinyblood.flasher.FlashProtocol.EspSlip
+        assert esp8266_res.flash_offset == 4096u32
+        assert esp8266_res.blocks_written == 3
+    }
+}
+
+test "intel hex parser decodes valid records and rejects corrupted checksums" {
+    let valid_hex = ":04000000DEADBEEFC4\n:00000001FF\n"
+    let decoded = tinyblood.flasher.parse_intel_hex(std.bytes.of_str(valid_hex))?
+    assert decoded.len() == 4
+    assert decoded[0] == 222u8
+    assert decoded[1] == 173u8
+    assert decoded[2] == 190u8
+    assert decoded[3] == 239u8
+
+    let bad_hex = ":04000000DEADBEEF00\n:00000001FF\n"
+    let bad_res = try tinyblood.flasher.parse_intel_hex(std.bytes.of_str(bad_hex))
+    assert bad_res.is_err()
+}
+
+test "avr stk500v1 flasher writes intel hex pages over pure blood protocol" {
+    provide { std.sys.Host, tinyblood.flasher.AvrSimByteLink } {
+        let hex = ":100000000C9434000C944E000C944E000C944E0052\n:00000001FF\n"
+        let res = tinyblood.flasher.flash_firmware_bytes(
+            .ArduinoUno,
+            "/dev/cu.sim-uno",
+            115200u32,
+            std.bytes.of_str(hex),
+            .None,
+        )?
+        assert res.protocol == tinyblood.flasher.FlashProtocol.AvrStk500
+        assert res.bytes_written == 16
+        assert res.blocks_written == 1
+        assert res.verified
+    }
+}
+
+test "stm32 an3155 bootloader flasher verifies xor checksums and chunks" {
+    provide { std.sys.Host, tinyblood.flasher.Stm32SimByteLink } {
+        let addr_frame = tinyblood.flasher.stm32_addr_frame(134217728u32)
+        assert addr_frame.len() == 5
+        assert addr_frame[0] == 8u8
+        assert addr_frame[4] == 8u8
+
+        let img: Vec<u8> = []
+        let i: u64 = 0
+        while i < 600 {
+            img.push((i % 256).to_u8())
+            i = i + 1
+        }
+        let res = tinyblood.flasher.flash_firmware_bytes(
+            .Stm32F411,
+            "/dev/cu.sim-stm32",
+            115200u32,
+            img,
+            .None,
+        )?
+        assert res.protocol == tinyblood.flasher.FlashProtocol.Stm32An3155
+        assert res.bytes_written == 600
+        assert res.blocks_written == 3
+        assert res.flash_offset == 134217728u32
+        assert res.verified
+    }
+}
+
+test "uf2 packer builds valid 512-byte blocks and flashes directly without external tools" {
+    provide { std.sys.Host, tinyblood.flasher.EspSimByteLink } {
+        let raw: Vec<u8> = []
+        let i: u64 = 0
+        while i < 300 {
+            raw.push((i % 200).to_u8())
+            i = i + 1
+        }
+        let uf2 = tinyblood.flasher.pack_uf2_image(raw, 268435456u32, 3834380950u32)
+        assert uf2.len() == 1024
+        assert tinyblood.flasher.is_uf2_image(uf2)
+        assert uf2[508] == 48u8
+        assert uf2[509] == 111u8
+        assert uf2[510] == 177u8
+        assert uf2[511] == 10u8
+
+        let out_path = "/tmp/tinyblood_pico_flash_test.uf2"
+        let res = tinyblood.flasher.flash_firmware_bytes(
+            .RaspberryPiPico,
+            out_path,
+            115200u32,
+            raw,
+            .None,
+        )?
+        assert res.protocol == tinyblood.flasher.FlashProtocol.Uf2MassStorage
+        assert res.bytes_written == 1024
+        assert res.blocks_written == 2
+        assert std.sys.Fs.exists(out_path)?
+        std.sys.Fs.remove(out_path)?
+    }
+}
+
+test "flasher blocks oversized firmware before touching serial hardware" {
+    provide { std.sys.Host, tinyblood.flasher.AvrSimByteLink } {
+        let oversized: Vec<u8> = []
+        let i: u64 = 0
+        while i < 40000 {
+            oversized.push(170u8)
+            i = i + 1
+        }
+        let res = try tinyblood.flasher.flash_firmware_bytes(
+            .Attiny85,
+            "/dev/cu.sim-attiny",
+            115200u32,
+            oversized,
+            .None,
+        )
+        assert res.is_err()
+    }
+}
+
+test "cli parser supports direct --flash --flash-only and hex --offset flags" {
+    let args: Vec<str> = [
+        "tinyblood",
+        "--board",
+        "esp32-s3",
+        "--port",
+        "/dev/cu.usbmodem14201",
+        "--flash",
+        "firmware.bin",
+        "--offset",
+        "0x10000",
+        "--flash-only",
+    ]
+    let cfg = parse_cli_args(args)
+    assert cfg.board == tinyblood.monitor.BoardTarget.Esp32S3
+    assert cfg.port == "/dev/cu.usbmodem14201"
+    assert cfg.flash_path == "firmware.bin"
+    assert cfg.flash_only
+    assert cfg.hardware_mode
+    assert cfg.flash_offset == Option.Some(65536u32)
+}

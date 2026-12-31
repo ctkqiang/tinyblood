@@ -1,0 +1,316 @@
+namespace tinyblood.studio
+
+priv fn generate_session_token() -> str needs { std.sys.Random } {
+    let raw: Vec<u8> = try { std.sys.Random.bytes(8)? } catch { std.os.Errno { .. } => [116u8, 98u8, 45u8, 115u8, 116u8, 117u8, 100u8, 105u8] }
+    std.enc.hex_str(raw)
+}
+
+priv fn split_first_line(text: str) -> (str, str) {
+    let bytes = std.bytes.of_str(text)
+    let nl = std.bytes.find_byte(bytes, 0, bytes.len(), 10u8)
+    if nl < bytes.len() {
+        let first = std.text.from_utf8_lossy(bytes[0..nl]).trim()
+        let rest = std.text.from_utf8_lossy(bytes[(nl + 1)..bytes.len()])
+        (first, rest)
+    } else {
+        (text.trim(), "")
+    }
+}
+
+priv fn parse_u32_offset(raw: str) -> Option<u32> {
+    let s = raw.trim()
+    if s.is_empty() {
+        return .None
+    }
+    if s.starts_with("0x") || s.starts_with("0X") {
+        let hb = std.bytes.of_str(s)
+        let acc: u64 = 0
+        let i: u64 = 2
+        if hb.len() <= 2 {
+            return .None
+        }
+        while i < hb.len() {
+            let b = hb[i]
+            let d: u64 = if b >= 48u8 && b <= 57u8 {
+                (b - 48u8).to_u64()
+            } else if b >= 65u8 && b <= 70u8 {
+                (b - 55u8).to_u64()
+            } else if b >= 97u8 && b <= 102u8 {
+                (b - 87u8).to_u64()
+            } else {
+                return .None
+            }
+            acc = (acc * 16) + d
+            if acc > 4294967295 {
+                return .None
+            }
+            i = i + 1
+        }
+        return .Some(acc.to_u32())
+    }
+    let dec = try { std.num.parse_u64(s)? } catch {
+        std.Malformed { .. } => 4294967296,
+        std.Overflow { .. } => 4294967296,
+    }
+    if dec <= 4294967295 { .Some(dec.to_u32()) } else { .None }
+}
+
+pub fn dispatch_ws_command(
+    mut st: StudioState,
+    raw_msg: str,
+) -> str needs { std.sys.Clock, std.sys.Fs, tinyblood.monitor.Uploader, tinyblood.monitor.SerialPort, tinyblood.flasher.ByteLink } {
+    let (cmd, payload) = split_first_line(raw_msg)
+    if cmd == "SELECT" {
+        let parts = payload.split("|")
+        if parts.len() >= 3 {
+            let next_board = tinyblood.monitor.parse_board(parts[0]) ?? st.session.board
+            let next_port = if parts[1].trim().is_empty() { st.session.port.clone() } else { parts[1].trim() }
+            let next_baud_u64 = try { std.num.parse_u64(parts[2].trim())? } catch {
+                std.Malformed { .. } => 115200,
+                std.Overflow { .. } => 115200,
+            }
+            let next_baud: u32 = if next_baud_u64 > 0 && next_baud_u64 <= 4000000 { next_baud_u64.to_u32() } else { 115200u32 }
+            st.switch_target(next_board, next_port, next_baud)
+        }
+    } else if cmd == "DEMO" {
+        let rel = payload.trim()
+        if rel.starts_with("demo/") && !rel.contains("..") {
+            let text_opt: Option<str> = try {
+                Option.Some(std.sys.Fs.read_text(rel)?)
+            } catch {
+                std.sys.IoError { .. } => Option.None,
+                std.Malformed { .. } => Option.None,
+            }
+            if text_opt is .Some(code) {
+                st.active_source_name = rel.clone()
+                st.active_source_code = code.clone()
+                return "DEMO:${code}"
+            }
+        }
+    } else if cmd == "COMPILE" {
+        let (fname, code) = split_first_line(payload)
+        let _ = st.compile_active(code, fname)
+    } else if cmd == "RUN" {
+        let (fname, code) = split_first_line(payload)
+        let _ = st.run_blood_to_board(code, fname)
+    } else if cmd == "FLASH" {
+        let parts = payload.split("|")
+        if parts.len() >= 1 {
+            let bin_path = parts[0].trim()
+            let off: Option<u32> = if parts.len() >= 2 { parse_u32_offset(parts[1]) } else { Option.None }
+            let _ = st.flash_binary_path(bin_path, off)
+        }
+    } else if cmd == "SAMPLE" {
+        st.simulate_profile_tick()
+    } else if cmd == "RELOAD" {
+        let _ = st.session.handle_input("r")
+        st.simulate_profile_tick()
+    } else if cmd == "RESTART" {
+        let _ = st.session.handle_input("R")
+        st.simulate_profile_tick()
+    } else if cmd == "POLL" {
+        let _ = st.session.poll_serial()
+    } else if cmd == "CLEAR" {
+        let _ = st.session.handle_input("c")
+    } else if cmd == "TX" {
+        let _ = st.session.send_serial(payload.trim())
+    }
+    st.snapshot_json()
+}
+
+priv fn read_http_packet(fd: std.os.Fd) -> std.bytes.Bytes needs { std.sys.Net, tinyblood.flasher.ByteLink } {
+    let buf = std.bytes.Bytes.with_capacity(2048)
+    let tries: u64 = 0
+    while tries < 20 {
+        let got = try { std.sys.Net.recv_upto(fd, mut buf, 4096)? } catch { std.sys.IoError { .. } => 0 }
+        if got > 0 {
+            let sep = std.bytes.find(buf.view_of(), 0, buf.len(), std.bytes.of_str("\r\n\r\n"))
+            if sep < buf.len() {
+                break
+            }
+        }
+        tinyblood.flasher.ByteLink.sleep_ms(10u32)
+        tries = tries + 1
+    }
+    buf
+}
+
+priv fn send_all_quiet(fd: std.os.Fd, bytes: [u8]) -> bool needs { std.sys.Net } {
+    try {
+        std.sys.Net.send(fd, bytes)?
+        true
+    } catch {
+        std.sys.IoError { .. } => false,
+    }
+}
+
+priv fn close_opt_fd(move opt: Option<std.os.Fd>) needs { std.sys.Net } {
+    match move opt {
+        .Some(fd) => std.sys.Net.close_quiet(move fd),
+        .None => (),
+    }
+}
+
+pub fn run_studio_server(
+    board: tinyblood.monitor.BoardTarget,
+    port: str,
+    baud: u32,
+    locale: tinyblood.i18n.Locale,
+    studio_port: u16,
+) -> () needs { std.sys.Stdio, std.sys.Clock, std.sys.Fs, std.sys.Net, std.sys.Random, tinyblood.monitor.Uploader, tinyblood.monitor.SerialPort, tinyblood.flasher.ByteLink } fails { std.sys.IoError } {
+    let token = generate_session_token()
+    let opts = std.sys.ListenOptions {
+        reuse_addr: true,
+        reuse_port: false,
+        backlog: 32,
+        v6_only: .None,
+    }
+    let addr = std.sys.SocketAddr.localhost(studio_port)
+    let listener = std.sys.Net.listen(addr, opts)?
+    defer std.sys.Net.close_quiet(move listener)
+    std.sys.Net.set_nonblocking(listener, true)?
+    let actual_port = std.sys.Net.local_port(listener)?
+
+    let st = StudioState.new(board, port, baud, locale, token, actual_port)
+    let url = "http://127.0.0.1:${actual_port}/?token=${token}"
+    match locale {
+        .Zh => {
+            std.sys.Stdio.write_out("====================================================================\n")?
+            std.sys.Stdio.write_out("TinyBlood Studio 本地硬件分析与原生烧录门户（100% 纯 Blood 驱动）\n")?
+            std.sys.Stdio.write_out("本地安全访问地址: ${url}\n")?
+            std.sys.Stdio.write_out("监听范围: 仅 127.0.0.1 | WebSocket: ws://127.0.0.1:${actual_port}/ws | 按 Ctrl+C 停止\n")?
+            std.sys.Stdio.write_out("====================================================================\n")?
+        },
+        .En => {
+            std.sys.Stdio.write_out("====================================================================\n")?
+            std.sys.Stdio.write_out("TinyBlood Studio Local Hardware Profiler & Native Flasher (100% Blood)\n")?
+            std.sys.Stdio.write_out("Open in browser: ${url}\n")?
+            std.sys.Stdio.write_out("Bound strictly to 127.0.0.1 | WebSocket: ws://127.0.0.1:${actual_port}/ws | Ctrl+C to stop\n")?
+            std.sys.Stdio.write_out("====================================================================\n")?
+        },
+    }
+
+    let active_ws: Option<std.os.Fd> = .None
+    let ws_rx = std.bytes.Bytes.with_capacity(4096)
+
+    while true {
+        let accepted: Option<std.os.Fd> = try {
+            Option.Some(std.sys.Net.accept_nonblocking(listener)?)
+        } catch {
+            std.sys.IoError { .. } => Option.None,
+        }
+        match move accepted {
+            .None => (),
+            .Some(client) => {
+                let raw = read_http_packet(client)
+                let keep_ws = false
+                if parse_http_request(raw.view_of()) is .Some(req) {
+                    if req.path == "/ws" {
+                        let authed = verify_request_auth(req, token)
+                        let ws_key = header_value(req, "sec-websocket-key")
+                        if authed && ws_key is .Some(k) {
+                            let hs = build_ws_handshake_response(k)
+                            if send_all_quiet(client, hs) {
+                                let snap = st.snapshot_json()
+                                let _ = send_all_quiet(client, ws_encode_text(snap))
+                                keep_ws = true
+                            }
+                        } else {
+                            let resp = build_http_response("403 Forbidden", "text/plain; charset=utf-8", "Forbidden: invalid localhost token or origin")
+                            let _ = send_all_quiet(client, resp)
+                        }
+                    } else if req.path == "/api/state" {
+                        if verify_request_auth(req, token) {
+                            let resp = build_http_response("200 OK", "application/json; charset=utf-8", st.snapshot_json())
+                            let _ = send_all_quiet(client, resp)
+                        } else {
+                            let resp = build_http_response("403 Forbidden", "text/plain; charset=utf-8", "Forbidden")
+                            let _ = send_all_quiet(client, resp)
+                        }
+                    } else if req.path == "/favicon.ico" {
+                        let resp = build_http_response("204 No Content", "image/x-icon", "")
+                        let _ = send_all_quiet(client, resp)
+                    } else if req.path == "/" {
+                        if verify_request_auth(req, token) {
+                            let html = render_portal_html(token)
+                            let resp = build_http_response("200 OK", "text/html; charset=utf-8", html)
+                            let _ = send_all_quiet(client, resp)
+                        } else {
+                            let resp = build_http_response("401 Unauthorized", "text/plain; charset=utf-8", "TinyBlood Studio requires the tokenized localhost URL printed in your terminal.")
+                            let _ = send_all_quiet(client, resp)
+                        }
+                    } else {
+                        let resp = build_http_response("404 Not Found", "text/plain; charset=utf-8", "Not Found")
+                        let _ = send_all_quiet(client, resp)
+                    }
+                }
+                if keep_ws {
+                    let prev_ws = move active_ws
+                    match move prev_ws {
+                        .Some(old_fd) => std.sys.Net.close_quiet(move old_fd),
+                        .None => (),
+                    }
+                    active_ws = .Some(move client)
+                    ws_rx.clear()
+                } else {
+                    std.sys.Net.close_quiet(move client)
+                }
+            },
+        }
+
+        let current_ws = move active_ws
+        match move current_ws {
+            .None => {
+                active_ws = .None
+            },
+            .Some(ws_fd) => {
+                let alive = true
+                let got = try {
+                    let n = std.sys.Net.recv_upto(ws_fd, mut ws_rx, 8192)?
+                    if n == 0 {
+                        alive = false
+                    }
+                    n
+                } catch {
+                    std.sys.IoError { kind, .. } => {
+                        match kind {
+                            .WouldBlock => 0,
+                            _ => {
+                                alive = false
+                                0
+                            },
+                        }
+                    },
+                }
+                if got > 0 {
+                    while ws_decode_frame(ws_rx.view_of()) is .Some(frame) {
+                        ws_rx.consume(frame.consumed)
+                        if frame.opcode == 8u8 {
+                            let _ = send_all_quiet(ws_fd, ws_encode_close())
+                            alive = false
+                            break
+                        } else if frame.opcode == 9u8 {
+                            let _ = send_all_quiet(ws_fd, ws_encode_pong(frame.payload))
+                        } else if frame.opcode == 1u8 {
+                            let txt = std.text.from_utf8_lossy(frame.payload)
+                            let reply = dispatch_ws_command(mut st, txt)
+                            if !send_all_quiet(ws_fd, ws_encode_text(reply)) {
+                                alive = false
+                                break
+                            }
+                        }
+                    }
+                }
+                if alive {
+                    active_ws = .Some(move ws_fd)
+                } else {
+                    std.sys.Net.close_quiet(move ws_fd)
+                    active_ws = .None
+                    ws_rx.clear()
+                }
+            },
+        }
+        tinyblood.flasher.ByteLink.sleep_ms(25u32)
+    }
+    close_opt_fd(move active_ws)
+}

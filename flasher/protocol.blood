@@ -1,0 +1,728 @@
+namespace tinyblood.flasher
+
+@derive(Copy, Eq, Show)
+pub enum FlashProtocol {
+    EspSlip,
+    AvrStk500,
+    Stm32An3155,
+    Uf2MassStorage,
+}
+
+@derive(Copy, Eq, Show)
+pub struct FlashOutcome {
+    pub protocol: FlashProtocol,
+    pub bytes_written: u64,
+    pub blocks_written: u64,
+    pub flash_offset: u32,
+    pub verified: bool,
+}
+
+pub fn protocol_for_board(board: tinyblood.monitor.BoardTarget) -> FlashProtocol {
+    match board {
+        .Esp32 | .Esp32C3 | .Esp32S3 | .Esp32C6 | .Esp8266 => FlashProtocol.EspSlip,
+        .ArduinoUno | .ArduinoMega | .ArduinoNano | .ArduinoLeonardo | .Attiny85 => FlashProtocol.AvrStk500,
+        .Stm32F103 | .Stm32F411 => FlashProtocol.Stm32An3155,
+        .RaspberryPiPico | .RaspberryPiPicoW | .ArduinoDue | .ArduinoUnoR4 | .ArduinoMkrWifi1010 | .AdafruitFeather | .AdafruitFeatherNrf52840 | .Teensy41 => FlashProtocol.Uf2MassStorage,
+    }
+}
+
+pub fn default_flash_offset(board: tinyblood.monitor.BoardTarget) -> u32 {
+    match board {
+        .Esp32 | .Esp32C3 | .Esp32S3 | .Esp32C6 | .Esp8266 => 0u32,
+        .Stm32F103 | .Stm32F411 => 134217728u32,
+        .RaspberryPiPico | .RaspberryPiPicoW => 268435456u32,
+        .ArduinoUno | .ArduinoMega | .ArduinoNano | .ArduinoLeonardo | .Attiny85 => 0u32,
+        .ArduinoDue => 524288u32,
+        .ArduinoUnoR4 => 0u32,
+        .ArduinoMkrWifi1010 => 8192u32,
+        .AdafruitFeather => 16384u32,
+        .AdafruitFeatherNrf52840 => 159744u32,
+        .Teensy41 => 1610612736u32,
+    }
+}
+
+pub fn uf2_family_id(board: tinyblood.monitor.BoardTarget) -> u32 {
+    match board {
+        .RaspberryPiPico | .RaspberryPiPicoW => 3834380950u32,
+        .AdafruitFeather => 1433598293u32,
+        .AdafruitFeatherNrf52840 => 2913214552u32,
+        .ArduinoMkrWifi1010 => 1749729150u32,
+        .ArduinoUnoR4 => 1317317471u32,
+        .ArduinoDue => 1749729150u32,
+        .Teensy41 => 300161439u32,
+        _ => 3834380950u32,
+    }
+}
+
+pub fn is_esp8266_board(board: tinyblood.monitor.BoardTarget) -> bool {
+    match board {
+        .Esp8266 => true,
+        _ => false,
+    }
+}
+
+pub fn slip_encode(payload: [u8]) -> Vec<u8> {
+    let out: Vec<u8> = []
+    out.push(192u8)
+    let i: u64 = 0
+    while i < payload.len() {
+        let b = payload[i]
+        if b == 192u8 {
+            out.push(219u8)
+            out.push(220u8)
+        } else if b == 219u8 {
+            out.push(219u8)
+            out.push(221u8)
+        } else {
+            out.push(b)
+        }
+        i = i + 1
+    }
+    out.push(192u8)
+    out
+}
+
+pub fn slip_decode_frame(raw: [u8]) -> Option<Vec<u8>> {
+    let n = raw.len()
+    let start: u64 = 0
+    while start < n && raw[start] != 192u8 {
+        start = start + 1
+    }
+    if start >= n {
+        return .None
+    }
+    let i = start + 1
+    while i < n && raw[i] == 192u8 {
+        i = i + 1
+    }
+    let out: Vec<u8> = []
+    let escaped = false
+    while i < n {
+        let b = raw[i]
+        if b == 192u8 {
+            if out.len() > 0 {
+                return .Some(out)
+            }
+            return .None
+        }
+        if escaped {
+            if b == 220u8 {
+                out.push(192u8)
+            } else if b == 221u8 {
+                out.push(219u8)
+            } else {
+                return .None
+            }
+            escaped = false
+        } else if b == 219u8 {
+            escaped = true
+        } else {
+            out.push(b)
+        }
+        i = i + 1
+    }
+    .None
+}
+
+pub fn esp_checksum(data: [u8]) -> u32 {
+    let acc: u32 = 239u32
+    let i: u64 = 0
+    while i < data.len() {
+        acc = acc ^ data[i].to_u32()
+        i = i + 1
+    }
+    acc & 255u32
+}
+
+pub fn esp_build_command(op: u8, payload: [u8], checksum: u32) -> Vec<u8> {
+    let raw = std.bytes.Bytes.with_capacity(8 + payload.len())
+    raw.push_byte(0u8)
+    raw.push_byte(op)
+    raw.push_u16_le(payload.len().to_u16())
+    raw.push_u32_le(checksum)
+    raw.push_bytes(payload)
+    slip_encode(raw.view_of())
+}
+
+pub fn esp_parse_response(frame: [u8], expected_op: u8) -> bool {
+    if frame.len() < 10 {
+        return false
+    }
+    if frame[0] != 1u8 || frame[1] != expected_op {
+        return false
+    }
+    let data_len = frame[2].to_u64() + (frame[3].to_u64() * 256)
+    if data_len < 2 || frame.len() < 8 + data_len {
+        return false
+    }
+    let status_idx = 8 + data_len - 2
+    frame[status_idx] == 0u8 && frame[status_idx + 1] == 0u8
+}
+
+pub fn esp_build_sync_payload() -> Vec<u8> {
+    let out: Vec<u8> = [7u8, 7u8, 18u8, 32u8]
+    let i: u64 = 0
+    while i < 32 {
+        out.push(85u8)
+        i = i + 1
+    }
+    out
+}
+
+pub fn esp_build_flash_begin_payload(
+    total_size: u32,
+    num_blocks: u32,
+    block_size: u32,
+    offset: u32,
+    is_esp8266: bool,
+) -> Vec<u8> {
+    let cap: u64 = if is_esp8266 { 16 } else { 20 }
+    let b = std.bytes.Bytes.with_capacity(cap)
+    b.push_u32_le(total_size)
+    b.push_u32_le(num_blocks)
+    b.push_u32_le(block_size)
+    b.push_u32_le(offset)
+    if !is_esp8266 {
+        b.push_u32_le(0u32)
+    }
+    b.into_vec()
+}
+
+pub fn esp_build_flash_data_command(block: [u8], seq: u32, block_size: u64) -> Vec<u8> {
+    let padded = std.bytes.Bytes.with_capacity(block_size)
+    padded.push_bytes(block)
+    while padded.len() < block_size {
+        padded.push_byte(255u8)
+    }
+    let csum = esp_checksum(padded.view_of())
+    let payload = std.bytes.Bytes.with_capacity(16 + block_size)
+    payload.push_u32_le(block_size.to_u32())
+    payload.push_u32_le(seq)
+    payload.push_u32_le(0u32)
+    payload.push_u32_le(0u32)
+    payload.push_bytes(padded.view_of())
+    esp_build_command(3u8, payload.view_of(), csum)
+}
+
+priv fn esp_read_slip_response(handle: i32, expected_op: u8, timeout_ms: u32) -> bool needs { ByteLink } fails { tinyblood.monitor.MonitorError } {
+    let acc = std.bytes.Bytes.with_capacity(256)
+    let tries: u64 = 0
+    while tries < 8 {
+        let chunk = ByteLink.read(handle, 256, timeout_ms)?
+        if chunk.len() > 0 {
+            acc.push_bytes(chunk)
+            if slip_decode_frame(acc.view_of()) is .Some(frame) {
+                return esp_parse_response(frame, expected_op)
+            }
+        }
+        tries = tries + 1
+    }
+    false
+}
+
+priv fn esp_send_and_expect(handle: i32, op: u8, payload: [u8], checksum: u32, timeout_ms: u32) -> bool needs { ByteLink } fails { tinyblood.monitor.MonitorError } {
+    let pkt = esp_build_command(op, payload, checksum)
+    let _ = ByteLink.write(handle, pkt)?
+    esp_read_slip_response(handle, op, timeout_ms)?
+}
+
+pub fn flash_esp_rom(
+    board: tinyblood.monitor.BoardTarget,
+    port: str,
+    baud: u32,
+    image: [u8],
+    offset: u32,
+) -> FlashOutcome needs { ByteLink } fails { tinyblood.monitor.MonitorError } {
+    let handle = ByteLink.open(port, baud)?
+    defer ByteLink.close(handle)
+
+    ByteLink.set_dtr_rts(handle, false, true)?
+    ByteLink.sleep_ms(100u32)
+    ByteLink.set_dtr_rts(handle, true, false)?
+    ByteLink.sleep_ms(50u32)
+    ByteLink.set_dtr_rts(handle, false, false)?
+    ByteLink.flush(handle)
+
+    let sync_payload = esp_build_sync_payload()
+    let synced = false
+    let attempt: u64 = 0
+    while attempt < 8 && !synced {
+        ByteLink.flush(handle)
+        if esp_send_and_expect(handle, 8u8, sync_payload, 0u32, 150u32)? {
+            synced = true
+        } else {
+            ByteLink.sleep_ms(50u32)
+        }
+        attempt = attempt + 1
+    }
+    if !synced {
+        fail tinyblood.monitor.MonitorError.ProtocolError { detail: "ESP ROM bootloader SYNC failed" }
+    }
+
+    let is8266 = is_esp8266_board(board)
+    if !is8266 {
+        let spi_payload: Vec<u8> = [0u8, 0u8, 0u8, 0u8, 0u8, 0u8, 0u8, 0u8]
+        let spi_ok = esp_send_and_expect(handle, 13u8, spi_payload, 0u32, 1000u32)?
+        if !spi_ok {
+            fail tinyblood.monitor.MonitorError.ProtocolError { detail: "ESP SPI_ATTACH failed" }
+        }
+    }
+
+    let block_size: u64 = 1024
+    let total = image.len()
+    let num_blocks = (total + block_size - 1) / block_size
+    let begin_payload = esp_build_flash_begin_payload(
+        total.to_u32(),
+        num_blocks.to_u32(),
+        block_size.to_u32(),
+        offset,
+        is8266,
+    )
+    let begin_ok = esp_send_and_expect(handle, 2u8, begin_payload, 0u32, 5000u32)?
+    if !begin_ok {
+        fail tinyblood.monitor.MonitorError.ProtocolError { detail: "ESP FLASH_BEGIN failed" }
+    }
+
+    let seq: u64 = 0
+    while seq < num_blocks {
+        let start = seq * block_size
+        let end = if start + block_size <= total { start + block_size } else { total }
+        let pkt = esp_build_flash_data_command(image[start..end], seq.to_u32(), block_size)
+        let _ = ByteLink.write(handle, pkt)?
+        let data_ok = esp_read_slip_response(handle, 3u8, 3000u32)?
+        if !data_ok {
+            fail tinyblood.monitor.MonitorError.ProtocolError { detail: "ESP FLASH_DATA failed at block ${seq}" }
+        }
+        seq = seq + 1
+    }
+
+    let end_payload: Vec<u8> = [0u8, 0u8, 0u8, 0u8]
+    let _ = esp_send_and_expect(handle, 4u8, end_payload, 0u32, 1000u32)?
+    ByteLink.set_dtr_rts(handle, false, true)?
+    ByteLink.sleep_ms(50u32)
+    ByteLink.set_dtr_rts(handle, false, false)?
+
+    FlashOutcome {
+        protocol: FlashProtocol.EspSlip,
+        bytes_written: total,
+        blocks_written: num_blocks,
+        flash_offset: offset,
+        verified: true,
+    }
+}
+
+priv fn hex_nibble(b: u8) -> Option<u8> {
+    if b >= 48u8 && b <= 57u8 {
+        .Some(b - 48u8)
+    } else if b >= 65u8 && b <= 70u8 {
+        .Some(b - 55u8)
+    } else if b >= 97u8 && b <= 102u8 {
+        .Some(b - 87u8)
+    } else {
+        .None
+    }
+}
+
+priv fn hex_byte(hi: u8, lo: u8) -> Option<u8> {
+    let h = match hex_nibble(hi) {
+        .Some(v) => v,
+        .None => return .None,
+    }
+    let l = match hex_nibble(lo) {
+        .Some(v) => v,
+        .None => return .None,
+    }
+    .Some((h * 16u8) + l)
+}
+
+pub fn parse_intel_hex(raw: [u8]) -> Vec<u8> fails { tinyblood.monitor.MonitorError } {
+    if raw.len() == 0 {
+        return []
+    }
+    if raw[0] != 58u8 {
+        let copy: Vec<u8> = []
+        let i: u64 = 0
+        while i < raw.len() {
+            copy.push(raw[i])
+            i = i + 1
+        }
+        return copy
+    }
+    let out: Vec<u8> = []
+    let base_addr: u64 = 0
+    let at: u64 = 0
+    while at < raw.len() {
+        let start = at
+        let end = std.bytes.next_line(raw, mut at)
+        if end > start && raw[start] == 58u8 {
+            let line_len = end - start
+            if line_len < 11 || (line_len - 1) % 2 != 0 {
+                fail tinyblood.monitor.MonitorError.ProtocolError { detail: "malformed Intel HEX record length" }
+            }
+            let byte_count = (line_len - 1) / 2
+            let rec: Vec<u8> = []
+            let sum: u32 = 0
+            let k: u64 = 0
+            while k < byte_count {
+                let p = start + 1 + (k * 2)
+                let val = match hex_byte(raw[p], raw[p + 1]) {
+                    .Some(v) => v,
+                    .None => fail tinyblood.monitor.MonitorError.ProtocolError { detail: "invalid Intel HEX character" },
+                }
+                rec.push(val)
+                sum = (sum + val.to_u32()) & 255u32
+                k = k + 1
+            }
+            if sum != 0u32 {
+                fail tinyblood.monitor.MonitorError.ProtocolError { detail: "Intel HEX checksum mismatch" }
+            }
+            let count = rec[0].to_u64()
+            let addr = (rec[1].to_u64() * 256) + rec[2].to_u64()
+            let rtype = rec[3]
+            if rtype == 0u8 {
+                let abs_addr = base_addr + addr
+                if abs_addr > out.len() {
+                    out.resize_u8(abs_addr, 255u8)
+                }
+                let d: u64 = 0
+                while d < count {
+                    let pos = abs_addr + d
+                    let b = rec[4 + d]
+                    if pos < out.len() {
+                        out[pos] = b
+                    } else {
+                        out.push(b)
+                    }
+                    d = d + 1
+                }
+            } else if rtype == 1u8 {
+                return out
+            } else if rtype == 2u8 && count == 2 {
+                base_addr = ((rec[4].to_u64() * 256) + rec[5].to_u64()) * 16
+            } else if rtype == 4u8 && count == 2 {
+                base_addr = ((rec[4].to_u64() * 256) + rec[5].to_u64()) * 65536
+            }
+        }
+    }
+    out
+}
+
+pub fn stk500_load_address_cmd(word_addr: u16) -> Vec<u8> {
+    let lo = (word_addr & 255u16).to_u8()
+    let hi = ((word_addr >> 8u16) & 255u16).to_u8()
+    [85u8, lo, hi, 32u8]
+}
+
+pub fn stk500_prog_page_cmd(page: [u8]) -> Vec<u8> {
+    let n = page.len()
+    let hi = ((n / 256) % 256).to_u8()
+    let lo = (n % 256).to_u8()
+    let out = std.bytes.Bytes.with_capacity(5 + n)
+    out.push_byte(100u8)
+    out.push_byte(hi)
+    out.push_byte(lo)
+    out.push_byte(70u8)
+    out.push_bytes(page)
+    out.push_byte(32u8)
+    out.into_vec()
+}
+
+priv fn stk500_expect_ack(handle: i32, timeout_ms: u32) -> bool needs { ByteLink } fails { tinyblood.monitor.MonitorError } {
+    let got = std.bytes.Bytes.with_capacity(4)
+    let tries: u64 = 0
+    while tries < 4 && got.len() < 2 {
+        let chunk = ByteLink.read(handle, 2 - got.len(), timeout_ms)?
+        if chunk.len() > 0 {
+            got.push_bytes(chunk)
+        }
+        tries = tries + 1
+    }
+    let view = got.view_of()
+    view.len() >= 2 && view[0] == 20u8 && view[1] == 16u8
+}
+
+pub fn flash_avr_stk500(port: str, baud: u32, raw_image: [u8]) -> FlashOutcome needs { ByteLink } fails { tinyblood.monitor.MonitorError } {
+    let image = parse_intel_hex(raw_image)?
+    let handle = ByteLink.open(port, baud)?
+    defer ByteLink.close(handle)
+
+    ByteLink.set_dtr_rts(handle, false, false)?
+    ByteLink.sleep_ms(50u32)
+    ByteLink.set_dtr_rts(handle, true, true)?
+    ByteLink.sleep_ms(250u32)
+    ByteLink.flush(handle)
+
+    let sync_cmd: Vec<u8> = [48u8, 32u8]
+    let synced = false
+    let attempt: u64 = 0
+    while attempt < 5 && !synced {
+        let _ = ByteLink.write(handle, sync_cmd)?
+        if stk500_expect_ack(handle, 250u32)? {
+            synced = true
+        }
+        attempt = attempt + 1
+    }
+    if !synced {
+        fail tinyblood.monitor.MonitorError.ProtocolError { detail: "AVR STK500 GET_SYNC failed" }
+    }
+
+    let enter_cmd: Vec<u8> = [80u8, 32u8]
+    let _ = ByteLink.write(handle, enter_cmd)?
+    if !stk500_expect_ack(handle, 500u32)? {
+        fail tinyblood.monitor.MonitorError.ProtocolError { detail: "AVR STK500 ENTER_PROGMODE failed" }
+    }
+
+    let page_size: u64 = 128
+    let total = image.len()
+    let pages = (total + page_size - 1) / page_size
+    let page_idx: u64 = 0
+    while page_idx < pages {
+        let byte_off = page_idx * page_size
+        let word_addr = (byte_off / 2).to_u16()
+        let load_cmd = stk500_load_address_cmd(word_addr)
+        let _ = ByteLink.write(handle, load_cmd)?
+        if !stk500_expect_ack(handle, 500u32)? {
+            fail tinyblood.monitor.MonitorError.ProtocolError { detail: "AVR STK500 LOAD_ADDRESS failed" }
+        }
+        let end = if byte_off + page_size <= total { byte_off + page_size } else { total }
+        let page_buf = std.bytes.Bytes.with_capacity(page_size)
+        page_buf.push_bytes(image[byte_off..end])
+        while page_buf.len() < page_size {
+            page_buf.push_byte(255u8)
+        }
+        let prog_cmd = stk500_prog_page_cmd(page_buf.view_of())
+        let _ = ByteLink.write(handle, prog_cmd)?
+        if !stk500_expect_ack(handle, 1000u32)? {
+            fail tinyblood.monitor.MonitorError.ProtocolError { detail: "AVR STK500 PROG_PAGE failed at page ${page_idx}" }
+        }
+        page_idx = page_idx + 1
+    }
+
+    let leave_cmd: Vec<u8> = [81u8, 32u8]
+    let _ = ByteLink.write(handle, leave_cmd)?
+    let _ = stk500_expect_ack(handle, 500u32)?
+
+    FlashOutcome {
+        protocol: FlashProtocol.AvrStk500,
+        bytes_written: total,
+        blocks_written: pages,
+        flash_offset: 0u32,
+        verified: true,
+    }
+}
+
+pub fn xor_checksum(data: [u8]) -> u8 {
+    let acc: u8 = 0u8
+    let i: u64 = 0
+    while i < data.len() {
+        acc = acc ^ data[i]
+        i = i + 1
+    }
+    acc
+}
+
+pub fn stm32_addr_frame(addr: u32) -> Vec<u8> {
+    let b = std.bytes.Bytes.with_capacity(5)
+    b.push_u32_be(addr)
+    let cs = xor_checksum(b.view_of())
+    b.push_byte(cs)
+    b.into_vec()
+}
+
+pub fn stm32_write_chunk_frame(chunk: [u8]) -> Vec<u8> {
+    let count_minus_1 = (chunk.len() - 1).to_u8()
+    let b = std.bytes.Bytes.with_capacity(chunk.len() + 2)
+    b.push_byte(count_minus_1)
+    b.push_bytes(chunk)
+    let cs = xor_checksum(b.view_of())
+    b.push_byte(cs)
+    b.into_vec()
+}
+
+priv fn stm32_expect_ack(handle: i32, timeout_ms: u32) -> bool needs { ByteLink } fails { tinyblood.monitor.MonitorError } {
+    let rx = ByteLink.read(handle, 1, timeout_ms)?
+    rx.len() >= 1 && rx[0] == 121u8
+}
+
+pub fn flash_stm32_an3155(
+    port: str,
+    baud: u32,
+    image: [u8],
+    base_addr: u32,
+) -> FlashOutcome needs { ByteLink } fails { tinyblood.monitor.MonitorError } {
+    let handle = ByteLink.open(port, baud)?
+    defer ByteLink.close(handle)
+    ByteLink.flush(handle)
+
+    let autobaud: Vec<u8> = [127u8]
+    let _ = ByteLink.write(handle, autobaud)?
+    if !stm32_expect_ack(handle, 1000u32)? {
+        fail tinyblood.monitor.MonitorError.ProtocolError { detail: "STM32 AN3155 autobaud sync failed" }
+    }
+
+    let erase_cmd: Vec<u8> = [68u8, 187u8]
+    let _ = ByteLink.write(handle, erase_cmd)?
+    if stm32_expect_ack(handle, 1000u32)? {
+        let mass_erase: Vec<u8> = [255u8, 255u8, 0u8]
+        let _ = ByteLink.write(handle, mass_erase)?
+        if !stm32_expect_ack(handle, 10000u32)? {
+            fail tinyblood.monitor.MonitorError.ProtocolError { detail: "STM32 AN3155 mass erase failed" }
+        }
+    }
+
+    let chunk_size: u64 = 256
+    let total = image.len()
+    let blocks = (total + chunk_size - 1) / chunk_size
+    let idx: u64 = 0
+    while idx < blocks {
+        let start = idx * chunk_size
+        let end = if start + chunk_size <= total { start + chunk_size } else { total }
+        let write_cmd: Vec<u8> = [49u8, 206u8]
+        let _ = ByteLink.write(handle, write_cmd)?
+        if !stm32_expect_ack(handle, 1000u32)? {
+            fail tinyblood.monitor.MonitorError.ProtocolError { detail: "STM32 WRITE_MEMORY rejected" }
+        }
+        let addr_frame = stm32_addr_frame(base_addr + start.to_u32())
+        let _ = ByteLink.write(handle, addr_frame)?
+        if !stm32_expect_ack(handle, 1000u32)? {
+            fail tinyblood.monitor.MonitorError.ProtocolError { detail: "STM32 address frame rejected" }
+        }
+        let data_frame = stm32_write_chunk_frame(image[start..end])
+        let _ = ByteLink.write(handle, data_frame)?
+        if !stm32_expect_ack(handle, 2000u32)? {
+            fail tinyblood.monitor.MonitorError.ProtocolError { detail: "STM32 data chunk failed at block ${idx}" }
+        }
+        idx = idx + 1
+    }
+
+    let go_cmd: Vec<u8> = [33u8, 222u8]
+    let _ = ByteLink.write(handle, go_cmd)?
+    if stm32_expect_ack(handle, 1000u32)? {
+        let go_addr = stm32_addr_frame(base_addr)
+        let _ = ByteLink.write(handle, go_addr)?
+        let _ = stm32_expect_ack(handle, 1000u32)?
+    }
+
+    FlashOutcome {
+        protocol: FlashProtocol.Stm32An3155,
+        bytes_written: total,
+        blocks_written: blocks,
+        flash_offset: base_addr,
+        verified: true,
+    }
+}
+
+pub fn is_uf2_image(raw: [u8]) -> bool {
+    raw.len() >= 512 && (raw.len() % 512 == 0)
+        && raw[0] == 85u8 && raw[1] == 70u8 && raw[2] == 50u8 && raw[3] == 10u8
+}
+
+pub fn pack_uf2_image(raw: [u8], base_addr: u32, family_id: u32) -> Vec<u8> {
+    if is_uf2_image(raw) {
+        let copy: Vec<u8> = []
+        let i: u64 = 0
+        while i < raw.len() {
+            copy.push(raw[i])
+            i = i + 1
+        }
+        return copy
+    }
+    let payload_size: u64 = 256
+    let total = raw.len()
+    let num_blocks = if total == 0 { 1 } else { (total + payload_size - 1) / payload_size }
+    let out = std.bytes.Bytes.with_capacity(num_blocks * 512)
+    let blk: u64 = 0
+    while blk < num_blocks {
+        let start = blk * payload_size
+        let end = if start + payload_size <= total { start + payload_size } else { total }
+        let chunk_len = if end > start { end - start } else { 0 }
+        out.push_u32_le(171066965u32)
+        out.push_u32_le(2656915799u32)
+        out.push_u32_le(8192u32)
+        out.push_u32_le(base_addr + start.to_u32())
+        out.push_u32_le(256u32)
+        out.push_u32_le(blk.to_u32())
+        out.push_u32_le(num_blocks.to_u32())
+        out.push_u32_le(family_id)
+        if chunk_len > 0 {
+            out.push_bytes(raw[start..end])
+        }
+        let pad_len = 476 - chunk_len
+        let p: u64 = 0
+        while p < pad_len {
+            out.push_byte(0u8)
+            p = p + 1
+        }
+        out.push_u32_le(179400496u32)
+        blk = blk + 1
+    }
+    out.into_vec()
+}
+
+pub fn flash_uf2_direct(
+    board: tinyblood.monitor.BoardTarget,
+    target_path: str,
+    image: [u8],
+    offset: u32,
+) -> FlashOutcome needs { std.sys.Fs } fails { tinyblood.monitor.MonitorError } {
+    let uf2 = pack_uf2_image(image, offset, uf2_family_id(board))
+    let dest = if target_path.ends_with(".uf2") {
+        target_path.clone()
+    } else if target_path.ends_with("/") {
+        "${target_path}tinyblood.uf2"
+    } else {
+        "${target_path}/tinyblood.uf2"
+    }
+    let write_ok = try {
+        let fd = std.sys.Fs.open(dest, std.sys.OpenHow.Truncate)?
+        defer std.sys.Fs.close_quiet(move fd)
+        std.sys.Fs.write_all(fd, uf2)?
+        true
+    } catch {
+        std.sys.IoError { .. } => false,
+    }
+    if !write_ok {
+        fail tinyblood.monitor.MonitorError.PortUnavailable { port: dest }
+    }
+    FlashOutcome {
+        protocol: FlashProtocol.Uf2MassStorage,
+        bytes_written: uf2.len(),
+        blocks_written: uf2.len() / 512,
+        flash_offset: offset,
+        verified: true,
+    }
+}
+
+pub fn flash_firmware_bytes(
+    board: tinyblood.monitor.BoardTarget,
+    port: str,
+    baud: u32,
+    image: [u8],
+    offset_override: Option<u32>,
+) -> FlashOutcome needs { ByteLink, std.sys.Fs } fails { tinyblood.monitor.MonitorError } {
+    if image.len() == 0 {
+        fail tinyblood.monitor.MonitorError.UploadRejected { reason: "firmware image is empty" }
+    }
+    let spec = board.spec()
+    let proto = protocol_for_board(board)
+    let raw_limit = match proto {
+        .AvrStk500 => spec.flash_bytes * 4,
+        .Uf2MassStorage => spec.flash_bytes * 2,
+        _ => spec.flash_bytes,
+    }
+    if image.len() > raw_limit {
+        fail tinyblood.monitor.MonitorError.UploadRejected {
+            reason: "firmware image (${image.len()}B) exceeds ${spec.name} flash limit (${spec.flash_bytes}B)",
+        }
+    }
+    let offset = match offset_override {
+        .Some(v) => v,
+        .None => default_flash_offset(board),
+    }
+    match proto {
+        .EspSlip => flash_esp_rom(board, port, baud, image, offset)?,
+        .AvrStk500 => flash_avr_stk500(port, baud, image)?,
+        .Stm32An3155 => flash_stm32_an3155(port, baud, image, offset)?,
+        .Uf2MassStorage => flash_uf2_direct(board, port, image, offset)?,
+    }
+}

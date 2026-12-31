@@ -1,0 +1,261 @@
+namespace tinyblood.studio
+
+@derive(Eq, Show)
+pub struct HttpHeader {
+    pub name: str,
+    pub value: str,
+}
+
+@derive(Eq, Show)
+pub struct HttpRequest {
+    pub method: str,
+    pub path: str,
+    pub query: str,
+    pub headers: Vec<HttpHeader>,
+    pub body: str,
+}
+
+@derive(Eq, Show)
+pub struct WsFrame {
+    pub opcode: u8,
+    pub payload: Vec<u8>,
+    pub consumed: u64,
+}
+
+pub fn ws_accept_key(client_key: str) -> str {
+    let combined = "${client_key.trim()}258EAFA5-E914-47DA-95CA-C5AB0DC85B11"
+    let digest = std.crypto.sha1(std.bytes.of_str(combined))
+    std.enc.base64_str(digest, std.enc.Base64.Standard)
+}
+
+pub fn ws_encode_text(text: str) -> Vec<u8> {
+    ws_encode_frame(1u8, std.bytes.of_str(text))
+}
+
+pub fn ws_encode_pong(payload: [u8]) -> Vec<u8> {
+    ws_encode_frame(10u8, payload)
+}
+
+pub fn ws_encode_close() -> Vec<u8> {
+    let empty: Vec<u8> = []
+    ws_encode_frame(8u8, empty)
+}
+
+pub fn ws_encode_frame(opcode: u8, payload: [u8]) -> Vec<u8> {
+    let n = payload.len()
+    let out = std.bytes.Bytes.with_capacity(n + 10)
+    out.push_byte(128u8 | (opcode & 15u8))
+    if n <= 125 {
+        out.push_byte(n.to_u8())
+    } else if n <= 65535 {
+        out.push_byte(126u8)
+        out.push_u16_be(n.to_u16())
+    } else {
+        out.push_byte(127u8)
+        out.push_u64_be(n)
+    }
+    if n > 0 {
+        out.push_bytes(payload)
+    }
+    out.into_vec()
+}
+
+pub fn ws_decode_frame(raw: [u8]) -> Option<WsFrame> {
+    let total = raw.len()
+    if total < 2 {
+        return .None
+    }
+    let opcode = raw[0] & 15u8
+    let masked = (raw[1] & 128u8) != 0u8
+    let len_byte = (raw[1] & 127u8).to_u64()
+    let pos: u64 = 2
+    let payload_len: u64 = if len_byte <= 125 {
+        len_byte
+    } else if len_byte == 126 {
+        if total < 4 {
+            return .None
+        }
+        pos = 4
+        (raw[2].to_u64() * 256) + raw[3].to_u64()
+    } else {
+        if total < 10 {
+            return .None
+        }
+        pos = 10
+        let hi = (raw[2].to_u64() * 16777216) + (raw[3].to_u64() * 65536) + (raw[4].to_u64() * 256) + raw[5].to_u64()
+        let lo = (raw[6].to_u64() * 16777216) + (raw[7].to_u64() * 65536) + (raw[8].to_u64() * 256) + raw[9].to_u64()
+        (hi * 4294967296) + lo
+    }
+    let mask_bytes: u64 = if masked { 4 } else { 0 }
+    if total < pos + mask_bytes + payload_len {
+        return .None
+    }
+    let out: Vec<u8> = []
+    if payload_len > 0 {
+        out.reserve(payload_len)
+    }
+    let data_start = pos + mask_bytes
+    let i: u64 = 0
+    while i < payload_len {
+        let b = raw[data_start + i]
+        if masked {
+            let m = raw[pos + (i % 4)]
+            out.push(b ^ m)
+        } else {
+            out.push(b)
+        }
+        i = i + 1
+    }
+    .Some(WsFrame {
+        opcode,
+        payload: out,
+        consumed: data_start + payload_len,
+    })
+}
+
+priv fn ascii_lower_str(s: str) -> str {
+    let raw = std.bytes.of_str(s)
+    let out = std.bytes.Bytes.with_capacity(raw.len())
+    let i: u64 = 0
+    while i < raw.len() {
+        let b = raw[i]
+        if b >= 65u8 && b <= 90u8 {
+            out.push_byte(b + 32u8)
+        } else {
+            out.push_byte(b)
+        }
+        i = i + 1
+    }
+    std.text.from_utf8_lossy(out.view_of())
+}
+
+pub fn header_value(req: HttpRequest, name: str) -> Option<str> {
+    let target = ascii_lower_str(name)
+    for h in req.headers {
+        if h.name == target {
+            return .Some(h.value.clone())
+        }
+    }
+    .None
+}
+
+pub fn query_param(query: str, key: str) -> Option<str> {
+    if query.is_empty() {
+        return .None
+    }
+    for pair in query.split("&") {
+        let eq_pos = std.bytes.find_byte(std.bytes.of_str(pair), 0, std.bytes.of_str(pair).len(), 61u8)
+        let pb = std.bytes.of_str(pair)
+        if eq_pos < pb.len() {
+            let k = std.text.from_utf8_lossy(pb[0..eq_pos])
+            if k == key {
+                let raw_val = std.text.from_utf8_lossy(pb[(eq_pos + 1)..pb.len()])
+                let decoded = ""
+                std.enc.push_percent_decode_form_lossy(mut decoded, raw_val)
+                return .Some(decoded)
+            }
+        }
+    }
+    .None
+}
+
+pub fn parse_http_request(raw: [u8]) -> Option<HttpRequest> {
+    let sep = std.bytes.find(raw, 0, raw.len(), std.bytes.of_str("\r\n\r\n"))
+    if sep >= raw.len() {
+        return .None
+    }
+    let head_text = std.text.from_utf8_lossy(raw[0..sep])
+    let body_start = sep + 4
+    let body_text = if body_start < raw.len() {
+        std.text.from_utf8_lossy(raw[body_start..raw.len()])
+    } else {
+        ""
+    }
+    let method = ""
+    let full_target = "/"
+    let headers: Vec<HttpHeader> = []
+    let first = true
+    for line in head_text.lines() {
+        let trimmed = line.trim()
+        if first {
+            first = false
+            let parts = trimmed.split(" ")
+            if parts.len() < 2 {
+                return .None
+            }
+            method = parts[0].clone()
+            full_target = parts[1].clone()
+        } else if !trimmed.is_empty() {
+            let lb = std.bytes.of_str(trimmed)
+            let colon = std.bytes.find_byte(lb, 0, lb.len(), 58u8)
+            if colon < lb.len() {
+                let hname = ascii_lower_str(std.text.from_utf8_lossy(lb[0..colon]).trim())
+                let hval = std.text.from_utf8_lossy(lb[(colon + 1)..lb.len()]).trim()
+                headers.push(HttpHeader { name: hname, value: hval })
+            }
+        }
+    }
+    let tb = std.bytes.of_str(full_target)
+    let qpos = std.bytes.find_byte(tb, 0, tb.len(), 63u8)
+    let path = if qpos < tb.len() {
+        std.text.from_utf8_lossy(tb[0..qpos])
+    } else {
+        full_target.clone()
+    }
+    let query = if qpos < tb.len() {
+        std.text.from_utf8_lossy(tb[(qpos + 1)..tb.len()])
+    } else {
+        ""
+    }
+    .Some(HttpRequest {
+        method,
+        path,
+        query,
+        headers,
+        body: body_text,
+    })
+}
+
+pub fn is_localhost_origin(origin: str) -> bool {
+    let o = origin.trim()
+    o.starts_with("http://127.0.0.1:")
+        || o == "http://127.0.0.1"
+        || o.starts_with("http://localhost:")
+        || o == "http://localhost"
+}
+
+pub fn verify_request_auth(req: HttpRequest, expected_token: str) -> bool {
+    if header_value(req, "origin") is .Some(origin) {
+        if !origin.is_empty() && !is_localhost_origin(origin) {
+            return false
+        }
+    }
+    if query_param(req.query, "token") is .Some(qtok) {
+        if qtok == expected_token {
+            return true
+        }
+    }
+    if header_value(req, "x-tinyblood-token") is .Some(htok) {
+        if htok == expected_token {
+            return true
+        }
+    }
+    false
+}
+
+pub fn build_http_response(status: str, content_type: str, body: str) -> Vec<u8> {
+    let body_bytes = std.bytes.of_str(body)
+    let hdr = "HTTP/1.1 ${status}\r\nContent-Type: ${content_type}\r\nContent-Length: ${body_bytes.len()}\r\nCache-Control: no-store\r\nX-Content-Type-Options: nosniff\r\nConnection: close\r\n\r\n"
+    let out = std.bytes.Bytes.with_capacity(std.bytes.of_str(hdr).len() + body_bytes.len())
+    out.push_str(hdr)
+    out.push_bytes(body_bytes)
+    out.into_vec()
+}
+
+pub fn build_ws_handshake_response(client_key: str) -> Vec<u8> {
+    let accept = ws_accept_key(client_key)
+    let hdr = "HTTP/1.1 101 Switching Protocols\r\nUpgrade: websocket\r\nConnection: Upgrade\r\nSec-WebSocket-Accept: ${accept}\r\n\r\n"
+    let out = std.bytes.Bytes.with_capacity(std.bytes.of_str(hdr).len())
+    out.push_str(hdr)
+    out.into_vec()
+}
