@@ -65,20 +65,32 @@ priv fn parse_u32_offset(raw: str) -> Option<u32> {
 pub fn dispatch_ws_command(
     mut st: StudioState,
     raw_msg: str,
-) -> str needs { std.sys.Clock, std.sys.Fs, tinyblood.monitor.Uploader, tinyblood.monitor.SerialPort, tinyblood.flasher.ByteLink } {
+) -> str needs { std.sys.Clock, std.sys.Fs, tinyblood.flasher.ByteLink } {
     let (cmd, payload) = split_first_line(raw_msg)
     if cmd == "SELECT" {
         let parts = payload.split("|")
         if parts.len() >= 3 {
             let next_board = tinyblood.monitor.parse_board(parts[0]) ?? st.session.board
-            let next_port = if parts[1].trim().is_empty() { st.session.port.clone() } else { parts[1].trim() }
+            let next_port = parts[1].trim()
             let next_baud_u64 = try { std.num.parse_u64(parts[2].trim())? } catch {
                 std.Malformed { .. } => 115200,
                 std.Overflow { .. } => 115200,
             }
             let next_baud: u32 = if next_baud_u64 > 0 && next_baud_u64 <= 4000000 { next_baud_u64.to_u32() } else { 115200u32 }
             st.switch_target(next_board, next_port, next_baud)
+            if !next_port.is_empty() {
+                let _ = st.connect_serial()
+            }
         }
+    } else if cmd == "CONNECT" {
+        let target_port = payload.trim()
+        if !target_port.is_empty() {
+            st.session.port = target_port
+        }
+        let _ = st.connect_serial()
+    } else if cmd == "DISCONNECT" {
+        st.disconnect_serial()
+        st.serial_error = ""
     } else if cmd == "DEMO" {
         let rel = payload.trim()
         if rel.starts_with("demo/") && !rel.contains("..") {
@@ -108,19 +120,20 @@ pub fn dispatch_ws_command(
             let _ = st.flash_binary_path(bin_path, off)
         }
     } else if cmd == "SAMPLE" {
-        st.simulate_profile_tick()
+        let _ = st.request_hardware_telemetry()
     } else if cmd == "RELOAD" {
-        let _ = st.session.handle_input("r")
-        st.simulate_profile_tick()
+        let _ = st.write_uart_raw("r\n")
+        let _ = st.poll_uart_now(60u32)
     } else if cmd == "RESTART" {
-        let _ = st.session.handle_input("R")
-        st.simulate_profile_tick()
+        let _ = st.write_uart_raw("R\n")
+        let _ = st.poll_uart_now(60u32)
     } else if cmd == "POLL" {
-        let _ = st.session.poll_serial()
+        let _ = st.poll_uart_now(40u32)
     } else if cmd == "CLEAR" {
-        let _ = st.session.handle_input("c")
+        st.session.logger.clear()
     } else if cmd == "TX" {
-        let _ = st.session.send_serial(payload.trim())
+        let _ = st.write_uart_raw(payload)
+        let _ = st.poll_uart_now(40u32)
     }
     st.snapshot_json()
 }
@@ -354,7 +367,7 @@ pub fn run_studio_server(
     baud: u32,
     locale: tinyblood.i18n.Locale,
     launch: StudioLaunchOptions,
-) -> () needs { std.sys.Stdio, std.sys.Clock, std.sys.Fs, std.sys.Net, std.sys.Random, std.sys.Process, std.sys.Env, tinyblood.monitor.Uploader, tinyblood.monitor.SerialPort, tinyblood.flasher.ByteLink } fails { std.sys.IoError } {
+) -> () needs { std.sys.Stdio, std.sys.Clock, std.sys.Fs, std.sys.Net, std.sys.Random, std.sys.Process, std.sys.Env, tinyblood.flasher.ByteLink } fails { std.sys.IoError } {
     let boot_start_ns = std.sys.Clock.now()
     let token = generate_session_token()
     let opts = std.sys.ListenOptions {
@@ -370,6 +383,7 @@ pub fn run_studio_server(
     let actual_port = std.sys.Net.local_port(listener)?
 
     let st = StudioState.new(board, port, baud, locale, token, actual_port)
+    let _ = st.auto_connect_if_needed()
     let local_url = "http://127.0.0.1:${actual_port}/?token=${token}"
     let allowed_origin = ""
     let share_url = ""
@@ -418,11 +432,21 @@ pub fn run_studio_server(
             .En => std.sys.Stdio.write_out("${amber}share ${rst}  Cloudflare Tunnel unavailable (check network); local 127.0.0.1 portal remains active\n")?,
         }
     }
+    let usb_tag = if st.device_connected {
+        "${green}${st.session.port}${rst}"
+    } else {
+        match locale {
+            .Zh => "${amber}未检测到设备 (插拔自动识别)${rst}",
+            .En => "${amber}no device (auto-detecting)${rst}",
+        }
+    }
     let scope_txt = if !share_url.is_empty() { "127.0.0.1 + trycloudflare" } else { "127.0.0.1" }
-    std.sys.Stdio.write_out("${dim}socket${rst}  ws://127.0.0.1:${actual_port}/ws    ${dim}scope${rst}  ${scope_txt}    ${dim}token${rst}  256-bit    ${dim}ui${rst}  ${browser_tag}    ${dim}stop${rst}  Ctrl+C\n")?
+    std.sys.Stdio.write_out("${dim}socket${rst}  ws://127.0.0.1:${actual_port}/ws    ${dim}usb${rst}  ${usb_tag}    ${dim}scope${rst}  ${scope_txt}    ${dim}ui${rst}  ${browser_tag}    ${dim}stop${rst}  Ctrl+C\n")?
 
     let active_ws: Option<std.os.Fd> = .None
     let ws_rx = std.bytes.Bytes.with_capacity(4096)
+    let loop_tick: u64 = 0
+    let last_port_count: u64 = scan_serial_ports().len()
 
     while true {
         let accepted: Option<std.os.Fd> = try {
@@ -489,6 +513,19 @@ pub fn run_studio_server(
             },
         }
 
+        let push_snapshot = st.poll_uart_now(5u32)
+        loop_tick = loop_tick + 1
+        if loop_tick % 40 == 0 {
+            if st.auto_connect_if_needed() {
+                push_snapshot = true
+            }
+            let cur_port_count = scan_serial_ports().len()
+            if cur_port_count != last_port_count {
+                last_port_count = cur_port_count
+                push_snapshot = true
+            }
+        }
+
         let current_ws = move active_ws
         match move current_ws {
             .None => {
@@ -496,24 +533,34 @@ pub fn run_studio_server(
             },
             .Some(ws_fd) => {
                 let alive = true
-                let got = try {
-                    let n = std.sys.Net.recv_upto(ws_fd, mut ws_rx, 8192)?
-                    if n == 0 {
+                if push_snapshot {
+                    let live_snap = st.snapshot_json()
+                    if !send_all_quiet(ws_fd, ws_encode_text(live_snap)) {
                         alive = false
                     }
-                    n
-                } catch {
-                    std.sys.IoError { kind, .. } => {
-                        match kind {
-                            .WouldBlock => 0,
-                            _ => {
-                                alive = false
-                                0
-                            },
-                        }
-                    },
                 }
-                if got > 0 {
+                let got = if alive {
+                    try {
+                        let n = std.sys.Net.recv_upto(ws_fd, mut ws_rx, 8192)?
+                        if n == 0 {
+                            alive = false
+                        }
+                        n
+                    } catch {
+                        std.sys.IoError { kind, .. } => {
+                            match kind {
+                                .WouldBlock => 0,
+                                _ => {
+                                    alive = false
+                                    0
+                                },
+                            }
+                        },
+                    }
+                } else {
+                    0
+                }
+                if got > 0 && alive {
                     while ws_decode_frame(ws_rx.view_of()) is .Some(frame) {
                         ws_rx.consume(frame.consumed)
                         if frame.opcode == 8u8 {
@@ -541,7 +588,8 @@ pub fn run_studio_server(
                 }
             },
         }
-        tinyblood.flasher.ByteLink.sleep_ms(25u32)
+        tinyblood.flasher.ByteLink.sleep_ms(20u32)
     }
+    st.disconnect_serial()
     close_opt_fd(move active_ws)
 }
