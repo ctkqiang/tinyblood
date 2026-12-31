@@ -1,0 +1,315 @@
+version: '1.0'
+name: tinyblood-ci
+displayName: TinyBlood CI
+triggers:
+  push:
+    branches:
+      precise:
+        - main
+        - dev
+        - develop
+    tags:
+      include:
+        - ^v[0-9]+\.[0-9]+\.[0-9]+([.-][0-9A-Za-z.-]+)?$
+  pr:
+    branches:
+      precise:
+        - main
+        - dev
+        - develop
+variables:
+  COMPILER_BIN: clang
+  FUZZ_ROUNDS: "50000"
+  FUZZ_DIFF_SEEDS: "12"
+  BENCH_LOCALE: en
+  BENCH_SEED: "1337"
+  BENCH_QUICK: "true"
+strategy:
+  blocking: false
+  stepTimeout: 30
+stages:
+  - stage:
+    name: fast
+    displayName: Fast Verification
+    strategy: naturally
+    trigger: auto
+    steps:
+      - step: shell@agent
+        name: verify_repo
+        displayName: Verify Repository
+        hostGroupID: gitee-go
+        script: |
+          set -eu
+          docker run --rm --volume "$PWD:/workspace" --workdir /workspace debian:bookworm-slim bash -c '
+            set -eu
+            git config --global --add safe.directory /workspace
+            apt-get update -qq
+            apt-get install -y -qq --no-install-recommends python3 gcc libc6-dev git
+            ./ci/jobs/verify_repo.sh
+            ./ci/jobs/verify_git_hooks.sh
+          '
+      - step: shell@agent
+        name: security_gates
+        displayName: Security Gates
+        hostGroupID: gitee-go
+        script: |
+          set -eu
+          docker run --rm --volume "$PWD:/workspace" --workdir /workspace --env AUDIT_MODE=full python:3.12-slim bash -c '
+            set -eu
+            git config --global --add safe.directory /workspace
+            apt-get update -qq
+            apt-get install -y -qq --no-install-recommends git
+            ./ci/jobs/security_gates.sh
+          '
+      - step: shell@agent
+        name: unit_fast
+        displayName: Fast Unit Tests
+        hostGroupID: gitee-go
+        script: |
+          set -eu
+          docker run --rm --volume "$PWD:/workspace" --workdir /workspace --env COMPILER_BIN="${COMPILER_BIN:-clang}" debian:bookworm-slim bash -c '
+            set -eu
+            apt-get update -qq
+            apt-get install -y -qq --no-install-recommends python3 clang libc6-dev git
+            ./ci/jobs/unit_fast.sh
+          '
+      - step: shell@agent
+        name: build_docs
+        displayName: Build Docs
+        hostGroupID: gitee-go
+        script: |
+          set -eu
+          docker run --rm --volume "$PWD:/workspace" --workdir /workspace node:22-bookworm-slim bash -c '
+            set -eu
+            apt-get update -qq
+            apt-get install -y -qq --no-install-recommends python3
+            ./ci/jobs/build_docs.sh
+          '
+  - stage:
+    name: security
+    displayName: Security Reporting
+    strategy: naturally
+    trigger: auto
+    steps:
+      - step: shell@agent
+        name: sast_sarif_summary
+        displayName: SARIF Summary
+        hostGroupID: gitee-go
+        script: |
+          set -eu
+          docker run --rm --volume "$PWD:/workspace" --workdir /workspace --env TARGET_BRANCH="${GITEE_BRANCH:-dev}" python:3.12-slim bash -c '
+            set -eu
+            python3 ci/jobs/summarize_sarif.py \
+              --sarif-glob "**/*.sarif" \
+              --target-branch "${TARGET_BRANCH:-dev}" \
+              --languages "javascript-typescript, python, c-cpp" \
+              --json-out sarif-summary.json \
+              --markdown-out sarif-summary.md
+          '
+  - stage:
+    name: heavy
+    displayName: Heavy Verification
+    strategy: naturally
+    trigger: auto
+    steps:
+      - step: shell@agent
+        name: fuzz
+        displayName: Differential Fuzzing
+        hostGroupID: gitee-go
+        script: |
+          set -eu
+          docker run --rm --volume "$PWD:/workspace" --workdir /workspace \
+            --env COMPILER_BIN="${COMPILER_BIN:-clang}" \
+            --env FUZZ_ROUNDS="${FUZZ_ROUNDS:-50000}" \
+            --env FUZZ_DIFF_SEEDS="${FUZZ_DIFF_SEEDS:-12}" \
+            debian:bookworm-slim bash -c '
+            set -eu
+            apt-get update -qq
+            apt-get install -y -qq --no-install-recommends python3 clang libclang-rt-14-dev libc6-dev
+            ./ci/jobs/fuzz.sh
+          '
+      - step: shell@agent
+        name: codegen_baseline
+        displayName: Codegen Baseline
+        hostGroupID: gitee-go
+        script: |
+          set -eu
+          docker run --rm --volume "$PWD:/workspace" --workdir /workspace \
+            --env COMPILER_BIN="${COMPILER_BIN:-clang}" \
+            debian:bookworm-slim bash -c '
+            set -eu
+            apt-get update -qq
+            apt-get install -y -qq --no-install-recommends python3 clang libc6-dev
+            for target in x86_64-unknown-none-elf aarch64-unknown-none-elf thumbv7em-none-eabihf; do
+              TARGET_TRIPLE="$target" CAPTURE_DIR=codegen-output STRICT_ASM=false ./ci/jobs/codegen_baseline.sh
+            done
+          '
+      - step: shell@agent
+        name: benchmark
+        displayName: Benchmarks
+        hostGroupID: gitee-go
+        script: |
+          set -eu
+          docker run --rm --volume "$PWD:/workspace" --workdir /workspace \
+            --env COMPILER_BIN="${COMPILER_BIN:-clang}" \
+            --env BENCH_LOCALE="${BENCH_LOCALE:-en}" \
+            --env BENCH_SEED="${BENCH_SEED:-1337}" \
+            --env BENCH_QUICK="${BENCH_QUICK:-true}" \
+            --env BENCH_JSON=benchmark-report.json \
+            --env BENCH_MARKDOWN=benchmark-report.md \
+            --env BENCH_METRICS=benchmark-metrics.txt \
+            --env BENCH_SUMMARY=benchmark-summary.txt \
+            debian:bookworm-slim bash -c '
+            set -eu
+            apt-get update -qq
+            apt-get install -y -qq --no-install-recommends python3 clang libc6-dev
+            ./ci/jobs/benchmark.sh
+          '
+      - step: shell@agent
+        name: cross_platform_debian
+        displayName: Cross Platform Debian
+        hostGroupID: gitee-go
+        script: |
+          set -eu
+          docker run --rm --volume "$PWD:/workspace" --workdir /workspace debian:bookworm-slim bash -c '
+            set -eu
+            apt-get update -qq
+            apt-get install -y -qq --no-install-recommends python3 clang libc6-dev git
+            python3 ci/jobs/verify_cross_platform.py --cc clang
+          '
+      - step: shell@agent
+        name: cross_platform_ubuntu
+        displayName: Cross Platform Ubuntu
+        hostGroupID: gitee-go
+        script: |
+          set -eu
+          docker run --rm --volume "$PWD:/workspace" --workdir /workspace --env DEBIAN_FRONTEND=noninteractive ubuntu:24.04 bash -c '
+            set -eu
+            apt-get update -qq
+            apt-get install -y -qq --no-install-recommends python3 clang libc6-dev git
+            python3 ci/jobs/verify_cross_platform.py --cc clang
+          '
+      - step: shell@agent
+        name: cross_platform_alpine_musl
+        displayName: Cross Platform Alpine musl
+        hostGroupID: gitee-go
+        script: |
+          set -eu
+          docker run --rm --volume "$PWD:/workspace" --workdir /workspace alpine:3.20 sh -c '
+            set -eu
+            apk add --no-cache clang musl-dev python3 git
+            python3 ci/jobs/verify_cross_platform.py --cc clang
+          '
+      - step: shell@agent
+        name: build_esp_firmware
+        displayName: Build ESP Firmware
+        hostGroupID: gitee-go
+        script: |
+          set -eu
+          docker run --rm --entrypoint "" --volume "$PWD:/workspace" --workdir /workspace espressif/idf:v5.3.2 bash -c '
+            set -eu
+            for chip in esp32 esp32s3 esp32c3 esp32c6; do
+              TARGET_CHIPS="$chip" OUTPUT_DIR=firmware/dist ./ci/jobs/build_esp_firmware.sh
+            done
+          '
+      - step: shell@agent
+        name: build_esp8266_firmware
+        displayName: Build ESP8266 Firmware
+        hostGroupID: gitee-go
+        script: |
+          set -eu
+          docker run --rm --volume "$PWD:/workspace" --workdir /workspace python:3.9-bookworm bash -c '
+            set -eu
+            apt-get update -qq
+            apt-get install -y -qq --no-install-recommends curl git make gcc flex bison gperf libncurses-dev
+            OUTPUT_DIR=firmware/dist ./ci/jobs/build_esp8266_firmware.sh
+          '
+      - step: shell@agent
+        name: build_baremetal_firmware
+        displayName: Build Baremetal Firmware
+        hostGroupID: gitee-go
+        script: |
+          set -eu
+          docker run --rm --volume "$PWD:/workspace" --workdir /workspace debian:bookworm-slim bash -c '
+            set -eu
+            apt-get update -qq
+            apt-get install -y -qq --no-install-recommends python3 gcc-avr binutils-avr avr-libc gcc-arm-none-eabi binutils-arm-none-eabi
+            OUTPUT_DIR=firmware/dist ./ci/jobs/build_baremetal_firmware.sh
+          '
+      - step: shell@agent
+        name: merge_esp_firmware
+        displayName: Merge Firmware Manifest
+        hostGroupID: gitee-go
+        script: |
+          set -eu
+          docker run --rm --volume "$PWD:/workspace" --workdir /workspace --env MANIFEST_ONLY=true python:3.12-slim bash -c '
+            set -eu
+            OUTPUT_DIR=firmware/dist ./ci/jobs/build_esp_firmware.sh
+          '
+  - stage:
+    name: deploy
+    displayName: Deploy Docs
+    strategy: naturally
+    trigger: manual
+    steps:
+      - step: shell@agent
+        name: deploy_docs
+        displayName: Deploy Docs
+        hostGroupID: gitee-go
+        script: |
+          set -eu
+          if [ -z "${CLOUDFLARE_API_TOKEN:-}" ] || [ -z "${CLOUDFLARE_ACCOUNT_ID:-}" ]; then
+            echo "DEPLOY_DOCS_SKIPPED missing Cloudflare credentials"
+            exit 0
+          fi
+          docker run --rm --volume "$PWD:/workspace" --workdir /workspace \
+            --env CLOUDFLARE_API_TOKEN="${CLOUDFLARE_API_TOKEN}" \
+            --env CLOUDFLARE_ACCOUNT_ID="${CLOUDFLARE_ACCOUNT_ID}" \
+            --env DEPLOY_BRANCH="${GITEE_BRANCH:-main}" \
+            --env DOCS_DIR=docs \
+            --env CLOUDFLARE_PAGES_PROJECT=tinyblood-docs \
+            node:22-bookworm-slim bash -c '
+            set -eu
+            apt-get update -qq
+            apt-get install -y -qq --no-install-recommends python3
+            ./ci/jobs/build_docs.sh
+            if [ -d firmware/dist ]; then
+              mkdir -p docs/dist/firmware
+              cp -r firmware/dist/* docs/dist/firmware/
+            fi
+            ./ci/jobs/deploy_docs.sh
+          '
+  - stage:
+    name: release
+    displayName: Package Release
+    strategy: naturally
+    trigger: manual
+    steps:
+      - step: shell@agent
+        name: package_release
+        displayName: Package Release Assets
+        hostGroupID: gitee-go
+        script: |
+          set -eu
+          docker run --rm --volume "$PWD:/workspace" --workdir /workspace node:22-bookworm-slim bash -c '
+            set -eu
+            apt-get update -qq
+            apt-get install -y -qq --no-install-recommends python3 git
+            git config --global --add safe.directory /workspace
+            git fetch origin main --quiet || true
+            git fetch origin dev --quiet || true
+            git fetch origin develop --quiet || true
+            git fetch --tags --force --quiet || true
+            release_tag="$(git describe --tags --exact-match HEAD 2>/dev/null || true)"
+            if [ -z "$release_tag" ]; then
+              echo "PACKAGE_RELEASE_SKIPPED HEAD is not tagged" >&2
+              exit 1
+            fi
+            ./ci/jobs/build_docs.sh
+            if [ -d firmware/dist ]; then
+              mkdir -p docs/dist/firmware
+              cp -r firmware/dist/* docs/dist/firmware/
+            fi
+            tar -czf tinyblood-docs.tar.gz -C docs/dist .
+            RELEASE_TAG="$release_tag" DOCS_ARCHIVE=tinyblood-docs.tar.gz OUTPUT_DIR=release-assets ./ci/jobs/package_release.sh
+          '
