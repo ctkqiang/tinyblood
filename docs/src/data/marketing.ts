@@ -470,14 +470,16 @@ export const FAQ_ITEMS: FaqItem[] = [
     aZh: "完全不依赖 Electron、Node.js 或任何外部前端框架——tinyblood --studio 是 100% 由纯 Blood 代码实现的 RFC 6455 WebSocket + HTTP 本地门户，直接编译进同一个 tinyblood 二进制文件中。",
     aEn: "Zero Electron, zero Node.js, and zero web frameworks—tinyblood --studio is a 100% pure-Blood RFC 6455 WebSocket + HTTP server compiled straight into the tinyblood binary.",
     pointsZh: [
-      "严格仅监听 127.0.0.1 回环地址，绝不暴露到局域网或公网，杜绝外部网络未授权访问本机串口。",
-      "防跨站 WebSocket 劫持（CSWSH）：每次启动生成随机会话令牌并校验 HTTP Origin 头，防止其他浏览器标签页恶意向本地串口注入刷机指令。",
-      "一站式可视化工程视图：内置 USB 串口自动扫描、开发板下拉切换、实时 SVG 内存占用曲线、10 列引脚电压/电流表与 .bin / .blood 一键直连烧录，原生支持中英文切换。",
+      "严格默认仅监听 127.0.0.1 回环地址，绝不暴露到局域网或公网，杜绝外部网络未授权访问本机串口。",
+      "256-bit（64 位十六进制）加密随机令牌与 CSWSH 防护：每次启动由系统 CSPRNG 生成 32 字节会话令牌，并严格校验 HTTP Origin 头，防止其他标签页劫持本地串口。",
+      "免安装跨网分享（tinyblood studio --share）：自动按系统架构拉取并缓存官方 cloudflared 到 ~/.tinyblood/bin/，建立临时 HTTPS/WSS Cloudflare Quick Tunnel，仅放行该会话精确 Origin 且全程强制 256-bit 令牌校验。",
+      "全键盘跨平台工作台（macOS / Linux / Windows）：支持 1–4 切换标签、r/Shift+R 热重载/重启、s 采样、/ 或 Ctrl/Cmd+K 检索串口日志、↑/↓ 串口历史指令、时间戳/HEX/LF/CRLF 与 JSON/CSV 导出。",
     ],
     pointsEn: [
-      "Loopback-only binding: listens exclusively on 127.0.0.1 so local USB serial ports are never exposed to LAN or WAN peers.",
-      "CSWSH protection: generates a fresh per-session authentication token and validates HTTP Origin headers on WebSocket upgrades so unrelated browser tabs cannot drive your serial port.",
-      "Full bench observability: integrates USB port auto-scan, board switching, live SVG SRAM/Flash timelines, 10-column pin telemetry, and direct .bin / .blood flashing in both Chinese and English.",
+      "Loopback-only by default: binds strictly to 127.0.0.1 so local USB serial ports are never exposed unless you explicitly opt in.",
+      "256-bit (64-hex-char) cryptographic token & CSWSH defense: generates 32 bytes from the OS CSPRNG per session and strictly validates HTTP Origin headers on HTTP and WebSocket upgrades.",
+      "Zero-manual-install remote sharing (tinyblood studio --share): automatically bootstraps official cloudflared into ~/.tinyblood/bin/ on first use, opens an HTTPS/WSS Cloudflare Quick Tunnel, allowlists only that exact session origin, and enforces the 256-bit token on every request.",
+      "Cross-platform keyboard & developer serial console (macOS / Linux / Windows): press 1–4 to switch tabs, r/Shift+R to reload/restart, s to sample, / or Ctrl/Cmd+K to search logs, Up/Down for command history, plus TS/HEX/LF/CRLF and JSON/CSV export.",
     ],
   },
   {
