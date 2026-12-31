@@ -86,9 +86,21 @@ if [ "${MANIFEST_ONLY}" != "true" ]; then
 fi
 
 python3 - "${OUTPUT_DIR}" <<'PY'
-import hashlib, json, pathlib, sys
+import hashlib, json, os, pathlib, shutil, sys
 
 out_dir = pathlib.Path(sys.argv[1])
+hashed_dir = out_dir / "hashed"
+if hashed_dir.exists():
+    shutil.rmtree(hashed_dir)
+hashed_dir.mkdir(parents=True, exist_ok=True)
+
+
+def sha256_file(path: pathlib.Path) -> str:
+    h = hashlib.sha256()
+    with path.open("rb") as fh:
+        for chunk in iter(lambda: fh.read(65536), b""):
+            h.update(chunk)
+    return h.hexdigest()
 
 META = {
     "m5stack_c1_wifi_analyzer_ui": ("esp32", "Esp32", "0x0", "merged", "esptool-js", "esptool.py --chip esp32 write_flash 0x0 m5stack_c1_wifi_analyzer_ui.bin"),
@@ -132,22 +144,34 @@ for bin_path in sorted(out_dir.glob("*.bin")):
     chip, board_key, flash_addr, primary_fmt, method, flash_cmd = META.get(
         demo_id, ("esp32", "Esp32", "0x0", "merged", "esptool-js", "")
     )
-    h = hashlib.sha256()
-    h.update(bin_path.read_bytes())
-    downloads = [{"format": "bin", "file": bin_path.name, "url": f"./firmware/{bin_path.name}", "size_bytes": bin_path.stat().st_size}]
+    bin_sha = sha256_file(bin_path)
+    bin_hashed_name = f"{demo_id}-{bin_sha[:12]}.bin"
+    shutil.copy2(bin_path, hashed_dir / bin_hashed_name)
+    bin_url = f"./firmware/hashed/{bin_hashed_name}"
+    downloads = [{
+        "format": "bin",
+        "file": bin_path.name,
+        "url": bin_url,
+        "size_bytes": bin_path.stat().st_size,
+        "sha256": bin_sha,
+    }]
     for extra_ext in ("uf2", "hex"):
         extra = out_dir / f"{demo_id}.{extra_ext}"
         if extra.is_file():
+            extra_sha = sha256_file(extra)
+            extra_hashed_name = f"{demo_id}-{extra_sha[:12]}.{extra_ext}"
+            shutil.copy2(extra, hashed_dir / extra_hashed_name)
             downloads.append({
                 "format": extra_ext,
                 "file": extra.name,
-                "url": f"./firmware/{extra.name}",
+                "url": f"./firmware/hashed/{extra_hashed_name}",
                 "size_bytes": extra.stat().st_size,
+                "sha256": extra_sha,
             })
     entries.append({
         "id": demo_id,
         "binary": bin_path.name,
-        "url": f"./firmware/{bin_path.name}",
+        "url": bin_url,
         "chip": chip,
         "board_key": board_key,
         "flash_address": flash_addr,
@@ -155,11 +179,12 @@ for bin_path in sorted(out_dir.glob("*.bin")):
         "flash_method": method,
         "flash_cmd": flash_cmd,
         "size_bytes": bin_path.stat().st_size,
-        "sha256": h.hexdigest(),
+        "sha256": bin_sha,
         "downloads": downloads,
     })
 
 manifest = {
+    "build_sha": (os.environ.get("GITHUB_SHA") or os.environ.get("CI_COMMIT_SHA") or "local")[:12],
     "toolchains": [
         "espressif/idf:v5.3.2",
         "espressif/ESP8266_RTOS_SDK:v3.4",

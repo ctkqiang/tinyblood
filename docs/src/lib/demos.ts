@@ -402,8 +402,8 @@ export async function fetchReleaseFirmwareAssets(): Promise<{
   }
 
   try {
-    const localRes = await fetch("./firmware/firmware-manifest.json", {
-      cache: "no-cache",
+    const localRes = await fetch(`./firmware/firmware-manifest.json?t=${Date.now()}`, {
+      cache: "no-store",
     });
     if (localRes.ok) {
       const hosted = (await localRes.json()) as HostedFirmwareManifest;

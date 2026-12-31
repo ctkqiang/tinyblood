@@ -2,24 +2,28 @@
   Cache-Control: public, max-age=86400
   Access-Control-Allow-Origin: *
 
+/firmware/hashed/*
+  Cache-Control: public, max-age=31536000, immutable
+  Access-Control-Allow-Origin: *
+
 /firmware/*.bin
   Content-Type: application/octet-stream
-  Cache-Control: no-cache, must-revalidate
+  Cache-Control: no-store, no-cache, must-revalidate
   Access-Control-Allow-Origin: *
 
 /firmware/*.uf2
   Content-Type: application/octet-stream
-  Cache-Control: no-cache, must-revalidate
+  Cache-Control: no-store, no-cache, must-revalidate
   Access-Control-Allow-Origin: *
 
 /firmware/*.hex
   Content-Type: text/plain; charset=utf-8
-  Cache-Control: no-cache, must-revalidate
+  Cache-Control: no-store, no-cache, must-revalidate
   Access-Control-Allow-Origin: *
 
 /firmware/firmware-manifest.json
   Content-Type: application/json; charset=utf-8
-  Cache-Control: no-cache, must-revalidate
+  Cache-Control: no-store, no-cache, must-revalidate
   Access-Control-Allow-Origin: *
 
 /llms.txt
