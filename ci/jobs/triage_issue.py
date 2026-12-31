@@ -128,8 +128,11 @@ def is_gibberish(text: str) -> bool:
     compact = re.sub(r"\s+", "", stripped)
     if len(compact) < 8:
         return True
-    unique_ratio = len(set(compact)) / max(len(compact), 1)
-    if len(compact) >= 12 and unique_ratio < 0.22:
+    unique_count = len(set(compact))
+    if len(compact) >= 12 and unique_count <= 4:
+        return True
+    unique_ratio = unique_count / max(len(compact), 1)
+    if 12 <= len(compact) <= 80 and unique_ratio < 0.22:
         return True
     return False
 
