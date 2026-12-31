@@ -20,8 +20,8 @@
 <p align="center">
   <img src="https://img.shields.io/badge/%E6%94%AF%E6%8C%81%E8%8A%AF%E7%89%87-20%20MCUs-059669?style=flat-square" alt="20 款开发板" />
   <img src="https://img.shields.io/badge/%E5%9B%BA%E4%BB%B6%E7%A4%BA%E4%BE%8B-33%20%E4%B8%AA-0284c7?style=flat-square" alt="33 个示例固件" />
-  <img src="https://img.shields.io/badge/%E5%8D%95%E5%85%83%E6%B5%8B%E8%AF%95-51%20%E9%A1%B9%E9%80%9A%E8%BF%87-16a34a?style=flat-square" alt="51 项 Blood 单元测试" />
-  <img src="https://img.shields.io/badge/%E5%9F%BA%E5%87%86%E6%A0%A1%E9%AA%8C-8%2F8%20Checksum%20%E4%B8%80%E8%87%B4-7c3aed?style=flat-square" alt="8/8 校验和一致" />
+  <img src="https://img.shields.io/badge/%E5%8D%95%E5%85%83%E6%B5%8B%E8%AF%95-70%20%E9%A1%B9%E9%80%9A%E8%BF%87-16a34a?style=flat-square" alt="70 项 Blood 单元测试" />
+  <img src="https://img.shields.io/badge/%E5%9F%BA%E5%87%86%E6%A0%A1%E9%AA%8C-12%2F12%20Checksum%20%E4%B8%80%E8%87%B4-7c3aed?style=flat-square" alt="12/12 校验和一致" />
   <img src="https://img.shields.io/badge/%E5%AE%BF%E4%B8%BB%E7%B3%BB%E7%BB%9F-macOS%20%7C%20Linux%20%7C%20Windows-2563eb?style=flat-square" alt="跨平台支持" />
   <img src="https://img.shields.io/badge/License-MITNC--1.1-dc2626?style=flat-square" alt="MITNC-1.1" />
   <img src="https://img.shields.io/badge/%E9%81%A5%E6%B5%8B%E6%95%B0%E6%8D%AE-%E9%9B%B6%E9%87%87%E9%9B%86-18181b?style=flat-square" alt="零遥测" />
@@ -170,37 +170,76 @@ TinyBlood 严格贯彻**主机可验证的纯 Blood 核心层**与**极薄 C11 /
 
 ---
 
-## 30 秒快速上手
+## 分步上手指南（从零安装到真机调试与跨网分享）
 
-### 方式 A — 在你的 Blood 项目中引入 TinyBlood
+按以下 6 个步骤，即可从全新环境完成离线验证、本地可视化调试、原生 USB 烧录与跨网络实时分享实验台：
+
+### 第 1 步 — 引入 TinyBlood 包或编译独立 CLI
 
 ```bash
-blood new my-firmware
-cd my-firmware
+# 方式 A：在你的 Blood 固件项目中引入 TinyBlood
+blood new my-firmware && cd my-firmware
 blood pkg add github:ctkqiang/tinyblood@v0.1.0 --allow-ffi
 blood pkg lock
-blood check && blood test && blood lint
+
+# 方式 B：从 GitHub（或 GitLab 镜像）编译独立 CLI 与 Studio
+git clone https://github.com/ctkqiang/tinyblood.git
+# git clone https://gitlab.com/ctkqiang/tinyblood.git
+cd tinyblood && make build
 ```
 
-> 为什么需要 `--allow-ffi`？`package.blood` 仅通过 `blood build` 自动编译经白名单审计的 360 行跨平台 C11 串口薄层（`native/tb_serial.c`），无需任何外部构建系统。最新稳定版本见 [Releases](https://github.com/ctkqiang/tinyblood/releases/latest)。
+> 为什么需要 `--allow-ffi`？`package.blood` 仅通过 `blood build` 自动编译经审计的 360 行跨平台 C11 串口层（`native/tb_serial.c`），无需任何外部构建工具。
 
-### 方式 B — 编译独立 CLI、原生烧录器与本地 Studio
+### 第 2 步 — 免硬件跑通全部离线测试
 
 ```bash
-git clone https://github.com/ctkqiang/tinyblood.git
-# 或从 GitLab 同步镜像克隆：
-# git clone https://gitlab.com/ctkqiang/tinyblood.git
-cd tinyblood
-make build
-
-./tinyblood --studio --locale zh
-./tinyblood --board esp32 --port /dev/cu.usbserial-0001 --flash m5stack_c1_wifi_analyzer_ui.bin
-./tinyblood --board esp32 --port /dev/cu.usbserial-0001 --run demo/m5stack_c1_wifi_analyzer_ui.blood
+blood check && blood lint && blood test
 ```
 
-### 方式 C — 浏览器 Chrome / Edge 免安装一键直刷真机
+自动运行全部 **70 项确定性 Blood 单元测试**（通过 `SimUploader` 与 `SimSerialPort`），在插上 USB 线前完成 20 款开发板容量预算、ELF32/64 解析、电气过压/过流守卫、SLIP/STK500/AN3155/UF2 协议、`TBB1` CRC16 字节码与 Studio WebSocket 安全校验。
 
-打开 **[tinyblood-docs.pages.dev/#flasher](https://tinyblood-docs.pages.dev/?lang=zh#flasher)**，插上 ESP32 / ESP32-S3 / ESP8266 开发板（如 **M5StickC Plus 1.1** 或 **LILYGO T-Deck**），确认自动识别后点击 **安装并烧录固件**。
+### 第 3 步 — 启动 Blood 风格交互式终端监视器
+
+```bash
+./tinyblood --board esp32 --locale zh
+```
+
+在 `tinyblood ›` 提示符下直接单键操控：
+- `t` — 展开实时 10 列硬件表（`PIN · PIO · PID · V · mA · RAM · file:line`）
+- `m` — 峰值 SRAM/Flash 与最耗内存代码行汇总
+- `r` / `R` — 热重载 / 热重启
+- `l` — 实时切换中文 / English
+- **`w`** — 一键无缝切入 **纯 Blood Studio 网页门户**（自动打开浏览器！）
+
+### 第 4 步 — 在纯 Blood Studio 网页工作台中调试
+
+```bash
+./tinyblood studio
+# 自动在浏览器打开 http://127.0.0.1:4177/?token=<64位十六进制256-bit令牌>
+```
+
+- **全平台统一键盘快捷键（macOS · Linux · Windows）**：`1`–`4` 切换工作区、`r` / `Shift+R` 热重载/热重启、`s` 采样 +1、`p` 暂停/恢复、`c` 清屏、`/` 或 `Ctrl/⌘+K` 聚焦串口检索、`Ctrl/⌘+Enter` 编译 TBB1 或发送串口指令、`↑`/`↓` 翻阅历史指令、`l` 切换中英文、`d` 切换深浅色、`?` 打开快捷键面板、`Esc` 关闭。
+- **开发者友好串口控制台**：内置一键快捷宏指令（`status`、`mem`、`wifi scan`、`help`、`reboot`）、时间戳开关（`TS`）、原始 `HEX` 十六进制视图、`LF`/`CRLF`/`None` 换行选择、智能自动滚动锁、一键复制与 JSON/CSV 导出。
+
+### 第 5 步 — 原生 USB 直刷真机（或浏览器 WebSerial 免安装烧录）
+
+```bash
+# 原生 USB 直刷（无需 esptool / avrdude / Arduino IDE）
+./tinyblood flash m5stack_c1_wifi_analyzer_ui.bin --board esp32 --port /dev/cu.usbserial-0001
+
+# 编译 .blood -> TBB1 字节码并写入片上 NVS 虚拟机
+./tinyblood run demo/m5stack_c1_wifi_analyzer_ui.blood --board esp32 --port /dev/cu.usbserial-0001
+```
+
+或在 Chrome/Edge 免安装打开 **[tinyblood-docs.pages.dev/#flasher](https://tinyblood-docs.pages.dev/?lang=zh#flasher)**，插上 ESP32 / ESP32-S3 / ESP8266 开发板点击 **安装并烧录固件**。
+
+### 第 6 步 — 跨网络实时分享你的硬件工作台（免安装 Cloudflare Quick Tunnel）
+
+```bash
+./tinyblood studio --share
+```
+
+TinyBlood 会自动检测本机 `cloudflared`（若未安装则自动下载官方可执行文件到 `~/.tinyblood/bin/`，无需用户手动安装），建立临时 HTTPS/`wss://` **Cloudflare Quick Tunnel**，将服务端 `Origin` 白名单严格锁定为该会话精确域名，并用 **256-bit（64 位十六进制）加密随机令牌**保护每一次 HTTP 与 WebSocket 访问，同时在网页顶部显示一键 **复制隧道分享链接** 按钮；按 `Ctrl+C` 即自动安全清理服务与隧道进程。
 
 ---
 
@@ -366,20 +405,24 @@ blood run tinyblood.demo.esp8266_wifi_scanner.main
 
 ## 实测跨语言性能基准
 
-[`benchmark/baseline.json`](./benchmark/baseline.json) 中的每一项数据均采用运行时动态播种（`--seed 1337`，2 轮预热，7 轮独立采样；平台 Apple M2 / Darwin arm64 / `blood 0.0.25 --release` / `Apple clang 17.0.0 -O2` / `Python 3.10.6`），内置防常量折叠屏障并强制 **8/8 项 64 位跨语言校验和逐位一致**。本地运行 `make bench` 即可复现。
+[`benchmark/baseline.json`](./benchmark/baseline.json) 中的每一项数据均采用运行时动态播种（`--seed 1337`，2 轮预热，7 轮独立采样；平台 Apple M2 / Darwin arm64 / `blood 0.0.25 --release` / `Apple clang 17.0.0 -O2` / `Python 3.10.6`），内置防常量折叠屏障并强制 **12/12 项 64 位跨语言校验和逐位一致**。本地运行 `make bench` 即可复现。
 
 | 嵌入式核心负载 | Blood (`--release`) | C11 (`-O2`) | Python 3 | Blood 相对 Py | Blood 相对 C11 | 64 位校验和 |
 |---|---:|---:|---:|---:|---:|---:|
-| `board_spec_lookup` | **5.88 ns** | 7.36 ns | 744.51 ns | **126.6×** | **1.25×** | `23029522999` |
-| `budget_guard_check` | **80.28 ns** | 161.28 ns | 946.97 ns | **11.8×** | **2.01×** | `78754008766` |
-| `logger_record_format` | **320.20 ns** | 402.20 ns | 1.67 µs | **5.2×** | **1.26×** | `1361570` |
-| `hardware_table_render` | 3.68 µs | **2.43 µs** | 38.49 µs | **10.5×** | 0.66× | `2094000` |
-| `session_event_pipeline` | **407.89 ns** | 412.33 ns | 2.90 µs | **7.1×** | **1.01×** | `6463467` |
-| `ui_theme_dimmer_tick` | 12.15 ns | **6.00 ns** | 1.00 µs | **82.4×** | 0.49× | `12773710500` |
-| `ui_strip_budget_guard` | **48.16 ns** | 91.22 ns | 922.53 ns | **19.2×** | **1.89×** | `3182410962` |
-| `pin_electrical_guard_scan` | **187.44 ns** | 241.78 ns | 1.34 µs | **7.2×** | **1.29×** | `33257817` |
+| `board_spec_lookup` | **7.75 ns** | 10.29 ns | 810.26 ns | **104.6×** | **1.33×** | `23029522999` |
+| `budget_guard_check` | **73.56 ns** | 234.84 ns | 1.51 µs | **20.5×** | **3.19×** | `78754008766` |
+| `logger_record_format` | **335.76 ns** | 500.50 ns | 1.78 µs | **5.3×** | **1.49×** | `1361570` |
+| `hardware_table_render` | 3.86 µs | **2.80 µs** | 74.56 µs | **19.3×** | 0.73× | `2094000` |
+| `session_event_pipeline` | 508.58 ns | **468.00 ns** | 4.30 µs | **8.5×** | 0.92× | `6463467` |
+| `ui_theme_dimmer_tick` | 12.77 ns | **6.35 ns** | 1.28 µs | **100.3×** | 0.50× | `12773710500` |
+| `ui_strip_budget_guard` | **59.03 ns** | 102.68 ns | 1.02 µs | **17.3×** | **1.74×** | `3182410962` |
+| `pin_electrical_guard_scan` | **200.48 ns** | 310.78 ns | 1.43 µs | **7.1×** | **1.55×** | `33257817` |
+| `tbb1_crc16_verify` | **281.57 ns** | 289.80 ns | 31.09 µs | **110.4×** | **1.03×** | `1333525000` |
+| `slip_frame_codec` | 127.98 ns | **68.10 ns** | 8.03 µs | **62.7×** | 0.53× | `109863709` |
+| `uf2_block_pack` | 708.36 ns | **493.10 ns** | 50.84 µs | **71.8×** | 0.70× | `13809744` |
+| `elf_section_sizing` | 14.39 ns | **6.83 ns** | 4.36 µs | **303.0×** | 0.47× | `1264509664` |
 
-> **诚实说明测试边界：** 上述基准衡量的是宿主机编译后的核心固件逻辑吞吐（安全守卫扫描、遥测格式化、条带预算计算、会话流水线），并非虚构的片上单周期计数。C11 `-O2` 在 `hardware_table_render` 与 `ui_theme_dimmer_tick` 两项上更快，而 Blood `--release` 在 6/8 项上领先或持平 C11，并在全部 8 项上大幅领先 Python 3（`5.2×–126.6×`）。
+> **诚实说明测试边界：** 上述基准衡量的是宿主机编译后的核心固件逻辑吞吐（安全守卫扫描、遥测格式化、CRC16-CCITT、SLIP 编解码、UF2 打包、ELF32 解析），并非虚构的片上单周期计数。Blood `--release` 在 6/12 项上快于 C11 `-O2`（C11 在另外 6/12 项领先），并在全部 12/12 项上大幅领先 Python 3（`5.3×–303.0×`）。
 
 ---
 
