@@ -57,8 +57,8 @@ if [ "${MANIFEST_ONLY}" != "true" ]; then
   for chip in "${CHIPS[@]}"; do
     case "${chip}" in
       esp32)
-        build_demo "esp32" "m5stack_c1_wifi_analyzer_ui" "1" "1" "M5Stack C1" "demo/m5stack_c1_wifi_analyzer_ui.blood" "ST7735S_160x80"
-        build_demo "esp32" "m5stack_c1_webserver_log" "2" "0" "M5Stack C1" "demo/m5stack_c1_webserver_log.blood" "disabled"
+        build_demo "esp32" "m5stack_c1_wifi_analyzer_ui" "1" "1" "M5StickC Plus" "demo/m5stack_c1_wifi_analyzer_ui.blood" "ST7789V2_240x135"
+        build_demo "esp32" "m5stack_c1_webserver_log" "2" "0" "M5StickC Plus" "demo/m5stack_c1_webserver_log.blood" "disabled"
         build_demo "esp32" "esp32_ble_beacon_scanner" "0" "0" "ESP32" "demo/esp32_ble_beacon_scanner.blood" "none"
         build_demo "esp32" "esp32_lora_mesh_node" "0" "0" "ESP32" "demo/esp32_lora_mesh_node.blood" "none"
         ;;

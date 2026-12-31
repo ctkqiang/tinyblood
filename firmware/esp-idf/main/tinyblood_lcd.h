@@ -99,9 +99,11 @@ static const uint8_t TB_FONT5X7[][5] = {
 };
 
 #if TINYBLOOD_UI_PANEL == 1
-#define TB_LCD_W 160
-#define TB_LCD_H 80
-#define TB_STRIP_H 16
+#define TB_LCD_W 240
+#define TB_LCD_H 135
+#define TB_STRIP_H 15
+#define TB_M5_COL_OFFSET 40
+#define TB_M5_ROW_OFFSET 53
 static esp_lcd_panel_io_handle_t g_m5_io = NULL;
 static uint16_t g_strip_buf[TB_LCD_W * TB_STRIP_H];
 
@@ -130,17 +132,41 @@ static void tb_axp192_power_on(void) {
     }
 }
 
-static void tb_st7735_set_window(int x0, int y0, int x1, int y1) {
-    const uint8_t caset[4] = {0x00, (uint8_t)(x0 + 1), 0x00, (uint8_t)(x1 + 1)};
-    const uint8_t raset[4] = {0x00, (uint8_t)(y0 + 26), 0x00, (uint8_t)(y1 + 26)};
+static void tb_st7789_set_window_raw(uint16_t x0, uint16_t y0, uint16_t x1, uint16_t y1) {
+    const uint8_t caset[4] = {
+        (uint8_t)(x0 >> 8), (uint8_t)(x0 & 0xFFU),
+        (uint8_t)(x1 >> 8), (uint8_t)(x1 & 0xFFU),
+    };
+    const uint8_t raset[4] = {
+        (uint8_t)(y0 >> 8), (uint8_t)(y0 & 0xFFU),
+        (uint8_t)(y1 >> 8), (uint8_t)(y1 & 0xFFU),
+    };
     esp_lcd_panel_io_tx_param(g_m5_io, 0x2A, caset, 4);
     esp_lcd_panel_io_tx_param(g_m5_io, 0x2B, raset, 4);
 }
 
+static void tb_st7789_set_window(int x0, int y0, int x1, int y1) {
+    tb_st7789_set_window_raw(
+        (uint16_t)(x0 + TB_M5_COL_OFFSET),
+        (uint16_t)(y0 + TB_M5_ROW_OFFSET),
+        (uint16_t)(x1 + TB_M5_COL_OFFSET),
+        (uint16_t)(y1 + TB_M5_ROW_OFFSET)
+    );
+}
+
 static void tb_lcd_flush_strip(int y0, int h) {
     if (!g_m5_io) return;
-    tb_st7735_set_window(0, y0, TB_LCD_W - 1, y0 + h - 1);
+    tb_st7789_set_window(0, y0, TB_LCD_W - 1, y0 + h - 1);
     esp_lcd_panel_io_tx_color(g_m5_io, 0x2C, g_strip_buf, (size_t)(TB_LCD_W * h) * sizeof(uint16_t));
+}
+
+static void tb_lcd_clear_full_gram(void) {
+    if (!g_m5_io) return;
+    memset(g_strip_buf, 0, sizeof(g_strip_buf));
+    for (uint16_t y = 0; y < 240; y += 10) {
+        tb_st7789_set_window_raw(0, y, 319, (uint16_t)(y + 9));
+        esp_lcd_panel_io_tx_color(g_m5_io, 0x2C, g_strip_buf, (size_t)(320 * 10) * sizeof(uint16_t));
+    }
 }
 
 static void tb_lcd_init(void) {
@@ -150,7 +176,7 @@ static void tb_lcd_init(void) {
     gpio_set_level(18, 0);
     vTaskDelay(pdMS_TO_TICKS(20));
     gpio_set_level(18, 1);
-    vTaskDelay(pdMS_TO_TICKS(40));
+    vTaskDelay(pdMS_TO_TICKS(120));
 
     spi_bus_config_t buscfg = {
         .sclk_io_num = 13,
@@ -177,11 +203,13 @@ static void tb_lcd_init(void) {
     vTaskDelay(pdMS_TO_TICKS(120));
     esp_lcd_panel_io_tx_param(g_m5_io, 0x11, NULL, 0);
     vTaskDelay(pdMS_TO_TICKS(120));
-    const uint8_t colmod = 0x05;
-    const uint8_t madctl = 0xA8;
+    const uint8_t colmod = 0x55;
+    const uint8_t madctl = 0x60;
     esp_lcd_panel_io_tx_param(g_m5_io, 0x3A, &colmod, 1);
     esp_lcd_panel_io_tx_param(g_m5_io, 0x36, &madctl, 1);
     esp_lcd_panel_io_tx_param(g_m5_io, 0x21, NULL, 0);
+    esp_lcd_panel_io_tx_param(g_m5_io, 0x13, NULL, 0);
+    tb_lcd_clear_full_gram();
     esp_lcd_panel_io_tx_param(g_m5_io, 0x29, NULL, 0);
 }
 
@@ -284,35 +312,59 @@ static void tb_strip_draw_text(int strip_y0, int strip_h, int x, int y, const ch
 
 static void tb_lcd_render_wifi_screen(const char *title, const tb_lcd_ap_t *aps, int ap_count, uint32_t free_kb) {
     const uint16_t c_bg = 0x0841;
-    const uint16_t c_card = 0x18C3;
-    const uint16_t c_primary = 0xF229;
+    const uint16_t c_card = 0x18E4;
+    const uint16_t c_track = 0x2965;
+    const uint16_t c_primary = 0xE0E9;
     const uint16_t c_fg = 0xF79E;
-    const uint16_t c_ok = 0x3666;
+    const uint16_t c_ok = 0x2E6B;
     const uint16_t c_warn = 0xFD60;
-    const int bar_h = (TB_LCD_H >= 200) ? 24 : 16;
-    const int row_h = (TB_LCD_H >= 200) ? 28 : 18;
-    const int max_rows = (TB_LCD_H >= 200) ? 6 : 3;
+    const int bar_h = (TB_LCD_H >= 200) ? 24 : 20;
+    const int row_h = (TB_LCD_H >= 200) ? 28 : 24;
+    const int row_gap = (TB_LCD_H >= 200) ? 4 : 3;
+    const int max_rows = (TB_LCD_H >= 200) ? 6 : 4;
+    const int pad_x = 6;
 
-    char header_stat[24];
+    char header_stat[40];
     snprintf(header_stat, sizeof(header_stat), "%d AP %uKB", ap_count, (unsigned)free_kb);
+    int stat_x = TB_LCD_W - pad_x - ((int)strlen(header_stat) * 6);
+    if (stat_x < pad_x + 60) {
+        stat_x = pad_x + 60;
+    }
 
     for (int sy = 0; sy < TB_LCD_H; sy += TB_STRIP_H) {
         int sh = ((sy + TB_STRIP_H) <= TB_LCD_H) ? TB_STRIP_H : (TB_LCD_H - sy);
         tb_strip_fill_rect(sy, sh, 0, sy, TB_LCD_W, sh, c_bg);
         tb_strip_fill_rect(sy, sh, 0, 0, TB_LCD_W, bar_h, c_primary);
-        tb_strip_draw_text(sy, sh, 4, (bar_h - 7) / 2, title, 0xFFFF);
-        tb_strip_draw_text(sy, sh, TB_LCD_W - 64, (bar_h - 7) / 2, header_stat, 0xFFFF);
+        tb_strip_draw_text(sy, sh, pad_x, (bar_h - 7) / 2, title, 0xFFFF);
+        tb_strip_draw_text(sy, sh, stat_x, (bar_h - 7) / 2, header_stat, 0xFFFF);
 
         int shown = (ap_count < max_rows) ? ap_count : max_rows;
         for (int i = 0; i < shown; i++) {
-            int ry = bar_h + 4 + (i * (row_h + 3));
-            tb_strip_fill_rect(sy, sh, 4, ry, TB_LCD_W - 8, row_h, c_card);
-            char line[48];
-            snprintf(line, sizeof(line), "%.14s C%u %d", aps[i].ssid, (unsigned)aps[i].channel, (int)aps[i].rssi);
-            tb_strip_draw_text(sy, sh, 8, ry + 3, line, aps[i].is_open ? c_warn : c_fg);
+            int ry = bar_h + 4 + (i * (row_h + row_gap));
+            int card_w = TB_LCD_W - (pad_x * 2);
+            tb_strip_fill_rect(sy, sh, pad_x, ry, card_w, row_h, c_card);
+
+            char left_txt[40];
+            char right_txt[32];
+            int max_ssid = (TB_LCD_W >= 300) ? 24 : 16;
+            snprintf(left_txt, sizeof(left_txt), "%.*s", max_ssid, aps[i].ssid);
+            snprintf(
+                right_txt,
+                sizeof(right_txt),
+                "CH%u %d%s",
+                (unsigned)aps[i].channel,
+                (int)aps[i].rssi,
+                aps[i].is_open ? "!" : ""
+            );
+            int right_x = (pad_x + card_w) - 5 - ((int)strlen(right_txt) * 6);
+            tb_strip_draw_text(sy, sh, pad_x + 5, ry + 4, left_txt, aps[i].is_open ? c_warn : c_fg);
+            tb_strip_draw_text(sy, sh, right_x, ry + 4, right_txt, aps[i].is_open ? c_warn : c_ok);
+
+            int track_w = card_w - 10;
             int pct = (aps[i].rssi >= -30) ? 100 : (aps[i].rssi <= -95) ? 5 : ((aps[i].rssi + 95) * 100) / 65;
-            int bar_w = ((TB_LCD_W - 20) * pct) / 100;
-            tb_strip_fill_rect(sy, sh, 8, ry + row_h - 5, bar_w, 3, aps[i].is_open ? c_warn : c_ok);
+            int bar_w = (track_w * pct) / 100;
+            tb_strip_fill_rect(sy, sh, pad_x + 5, ry + row_h - 7, track_w, 4, c_track);
+            tb_strip_fill_rect(sy, sh, pad_x + 5, ry + row_h - 7, bar_w, 4, aps[i].is_open ? c_warn : c_ok);
         }
         tb_lcd_flush_strip(sy, sh);
     }
