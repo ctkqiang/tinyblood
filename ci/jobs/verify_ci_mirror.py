@@ -24,6 +24,7 @@ REQUIRED_SHARED_JOBS = (
     "ci/jobs/biweekly_dev_to_main.py",
     "ci/jobs/verify_cross_platform.py",
     "ci/jobs/update_license_year.py",
+    "ci/jobs/check_blood_version.py",
 )
 
 REQUIRED_TARGETS = (
@@ -55,6 +56,7 @@ def read_concat(patterns: list[str]) -> str:
 def main() -> int:
     gh_text = read_concat([".github/workflows/*.yml", ".github/actions/*/action.yml"])
     gl_text = read_concat([".gitlab-ci.yml", "ci/gitlab/*.yml"])
+    gitee_text = read_concat([".workflow/*.yml"])
     gh_codegen = (ROOT / ".github/workflows/_reusable-codegen-baseline.yml").read_text(encoding="utf-8")
     gl_heavy = (ROOT / "ci/gitlab/heavy.yml").read_text(encoding="utf-8")
     gl_root = (ROOT / ".gitlab-ci.yml").read_text(encoding="utf-8")
@@ -68,12 +70,16 @@ def main() -> int:
             errors.append(f"GitHub Actions missing shared script reference: {script}")
         if script not in gl_text:
             errors.append(f"GitLab CI missing shared script reference: {script}")
+        if script not in gitee_text:
+            errors.append(f"Gitee Go missing shared script reference: {script}")
 
     for target in REQUIRED_TARGETS:
         if not re.search(rf"\b{re.escape(target)}\b", gh_codegen):
             errors.append(f"GitHub codegen matrix missing target: {target}")
         if not re.search(rf"\b{re.escape(target)}\b", gl_heavy):
             errors.append(f"GitLab codegen matrix missing target: {target}")
+        if not re.search(rf"\b{re.escape(target)}\b", gitee_text):
+            errors.append(f"Gitee Go codegen matrix missing target: {target}")
 
     for inc in REQUIRED_GITLAB_INCLUDES:
         if not (ROOT / inc).is_file():
@@ -86,6 +92,8 @@ def main() -> int:
             errors.append(f"GitHub Actions missing benchmark report artifact: {report_file}")
         if report_file not in gl_text:
             errors.append(f"GitLab CI missing benchmark report artifact: {report_file}")
+        if report_file not in gitee_text:
+            errors.append(f"Gitee Go missing benchmark report artifact: {report_file}")
 
     if errors:
         for err in errors:
@@ -94,7 +102,7 @@ def main() -> int:
 
     print(
         f"CI_MIRROR_PARITY_OK shared_jobs={len(REQUIRED_SHARED_JOBS)} "
-        f"codegen_targets={len(REQUIRED_TARGETS)} platforms=github,gitlab"
+        f"codegen_targets={len(REQUIRED_TARGETS)} platforms=github,gitlab,gitee"
     )
     return 0
 
