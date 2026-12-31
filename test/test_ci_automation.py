@@ -7,6 +7,7 @@ import subprocess
 import sys
 import tempfile
 import unittest
+import urllib.parse
 from pathlib import Path
 
 ROOT = Path(__file__).resolve().parent.parent
@@ -846,6 +847,193 @@ class TestGiteeReleasePublisher(unittest.TestCase):
         )
         self.assertEqual(proc.returncode, 0, proc.stderr)
         self.assertIn("GITEE_RELEASE_SKIPPED", proc.stdout)
+
+    def test_paginates_attachments_and_dedupes_existing_duplicates(self) -> None:
+        with tempfile.TemporaryDirectory() as tmp:
+            asset_keep = Path(tmp) / "file_00.bin"
+            asset_new = Path(tmp) / "tinyblood-docs.tar.gz"
+            asset_keep.write_bytes(b"bin")
+            asset_new.write_bytes(b"docs")
+
+            page1 = [{"id": 100 + i, "name": f"file_{i:02d}.bin"} for i in range(20)]
+            page2 = [
+                {"id": 200, "name": "file_00.bin"},
+                {"id": 201, "name": "file_20.bin"},
+            ]
+            deleted_urls: list[str] = []
+            uploaded: list[str] = []
+
+            def fake_http(url: str, method: str = "GET", headers=None, payload=None, timeout: int = 45):
+                if method == "GET" and "/releases/tags/" in url:
+                    return 200, {"id": 777, "tag_name": "v0.1.0"}
+                if method == "PATCH" and url.endswith("/releases/777"):
+                    return 200, {"id": 777}
+                if method == "GET" and "/attach_files?" in url:
+                    qs = urllib.parse.parse_qs(urllib.parse.urlparse(url).query)
+                    if qs.get("page") == ["1"]:
+                        return 200, page1
+                    if qs.get("page") == ["2"]:
+                        return 200, page2
+                    return 200, []
+                if method == "DELETE" and "/attach_files/" in url:
+                    deleted_urls.append(url)
+                    return 204, {}
+                raise AssertionError(f"Unexpected HTTP call: {method} {url}")
+
+            def fake_upload(owner, repo, release_id, token, file_path, api_base="", timeout=300):
+                uploaded.append(file_path.name)
+                return {"id": 300, "name": file_path.name}
+
+            with mock.patch.object(publish_gitee_release, "_http_json", side_effect=fake_http):
+                with mock.patch.object(publish_gitee_release, "_upload_gitee_attachment", side_effect=fake_upload):
+                    res = publish_gitee_release.upsert_gitee_release(
+                        owner="ctkqiang",
+                        repo="tinyblood",
+                        tag="v0.1.0",
+                        title="TinyBlood v0.1.0",
+                        body="Release notes",
+                        prerelease=False,
+                        target_commitish="main",
+                        token="tok",
+                        assets=[asset_keep, asset_new],
+                        overwrite_assets=False,
+                        dedupe_assets=True,
+                        workers=2,
+                    )
+            self.assertEqual(res["action"], "updated")
+            self.assertEqual(res["deduped_assets"], 1)
+            self.assertEqual(len(deleted_urls), 1)
+            self.assertIn("/attach_files/200?", deleted_urls[0])
+            self.assertEqual(res["skipped_assets"], ["file_00.bin"])
+            self.assertEqual(res["uploaded_assets"], ["tinyblood-docs.tar.gz"])
+            self.assertEqual(uploaded, ["tinyblood-docs.tar.gz"])
+
+    def test_upload_retries_transient_timeout_and_redacts_token(self) -> None:
+        with tempfile.TemporaryDirectory() as tmp:
+            asset = Path(tmp) / "tinyblood-docs.tar.gz"
+            asset.write_bytes(b"payload-bytes")
+            calls = {"n": 0}
+
+            def flaky_curl(url: str, token: str, file_path: Path, timeout: int = 300):
+                calls["n"] += 1
+                if calls["n"] == 1:
+                    raise OSError("curl upload failed (exit=28): Operation timed out with secret-tok-xyz")
+                if calls["n"] == 2:
+                    return 502, "Bad Gateway"
+                return 201, '{"id": 999, "name": "tinyblood-docs.tar.gz"}'
+
+            with mock.patch.object(publish_gitee_release.shutil, "which", return_value="/usr/bin/curl"):
+                with mock.patch.object(publish_gitee_release, "_upload_via_curl", side_effect=flaky_curl):
+                    with mock.patch.object(publish_gitee_release.time, "sleep", return_value=None):
+                        out = publish_gitee_release._upload_gitee_attachment(
+                            owner="ctkqiang",
+                            repo="tinyblood",
+                            release_id=42,
+                            token="secret-tok-xyz",
+                            file_path=asset,
+                            retries=4,
+                            backoff_base=0.01,
+                        )
+            self.assertEqual(calls["n"], 3)
+            self.assertEqual(out["id"], 999)
+            self.assertNotIn("secret-tok-xyz", publish_gitee_release._sanitize_text("err secret-tok-xyz", "secret-tok-xyz"))
+
+    def test_curl_config_keeps_token_off_command_line(self) -> None:
+        with tempfile.TemporaryDirectory() as tmp:
+            asset = Path(tmp) / "tinyblood-docs.tar.gz"
+            asset.write_bytes(b"payload")
+            captured: dict[str, object] = {}
+
+            def fake_run(cmd, input="", capture_output=True, text=True, timeout=330):
+                captured["cmd"] = cmd
+                captured["input"] = input
+                return subprocess.CompletedProcess(cmd, 0, '{"id": 12}\n201', "")
+
+            with mock.patch.object(publish_gitee_release.shutil, "which", return_value="/usr/bin/curl"):
+                with mock.patch.object(publish_gitee_release.subprocess, "run", side_effect=fake_run):
+                    status, body = publish_gitee_release._upload_via_curl(
+                        "https://gitee.com/api/v5/repos/ctkqiang/tinyblood/releases/9/attach_files",
+                        "super-secret-token",
+                        asset,
+                        timeout=180,
+                    )
+            self.assertEqual(status, 201)
+            self.assertEqual(body, '{"id": 12}')
+            self.assertNotIn("super-secret-token", " ".join(captured["cmd"]))
+            self.assertIn("--http1.1", captured["cmd"])
+            self.assertIn('form = "access_token=super-secret-token"', captured["input"])
+            self.assertIn('header = "Expect:"', captured["input"])
+
+    def test_curl_multipart_upload_end_to_end_local_server(self) -> None:
+        if shutil.which("curl") is None:
+            self.skipTest("curl unavailable")
+        import http.server
+        import socket
+        import threading
+
+        received: dict[str, object] = {}
+
+        class Handler(http.server.BaseHTTPRequestHandler):
+            def do_POST(self) -> None:
+                length = int(self.headers.get("Content-Length", "0"))
+                received["path"] = self.path
+                received["body"] = self.rfile.read(length)
+                resp = b'{"id": 512, "name": "tinyblood-docs.tar.gz"}'
+                self.send_response(201)
+                self.send_header("Content-Type", "application/json")
+                self.send_header("Content-Length", str(len(resp)))
+                self.end_headers()
+                self.wfile.write(resp)
+
+            def log_message(self, fmt: str, *args) -> None:
+                return
+
+        try:
+            server = http.server.HTTPServer(("127.0.0.1", 0), Handler)
+        except OSError:
+            self.skipTest("loopback HTTP server blocked in sandbox")
+        port = server.server_address[1]
+        thread = threading.Thread(target=server.serve_forever, daemon=True)
+        thread.start()
+        try:
+            try:
+                with socket.create_connection(("127.0.0.1", port), timeout=1):
+                    pass
+            except OSError:
+                self.skipTest("loopback TCP connection blocked in sandbox")
+            with tempfile.TemporaryDirectory() as tmp:
+                asset = Path(tmp) / "tinyblood-docs.tar.gz"
+                asset.write_bytes(b"tinyblood-release-archive-bytes")
+                with mock.patch.dict(
+                    os.environ,
+                    {"NO_PROXY": "127.0.0.1,localhost", "no_proxy": "127.0.0.1,localhost"},
+                    clear=False,
+                ):
+                    res = publish_gitee_release._upload_gitee_attachment(
+                        owner="ctkqiang",
+                        repo="tinyblood",
+                        release_id=88,
+                        token="local-test-token",
+                        file_path=asset,
+                        api_base=f"http://127.0.0.1:{port}/api/v5",
+                        timeout=30,
+                        retries=1,
+                    )
+            self.assertEqual(res["id"], 512)
+            self.assertEqual(received["path"], "/api/v5/repos/ctkqiang/tinyblood/releases/88/attach_files")
+            body = received["body"]
+            self.assertIsInstance(body, bytes)
+            self.assertIn(b"local-test-token", body)
+            self.assertIn(b"tinyblood-release-archive-bytes", body)
+        finally:
+            server.shutdown()
+            server.server_close()
+
+    def test_mirror_gitee_workflow_avoids_tag_release_race(self) -> None:
+        wf = (ROOT / ".github" / "workflows" / "mirror-gitee.yml").read_text(encoding="utf-8")
+        self.assertIn("if: github.ref == 'refs/heads/main' || github.event_name == 'workflow_dispatch'", wf)
+        self.assertIn("--dedupe-assets", wf)
+        self.assertIn("--workers 4", wf)
 
 
 if __name__ == "__main__":

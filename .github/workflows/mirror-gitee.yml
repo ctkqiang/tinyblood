@@ -21,7 +21,7 @@ jobs:
   push-to-gitee:
     name: Push GitHub Ref & Sync Gitee Releases
     runs-on: ubuntu-latest
-    timeout-minutes: 15
+    timeout-minutes: 30
     steps:
       - name: Checkout full git history
         uses: actions/checkout@v4
@@ -67,7 +67,7 @@ jobs:
           fi
 
       - name: Backfill and sync GitHub Releases to Gitee Releases
-        if: github.ref == 'refs/heads/main' || github.ref_type == 'tag' || github.event_name == 'workflow_dispatch'
+        if: github.ref == 'refs/heads/main' || github.event_name == 'workflow_dispatch'
         env:
           GITEE_PUSH_TOKEN: ${{ secrets.GITEE_PUSH_TOKEN }}
           GITEE_API_TOKEN: ${{ secrets.GITEE_API_TOKEN }}
@@ -79,4 +79,6 @@ jobs:
           python3 ci/jobs/publish_gitee_release.py \
             --owner "${GITEE_OWNER}" \
             --repo "${GITEE_REPO_NAME}" \
-            --sync-from-github "${GITHUB_REPOSITORY}"
+            --sync-from-github "${GITHUB_REPOSITORY}" \
+            --dedupe-assets \
+            --workers 4
