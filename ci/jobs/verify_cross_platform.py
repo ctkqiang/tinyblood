@@ -75,9 +75,52 @@ def main() -> int:
             "logger_record_format",
             "hardware_table_render",
             "session_event_pipeline",
+            "ui_theme_dimmer_tick",
+            "ui_strip_budget_guard",
+            "pin_electrical_guard_scan",
         }
         if not expected_cases.issubset(cases_seen):
             print(f"Missing native benchmark cases: {sorted(expected_cases - set(cases_seen))}", file=sys.stderr)
+            return 1
+
+        serial_obj = Path(tmp) / "tb_serial.o"
+        serial_cmd = [
+            cc,
+            "-O2",
+            "-std=c11",
+            "-Wall",
+            "-Wextra",
+            "-Werror",
+            "-c",
+            str(ROOT / "native" / "tb_serial.c"),
+            "-o",
+            str(serial_obj),
+        ]
+        sproc = subprocess.run(serial_cmd, capture_output=True, text=True)
+        if sproc.returncode != 0:
+            print(f"native/tb_serial.c compile failed on {platform.system()} ({cc}):\n{sproc.stderr}", file=sys.stderr)
+            return 1
+
+        vm_bin = Path(tmp) / f"tb_vm_c_smoke{exe_suffix}"
+        vm_cmd = [
+            cc,
+            "-O2",
+            "-std=c11",
+            "-Wall",
+            "-Wextra",
+            "-Werror",
+            f"-I{ROOT / 'firmware' / 'esp-idf' / 'main'}",
+            str(ROOT / "test" / "test_vm_c_smoke.c"),
+            "-o",
+            str(vm_bin),
+        ]
+        vcproc = subprocess.run(vm_cmd, capture_output=True, text=True)
+        if vcproc.returncode != 0:
+            print(f"test_vm_c_smoke.c compile failed on {platform.system()} ({cc}):\n{vcproc.stderr}", file=sys.stderr)
+            return 1
+        vrproc = subprocess.run([str(vm_bin)], capture_output=True, text=True)
+        if vrproc.returncode != 0 or "TB_VM_C_SMOKE_OK" not in vrproc.stdout:
+            print(f"test_vm_c_smoke execution failed:\n{vrproc.stdout}\n{vrproc.stderr}", file=sys.stderr)
             return 1
 
     oracle_proc = subprocess.run(
@@ -102,7 +145,7 @@ def main() -> int:
 
     print(
         f"CROSS_PLATFORM_OK os={platform.system()} arch={platform.machine()} "
-        f"compiler={cc} bench_cases={len(cases_seen)} oracle=0x1BC8CD0E63102078"
+        f"compiler={cc} bench_cases={len(cases_seen)} serial_ffi=ok vm_c=ok oracle=0x1BC8CD0E63102078"
     )
     return 0
 

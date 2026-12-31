@@ -345,7 +345,7 @@ test "cli parser and board parser handle flags cleanly" {
     assert cfg.baud == 921600
     assert cfg.locale == tinyblood.i18n.Locale.En
     assert cfg.hardware_mode
-    assert cfg.board.uploader_tool() == "tinyblood-uf2"
+    assert cfg.board.uploader_tool() == "teensy_loader_cli (HalfKay)"
     assert tinyblood.monitor.parse_board("unknown-mcu").is_none()
 }
 

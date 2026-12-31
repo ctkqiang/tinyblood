@@ -175,3 +175,24 @@ test "cli parser supports direct --flash --flash-only and hex --offset flags" {
     assert cfg.hardware_mode
     assert cfg.flash_offset == Option.Some(65536u32)
 }
+
+test "external bootloader boards reject direct native flashing with explicit tool guidance" {
+    assert tinyblood.flasher.protocol_for_board(.Teensy41) == tinyblood.flasher.FlashProtocol.ExternalBootloader
+    assert tinyblood.flasher.protocol_for_board(.ArduinoDue) == tinyblood.flasher.FlashProtocol.ExternalBootloader
+    assert tinyblood.flasher.protocol_for_board(.ArduinoLeonardo) == tinyblood.flasher.FlashProtocol.ExternalBootloader
+    assert tinyblood.monitor.BoardTarget.Teensy41.uploader_tool() == "teensy_loader_cli (HalfKay)"
+    assert tinyblood.monitor.BoardTarget.ArduinoDue.uploader_tool() == "bossac (SAM-BA)"
+    assert tinyblood.monitor.BoardTarget.ArduinoLeonardo.uploader_tool() == "avrdude (avr109)"
+
+    provide { std.sys.Host, tinyblood.flasher.EspSimByteLink } {
+        let img: Vec<u8> = [1u8, 2u8, 3u8, 4u8]
+        let res = try tinyblood.flasher.flash_firmware_bytes(
+            .Teensy41,
+            "/dev/cu.sim-teensy",
+            115200u32,
+            img,
+            .None,
+        )
+        assert res.is_err()
+    }
+}

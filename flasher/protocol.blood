@@ -6,6 +6,7 @@ pub enum FlashProtocol {
     AvrStk500,
     Stm32An3155,
     Uf2MassStorage,
+    ExternalBootloader,
 }
 
 @derive(Copy, Eq, Show)
@@ -20,9 +21,10 @@ pub struct FlashOutcome {
 pub fn protocol_for_board(board: tinyblood.monitor.BoardTarget) -> FlashProtocol {
     match board {
         .Esp32 | .Esp32C3 | .Esp32S3 | .Esp32C6 | .Esp8266 => FlashProtocol.EspSlip,
-        .ArduinoUno | .ArduinoMega | .ArduinoNano | .ArduinoLeonardo | .Attiny85 => FlashProtocol.AvrStk500,
+        .ArduinoUno | .ArduinoMega | .ArduinoNano | .Attiny85 => FlashProtocol.AvrStk500,
         .Stm32F103 | .Stm32F411 => FlashProtocol.Stm32An3155,
-        .RaspberryPiPico | .RaspberryPiPicoW | .ArduinoDue | .ArduinoUnoR4 | .ArduinoMkrWifi1010 | .AdafruitFeather | .AdafruitFeatherNrf52840 | .Teensy41 => FlashProtocol.Uf2MassStorage,
+        .RaspberryPiPico | .RaspberryPiPicoW | .AdafruitFeather | .AdafruitFeatherNrf52840 => FlashProtocol.Uf2MassStorage,
+        .ArduinoLeonardo | .ArduinoDue | .ArduinoUnoR4 | .ArduinoMkrWifi1010 | .Teensy41 => FlashProtocol.ExternalBootloader,
     }
 }
 
@@ -278,7 +280,7 @@ pub fn flash_esp_rom(
         offset,
         is8266,
     )
-    let begin_ok = esp_send_and_expect(handle, 2u8, begin_payload, 0u32, 5000u32)?
+    let begin_ok = esp_send_and_expect(handle, 2u8, begin_payload, 0u32, 15000u32)?
     if !begin_ok {
         fail tinyblood.monitor.MonitorError.ProtocolError { detail: "ESP FLASH_BEGIN failed" }
     }
@@ -724,5 +726,8 @@ pub fn flash_firmware_bytes(
         .AvrStk500 => flash_avr_stk500(port, baud, image)?,
         .Stm32An3155 => flash_stm32_an3155(port, baud, image, offset)?,
         .Uf2MassStorage => flash_uf2_direct(board, port, image, offset)?,
+        .ExternalBootloader => fail tinyblood.monitor.MonitorError.UploadRejected {
+            reason: "${spec.name} uses an external bootloader (${board.uploader_tool()}); direct native flashing supports ESP32/ESP8266 (SLIP), Uno/Mega/Nano/ATtiny85 (STK500), STM32F103/F411 (AN3155), and Pico/Feather (UF2)",
+        },
     }
 }
