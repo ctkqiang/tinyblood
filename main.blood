@@ -70,6 +70,7 @@ pub fn parse_cli_args(args: Vec<str>) -> CliConfig {
     let flash_offset: Option<u32> = .None
     let board = tinyblood.monitor.BoardTarget.Esp32C3
     let port = "/dev/cu.usbmodem101"
+    let port_explicit = false
     let baud: u32 = 0
     let locale = tinyblood.i18n.default_locale()
     let hardware_mode = false
@@ -127,6 +128,7 @@ pub fn parse_cli_args(args: Vec<str>) -> CliConfig {
         } else if arg == "--port" && (i + 1) < n {
             i = i + 1
             port = args[i].clone()
+            port_explicit = true
         } else if arg == "--firmware" && (i + 1) < n {
             i = i + 1
             firmware = args[i].clone()
@@ -167,6 +169,10 @@ pub fn parse_cli_args(args: Vec<str>) -> CliConfig {
             }
         }
         i = i + 1
+    }
+
+    if studio_mode && !port_explicit {
+        port = ""
     }
 
     CliConfig {
@@ -437,14 +443,8 @@ pub fn main() fails { std.sys.IoError, std.Malformed } {
             share_tunnel: cfg.share_tunnel,
         }
         if cfg.studio_mode {
-            if cfg.hardware_mode {
-                provide { tinyblood.flasher.NativeByteLink, tinyblood.monitor.HostUploader, tinyblood.monitor.HostSerialPort } {
-                    tinyblood.studio.run_studio_server(cfg.board, cfg.port, cfg.baud, cfg.locale, studio_opts)?
-                }
-            } else {
-                provide { tinyblood.flasher.NativeByteLink, tinyblood.monitor.SimUploader, tinyblood.monitor.SimSerialPort } {
-                    tinyblood.studio.run_studio_server(cfg.board, cfg.port, cfg.baud, cfg.locale, studio_opts)?
-                }
+            provide { tinyblood.flasher.NativeByteLink } {
+                tinyblood.studio.run_studio_server(cfg.board, cfg.port, cfg.baud, cfg.locale, studio_opts)?
             }
             return
         }
@@ -472,8 +472,8 @@ pub fn main() fails { std.sys.IoError, std.Malformed } {
                 run_session(cfg)?
             }
             if next_studio is .Some(loc) {
-                provide { tinyblood.flasher.NativeByteLink, tinyblood.monitor.SimUploader, tinyblood.monitor.SimSerialPort } {
-                    tinyblood.studio.run_studio_server(cfg.board, cfg.port, cfg.baud, loc, studio_opts)?
+                provide { tinyblood.flasher.NativeByteLink } {
+                    tinyblood.studio.run_studio_server(cfg.board, "", cfg.baud, loc, studio_opts)?
                 }
             }
         }
