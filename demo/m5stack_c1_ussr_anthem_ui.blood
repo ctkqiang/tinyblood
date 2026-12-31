@@ -12,11 +12,12 @@ pub struct UssrMemeConfig {
     pub note_index: u32,
     pub buzzer_enabled: bool,
     pub anthem_loop: u32,
+    pub volume_pct: u32,
 }
 
 pub service M5BuzzerSynth {
     fn anthem_score() -> Vec<AnthemNote>;
-    fn play_tone(pin: str, freq_hz: u32, duration_ms: u32) -> bool;
+    fn play_tone(pin: str, freq_hz: u32, duration_ms: u32, volume_pct: u32) -> bool;
 }
 
 pub layer SimM5BuzzerSynth: M5BuzzerSynth {
@@ -48,8 +49,8 @@ pub layer SimM5BuzzerSynth: M5BuzzerSynth {
         notes
     }
 
-    fn play_tone(_pin: str, freq_hz: u32, duration_ms: u32) -> bool {
-        freq_hz >= 100 && duration_ms > 0
+    fn play_tone(_pin: str, freq_hz: u32, duration_ms: u32, volume_pct: u32) -> bool {
+        freq_hz >= 100 && duration_ms > 0 && volume_pct > 0
     }
 }
 
@@ -82,9 +83,9 @@ pub fn build_ussr_flag_scaffold(
     }))
     body.push(tinyblood.ui.UiNode.ListTileNode(tinyblood.ui.ListTile {
         title: "USSR ANTHEM GPIO2 PWM",
-        subtitle: .Some("NOTE ${active_label} (${active_hz}Hz) LOOP #${cfg.anthem_loop}"),
+        subtitle: .Some("NOTE ${active_label} (${active_hz}Hz) LOOP #${cfg.anthem_loop} VOL ${cfg.volume_pct}%"),
         leading_icon: .Bolt,
-        trailing_text: .Some(if cfg.buzzer_enabled { "LOUD" } else { "MUTE" }),
+        trailing_text: .Some(if cfg.buzzer_enabled { "MAX VOL" } else { "MUTE" }),
         dense: true,
         selected: true,
         enabled: true,
@@ -139,10 +140,8 @@ pub fn run_ussr_anthem_ui(
 ) -> str needs { M5BuzzerSynth, tinyblood.ui.DisplayDriver, tinyblood.ui.InputDriver, tinyblood.ui.AmbientLightSensor, std.sys.Clock } {
     let spec = tinyblood.ui.DisplayDriver.spec()
     let score = M5BuzzerSynth.anthem_score()
-    let sc = build_ussr_flag_scaffold(
-        score,
-        UssrMemeConfig { note_index: 1, buzzer_enabled: true, anthem_loop: 1 },
-    )
+    let cfg = UssrMemeConfig { note_index: 1, buzzer_enabled: true, anthem_loop: 1, volume_pct: 100 }
+    let sc = build_ussr_flag_scaffold(score, cfg)
 
     let nodes = tinyblood.ui.count_scaffold_nodes(sc)
     let ui_sram = tinyblood.ui.estimate_ui_sram_bytes(spec, nodes)
@@ -156,7 +155,7 @@ pub fn run_ussr_anthem_ui(
 
     let played_count: u32 = 0
     for note in score {
-        if M5BuzzerSynth.play_tone("GPIO2", note.freq_hz, note.duration_ms) {
+        if M5BuzzerSynth.play_tone("GPIO2", note.freq_hz, note.duration_ms, cfg.volume_pct) {
             played_count = played_count + 1
         }
     }
@@ -168,11 +167,11 @@ pub fn run_ussr_anthem_ui(
         "PWM_TONE",
         3300,
         12,
-        "ANTHEM 523Hz 50%",
+        "ANTHEM 523Hz VOL MAX 100%",
         512,
         "m5stack_c1_ussr_anthem_ui.blood",
         151,
-        "ledc.tone(GPIO2, 523, 560)",
+        "ledc.tone(GPIO2, 523, 560, 100%)",
     )
     let _ = session.record_pin_telemetry(
         "GPIO15",
@@ -196,7 +195,7 @@ pub fn run_ussr_anthem_ui(
         186,
         48640 + ui_sram,
         294912,
-        "USSR Flag UI active notes=${played_count} pin=GPIO2_BUZZER cmds=${frame.command_count} ui_sram=${ui_sram}B",
+        "USSR Flag UI active notes=${played_count} pin=GPIO2_BUZZER vol=${cfg.volume_pct}% cmds=${frame.command_count} ui_sram=${ui_sram}B",
     )
     let l2 = session.ingest_line(
         .Warn,
@@ -204,7 +203,7 @@ pub fn run_ussr_anthem_ui(
         196,
         48640 + ui_sram,
         294912,
-        "OUR SRAM: 100% SHARED | Anthem playing on M5StickC Plus GPIO2 buzzer",
+        "OUR SRAM: 100% SHARED | Anthem playing at MAX VOLUME on M5StickC Plus GPIO2 buzzer",
     )
     "${l1}\n${l2}\n\n${session.hardware_table()}"
 }
