@@ -70,7 +70,7 @@ import {
   type ThemePreference,
 } from "@/lib/preferences";
 import { REPO_NAME, REPO_OWNER, useLatestRelease } from "@/lib/release";
-import { GITEE_REPO_URL, GITLAB_REPO_URL, REPO_URL, syncDocumentSeo } from "@/lib/seo";
+import { GITEA_REPO_URL, GITEE_REPO_URL, GITLAB_REPO_URL, REPO_URL, syncDocumentSeo } from "@/lib/seo";
 
 function GitHubIcon({ className }: { className?: string }) {
   return (
@@ -92,6 +92,14 @@ function GiteeIcon({ className }: { className?: string }) {
   return (
     <svg viewBox="0 0 24 24" fill="currentColor" aria-hidden="true" className={className}>
       <path d="M11.984 0A12 12 0 0 0 0 12a12 12 0 0 0 12 12 12 12 0 0 0 12-12A12 12 0 0 0 12 0a12 12 0 0 0-.016 0zm6.09 5.333c.328 0 .593.266.592.593v1.482a.594.594 0 0 1-.593.592H9.777c-.982 0-1.778.796-1.778 1.778v5.63c0 .327.266.592.593.592h5.63c.982 0 1.778-.796 1.778-1.778v-.296a.593.593 0 0 0-.592-.593h-4.15a.592.592 0 0 1-.592-.592v-1.482a.593.593 0 0 1 .593-.592h6.815c.327 0 .593.265.593.592v3.408a4 4 0 0 1-4 4H5.926a.593.593 0 0 1-.593-.593V9.778a4.444 4.444 0 0 1 4.445-4.444h8.296Z" />
+    </svg>
+  );
+}
+
+function GiteaIcon({ className }: { className?: string }) {
+  return (
+    <svg viewBox="0 0 24 24" fill="currentColor" aria-hidden="true" className={className}>
+      <path d="M4.204 4.918c-1.855 0-3.377.968-3.924 2.52-.542 1.542-.298 3.635.756 5.286.993 1.555 2.456 2.677 4.212 3.095.925 2.095 2.138 3.263 4.028 3.263h7.367c2.905 0 4.66-2.507 5.66-5.222 1.07-2.906 1.652-6.774 1.696-8.463a.457.457 0 0 0-.457-.479H4.204Zm0 2.103h.986c-.094 2.313-.035 4.434.477 6.325-.997-.39-1.894-1.15-2.52-2.13-.704-1.102-.868-2.448-.535-3.395.214-.607.723-.8 1.592-.8Zm9.78 1.028a.486.486 0 0 1 .486.486v1.69a1.48 1.48 0 0 1 .93.93h1.69a.486.486 0 1 1 0 .972h-1.69a1.48 1.48 0 0 1-.93.93v1.69a.486.486 0 1 1-.972 0v-1.69a1.48 1.48 0 0 1-.93-.93h-1.69a.486.486 0 1 1 0-.972h1.69a1.48 1.48 0 0 1 .93-.93v-1.69a.486.486 0 0 1 .486-.486Z" />
     </svg>
   );
 }
@@ -394,7 +402,7 @@ export default function App() {
         </div>
         {mobileMenuOpen ? (
           <nav className="border-t border-border/80 bg-background/95 px-4 py-3 backdrop-blur-md xl:hidden">
-            <div className="mb-3 grid grid-cols-3 gap-2">
+            <div className="mb-3 grid grid-cols-2 gap-2 sm:grid-cols-4">
               <a
                 href={REPO_URL}
                 target="_blank"
@@ -424,6 +432,16 @@ export default function App() {
               >
                 <GiteeIcon className="size-3.5 shrink-0 text-red-600" />
                 <span>Gitee</span>
+              </a>
+              <a
+                href={GITEA_REPO_URL}
+                target="_blank"
+                rel="noreferrer noopener"
+                onClick={() => setMobileMenuOpen(false)}
+                className="flex items-center justify-center gap-1.5 rounded-lg border border-lime-600/35 bg-lime-600/10 px-2.5 py-2 text-xs font-semibold text-foreground transition-colors hover:border-lime-600/60"
+              >
+                <GiteaIcon className="size-3.5 shrink-0 text-lime-600" />
+                <span>Gitea</span>
               </a>
             </div>
             <div className="grid grid-cols-2 gap-2 text-sm">
@@ -529,6 +547,19 @@ export default function App() {
                     <span>{locale === "zh" ? "Gitee 镜像仓库" : "Gitee Mirror"}</span>
                     <span className="hidden font-mono text-[11px] font-normal text-muted-foreground sm:inline">
                       gitee.com/ctkqiang/tinyblood
+                    </span>
+                    <ExternalLink className="size-3 opacity-70" />
+                  </a>
+                  <a
+                    href={GITEA_REPO_URL}
+                    target="_blank"
+                    rel="noreferrer noopener"
+                    className="inline-flex items-center gap-2 rounded-xl border border-lime-600/35 bg-lime-600/[0.08] px-3.5 py-2 text-xs font-semibold text-foreground shadow-xs transition-colors hover:border-lime-600/60"
+                  >
+                    <GiteaIcon className="size-4 shrink-0 text-lime-600" />
+                    <span>{locale === "zh" ? "Gitea 镜像仓库" : "Gitea Mirror"}</span>
+                    <span className="hidden font-mono text-[11px] font-normal text-muted-foreground sm:inline">
+                      gitea.com/ctkqiang/tinyblood
                     </span>
                     <ExternalLink className="size-3 opacity-70" />
                   </a>

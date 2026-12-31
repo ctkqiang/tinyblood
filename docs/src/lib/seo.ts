@@ -5,6 +5,7 @@ export const SITE_ORIGIN = "https://tinyblood-docs.pages.dev";
 export const REPO_URL = "https://github.com/ctkqiang/tinyblood";
 export const GITLAB_REPO_URL = "https://gitlab.com/ctkqiang/tinyblood";
 export const GITEE_REPO_URL = "https://gitee.com/ctkqiang/tinyblood";
+export const GITEA_REPO_URL = "https://gitea.com/ctkqiang/tinyblood";
 export const OG_IMAGE_URL = `${SITE_ORIGIN}/images/og-card.jpg`;
 
 interface SeoLocaleMeta {
@@ -158,14 +159,14 @@ export function buildStructuredDataGraph(locale: Locale): Record<string, unknown
         },
         downloadUrl: `${REPO_URL}/releases`,
         codeRepository: REPO_URL,
-        sameAs: [REPO_URL, GITLAB_REPO_URL, GITEE_REPO_URL],
+        sameAs: [REPO_URL, GITLAB_REPO_URL, GITEE_REPO_URL, GITEA_REPO_URL],
       },
       {
         "@type": "SoftwareSourceCode",
         "@id": `${SITE_ORIGIN}/#source`,
         name: "TinyBlood",
         codeRepository: REPO_URL,
-        sameAs: [REPO_URL, GITLAB_REPO_URL, GITEE_REPO_URL],
+        sameAs: [REPO_URL, GITLAB_REPO_URL, GITEE_REPO_URL, GITEA_REPO_URL],
         programmingLanguage: "Blood",
         targetProduct: {
           "@id": `${SITE_ORIGIN}/#software`,

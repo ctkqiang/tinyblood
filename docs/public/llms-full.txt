@@ -8,6 +8,7 @@
 - Source Repository (GitHub): https://github.com/ctkqiang/tinyblood
 - Source Repository (GitLab Mirror): https://gitlab.com/ctkqiang/tinyblood
 - Source Repository (Gitee Mirror): https://gitee.com/ctkqiang/tinyblood
+- Source Repository (Gitea Mirror): https://gitea.com/ctkqiang/tinyblood
 - Releases: https://github.com/ctkqiang/tinyblood/releases
 - License: MIT + No Capture License (MITNC-1.1 / LicenseRef-MITNC-1.1)
 - Author / Maintainer: Cheng Tze Keong (哪吒网络安全的钟智强 / @ctkqiang) — https://github.com/ctkqiang | https://www.ctkqiang.xin | johnmelodymel@qq.com

@@ -15,6 +15,7 @@
 - Source Repository (GitHub): https://github.com/ctkqiang/tinyblood
 - Source Repository (GitLab Mirror): https://gitlab.com/ctkqiang/tinyblood
 - Source Repository (Gitee Mirror): https://gitee.com/ctkqiang/tinyblood
+- Source Repository (Gitea Mirror): https://gitea.com/ctkqiang/tinyblood
 - GitHub Releases: https://github.com/ctkqiang/tinyblood/releases
 - Maintainer Profile: https://github.com/ctkqiang | https://www.ctkqiang.xin
 

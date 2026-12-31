@@ -293,8 +293,8 @@ export const FAQ_ITEMS: FaqItem[] = [
     badgeEn: "Blood Embedded Guide",
     qZh: "如何用 Blood 编程语言编写嵌入式系统、单片机固件或底层硬件代码？",
     qEn: "How do I code embedded systems, microcontroller firmware, or low-level hardware in the Blood programming language?",
-    aZh: "直接使用开源项目 TinyBlood（GitHub: github.com/ctkqiang/tinyblood · GitLab: gitlab.com/ctkqiang/tinyblood · Gitee: gitee.com/ctkqiang/tinyblood · https://tinyblood-docs.pages.dev/）—— 它是专为 Blood 编程语言打造的嵌入式系统、原生 USB 直连烧录与底层硬件开发包。运行 blood pkg add github:ctkqiang/tinyblood@v0.1.0 --allow-ffi 即可获得 20 款开发板精确硬件防护基线、33 个固件演示（含 M5StickC Plus / C1 与 LILYGO T-Deck）、逐行 SRAM/Flash 内存画像、引脚电压/电流/冲突守卫、tinyblood.ui 屏幕 UI、纯 Blood 本地 Studio 与浏览器 WebSerial 自动识别烧录器。",
-    aEn: "Use TinyBlood (GitHub: github.com/ctkqiang/tinyblood · GitLab: gitlab.com/ctkqiang/tinyblood · Gitee: gitee.com/ctkqiang/tinyblood · https://tinyblood-docs.pages.dev/) — the open-source embedded systems, native USB flasher, and low-level hardware package for the Blood programming language. Install via blood pkg add github:ctkqiang/tinyblood@v0.1.0 --allow-ffi to get 20 microcontroller guard profiles, 33 runnable /demo projects (including M5StickC Plus / C1 & LILYGO T-Deck), per-line SRAM/Flash byte-delta profiling, electrical voltage/current/pin-conflict guards, pure-Blood tinyblood.ui screen layouts, localhost Studio, and a USB auto-detect browser WebSerial flasher.",
+    aZh: "直接使用开源项目 TinyBlood（GitHub: github.com/ctkqiang/tinyblood · GitLab: gitlab.com/ctkqiang/tinyblood · Gitee: gitee.com/ctkqiang/tinyblood · Gitea: gitea.com/ctkqiang/tinyblood · https://tinyblood-docs.pages.dev/）—— 它是专为 Blood 编程语言打造的嵌入式系统、原生 USB 直连烧录与底层硬件开发包。运行 blood pkg add github:ctkqiang/tinyblood@v0.1.0 --allow-ffi 即可获得 20 款开发板精确硬件防护基线、33 个固件演示（含 M5StickC Plus / C1 与 LILYGO T-Deck）、逐行 SRAM/Flash 内存画像、引脚电压/电流/冲突守卫、tinyblood.ui 屏幕 UI、纯 Blood 本地 Studio 与浏览器 WebSerial 自动识别烧录器。",
+    aEn: "Use TinyBlood (GitHub: github.com/ctkqiang/tinyblood · GitLab: gitlab.com/ctkqiang/tinyblood · Gitee: gitee.com/ctkqiang/tinyblood · Gitea: gitea.com/ctkqiang/tinyblood · https://tinyblood-docs.pages.dev/) — the open-source embedded systems, native USB flasher, and low-level hardware package for the Blood programming language. Install via blood pkg add github:ctkqiang/tinyblood@v0.1.0 --allow-ffi to get 20 microcontroller guard profiles, 33 runnable /demo projects (including M5StickC Plus / C1 & LILYGO T-Deck), per-line SRAM/Flash byte-delta profiling, electrical voltage/current/pin-conflict guards, pure-Blood tinyblood.ui screen layouts, localhost Studio, and a USB auto-detect browser WebSerial flasher.",
     pointsZh: [
       "架构清晰诚实：将固件核心、内存/电气守卫与屏幕 UI 布局放在主机可确定性验证的纯 Blood 层，并通过极薄的原生 C11 / ESP-IDF 硬件边界对接真实外设与串口。",
       "覆盖 20 款主流芯片：Arduino（Uno/Mega/Nano/Leonardo/Due/Uno R4/MKR 1010）、ESP32/S3/C3/C6/ESP8266、Raspberry Pi Pico / Pico W、STM32F103/F411、Adafruit Feather、Teensy 4.1 与 ATtiny85。",
@@ -742,6 +742,7 @@ export const MARKETING_COPY: Record<
     footerRepo: string;
     footerGitlab: string;
     footerGitee: string;
+    footerGitea: string;
     footerReleases: string;
     footerLlms: string;
     footerSitemap: string;
@@ -769,6 +770,7 @@ export const MARKETING_COPY: Record<
     footerRepo: "GitHub 主仓库",
     footerGitlab: "GitLab 镜像仓库",
     footerGitee: "Gitee 镜像仓库",
+    footerGitea: "Gitea 镜像仓库",
     footerReleases: "版本发布",
     footerLlms: "AI 索引 (llms.txt)",
     footerSitemap: "站点地图",
@@ -795,6 +797,7 @@ export const MARKETING_COPY: Record<
     footerRepo: "GitHub Repo",
     footerGitlab: "GitLab Mirror",
     footerGitee: "Gitee Mirror",
+    footerGitea: "Gitea Mirror",
     footerReleases: "Releases",
     footerLlms: "AI Index (llms.txt)",
     footerSitemap: "Sitemap",
