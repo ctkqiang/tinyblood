@@ -10,19 +10,33 @@ mkdir -p "${OUTPUT_DIR}" "${ESP_WORKDIR}"
 OUTPUT_DIR="$(cd "${OUTPUT_DIR}" && pwd)"
 
 if [ ! -d "${ESP_WORKDIR}/xtensa-lx106-elf" ]; then
-  curl -fsSL "https://dl.espressif.com/dl/xtensa-lx106-elf-gcc8_4_0-esp-2020r3-linux-amd64.tar.gz" \
-    | tar -xz -C "${ESP_WORKDIR}"
+  TOOLCHAIN_TGZ="${ESP_WORKDIR}/xtensa-lx106-elf.tar.gz"
+  curl --retry 5 --retry-delay 3 --retry-all-errors -fsSL \
+    "https://dl.espressif.com/dl/xtensa-lx106-elf-gcc8_4_0-esp-2020r3-linux-amd64.tar.gz" \
+    -o "${TOOLCHAIN_TGZ}"
+  tar -xzf "${TOOLCHAIN_TGZ}" -C "${ESP_WORKDIR}"
+  rm -f "${TOOLCHAIN_TGZ}"
 fi
 
 if [ ! -d "${ESP_WORKDIR}/ESP8266_RTOS_SDK" ]; then
-  git clone --branch v3.4 --depth 1 https://github.com/espressif/ESP8266_RTOS_SDK.git \
-    "${ESP_WORKDIR}/ESP8266_RTOS_SDK"
+  for attempt in 1 2 3; do
+    if git clone --branch v3.4 --depth 1 https://github.com/espressif/ESP8266_RTOS_SDK.git \
+      "${ESP_WORKDIR}/ESP8266_RTOS_SDK"; then
+      break
+    fi
+    rm -rf "${ESP_WORKDIR}/ESP8266_RTOS_SDK"
+    if [ "${attempt}" -eq 3 ]; then
+      echo "Failed to clone ESP8266_RTOS_SDK after 3 attempts" >&2
+      exit 1
+    fi
+    sleep 3
+  done
 fi
 
 export PATH="${ESP_WORKDIR}/xtensa-lx106-elf/bin:${PATH}"
 export IDF_PATH="${ESP_WORKDIR}/ESP8266_RTOS_SDK"
 
-python3 -m pip install --quiet -r "${IDF_PATH}/requirements.txt" esptool
+python3 -m pip install --quiet --retries 5 -r "${IDF_PATH}/requirements.txt" "esptool<5"
 
 build_esp8266_demo() {
   local demo_id="$1"
@@ -31,7 +45,13 @@ build_esp8266_demo() {
   if [ ! -f "${PROJECT_DIR}/sdkconfig" ]; then
     make -C "${PROJECT_DIR}" PYTHON=python3 defconfig
   fi
-  make -C "${PROJECT_DIR}" PYTHON=python3 -j"$(nproc)" EXTRA_CFLAGS="-DTINYBLOOD_DEMO_ID=${demo_id}"
+  if [ ! -f "${PROJECT_DIR}/build/bootloader/bootloader.bin" ]; then
+    make -C "${PROJECT_DIR}" PYTHON=python3 -j1 bootloader
+  fi
+  if ! make -C "${PROJECT_DIR}" PYTHON=python3 -j"$(nproc)" EXTRA_CFLAGS="-DTINYBLOOD_DEMO_ID=${demo_id}"; then
+    echo "Parallel make hit an ESP8266_RTOS_SDK v3.4 dependency race; retrying serially (-j1)..." >&2
+    make -C "${PROJECT_DIR}" PYTHON=python3 -j1 EXTRA_CFLAGS="-DTINYBLOOD_DEMO_ID=${demo_id}"
+  fi
   local part_bin="${PROJECT_DIR}/build/partitions_singleapp.bin"
   if [ ! -f "${part_bin}" ]; then
     part_bin="$(find "${PROJECT_DIR}/build" -maxdepth 2 -name '*partition*.bin' | head -n 1)"
