@@ -32,16 +32,41 @@ test "studio http parser enforces localhost origin and session token security" {
     }
 }
 
-test "studio profiler state compiles blood code, tracks timeline, and dispatches ws commands" {
-    provide { std.sys.Host, tinyblood.vm.VmSimByteLink, tinyblood.monitor.SimUploader, tinyblood.monitor.SimSerialPort } {
-        let st = tinyblood.studio.StudioState.new(.Esp32, "/dev/cu.sim-esp32", 115200u32, .Zh, "tok999", 4177u16)
-        let before_pts = st.points.len()
-        let snap1 = tinyblood.studio.dispatch_ws_command(mut st, "SAMPLE\n")
-        assert st.points.len() == before_pts + 1
-        assert snap1.contains("\"board\":")
-        assert snap1.contains("\"points\":[")
-        assert snap1.contains("\"pins\":[")
-        assert snap1.contains("\"logs\":[")
+test "studio starts with zero placeholder data and parses real uart telemetry lines" {
+    provide { std.sys.Host, tinyblood.vm.VmSimByteLink } {
+        let st = tinyblood.studio.StudioState.new(.Esp32, "", 115200u32, .Zh, "tok999", 4177u16)
+        assert !st.device_connected
+        assert st.points.len() == 0
+        assert st.session.pin_rows.len() == 0
+        assert st.session.logger.entries.len() == 0
+
+        let snap0 = tinyblood.studio.dispatch_ws_command(mut st, "SAMPLE\n")
+        assert st.points.len() == 0
+        assert st.session.pin_rows.len() == 0
+        assert snap0.contains("\"device_connected\":false")
+        assert snap0.contains("\"points\":[]")
+        assert snap0.contains("\"pins\":[]")
+
+        st.ingest_uart_line("[#1 1200ms][INFO][m5stack_c1 demo/m5stack_c1_wifi_analyzer_ui.blood:42][SRAM: 142KB/320KB (44%) +1024B | Flash: 4MB] AP #1 RSSI -62dBm")
+        assert st.points.len() == 1
+        assert st.points[0].sram_used == 145408
+        assert st.points[0].delta_bytes == 1024
+
+        st.ingest_uart_line("| SPI_LCD  | DISPLAY_STRIP    | SPI_UI   | 3.30V  | OK     |")
+        st.ingest_uart_line("| WIFI_RF  | 802.11_2.4GHZ    | STA_SCAN | 3.30V  | OK     |")
+        st.ingest_uart_line("| SPI_LCD  | DISPLAY_STRIP    | SPI_UI   | 3.30V  | OK     |")
+        assert st.session.pin_rows.len() == 2
+        assert st.session.pin_rows[0].pin_label == "SPI_LCD"
+        assert st.session.pin_rows[0].voltage_mv == 3300u32
+
+        st.ingest_uart_line("TB_PIN|GPIO10|LED_PWM|10|PWM|3300|12|DUTY 50%|64|led.blood|9")
+        assert st.session.pin_rows.len() == 3
+        assert st.session.pin_rows[2].pin_label == "GPIO10"
+        assert st.session.pin_rows[2].current_ma == 12u32
+
+        st.ingest_uart_line("SRAM_USED=160000B FREE_HEAP=167680B MIN_FREE=150000B HTTP_HITS=2")
+        assert st.points.len() == 2
+        assert st.points[1].sram_used == 160000
 
         let _ = tinyblood.studio.dispatch_ws_command(
             mut st,
@@ -50,6 +75,7 @@ test "studio profiler state compiles blood code, tracks timeline, and dispatches
         assert st.last_build.ok
         assert st.last_build.instruction_count >= 4u16
 
+        st.session.port = "/dev/cu.sim-esp32"
         let _ = tinyblood.studio.dispatch_ws_command(
             mut st,
             "RUN\nblink.blood\ngpio.mode(GPIO2, OUTPUT)\ngpio.write(GPIO2, HIGH)\n",
@@ -90,6 +116,7 @@ test "cli parser supports --studio and --studio-port flags" {
 test "cli supports modern blood-style verbs and monitor w studio key" {
     let studio_cfg = parse_cli_args(["tinyblood", "studio", "--locale", "en", "--no-open"])
     assert studio_cfg.studio_mode
+    assert studio_cfg.port == ""
     assert studio_cfg.locale == tinyblood.i18n.Locale.En
     assert !studio_cfg.auto_open_browser
 
@@ -163,19 +190,23 @@ test "studio auth rejects spoofed localhost prefix origins and missing tokens" {
     }
 }
 
-test "studio websocket dispatcher handles reload, restart, poll, clear, and tx commands" {
-    provide { std.sys.Host, tinyblood.monitor.SimUploader, tinyblood.monitor.SimSerialPort, tinyblood.flasher.EspSimByteLink } {
+test "studio websocket dispatcher handles connect, reload, restart, poll, clear, and tx commands" {
+    provide { std.sys.Host, tinyblood.flasher.EspSimByteLink } {
         let st = tinyblood.studio.StudioState.new(.Esp32C3, "/dev/cu.sim", 115200u32, .En, "t123", 4177u16)
+        let rc = tinyblood.studio.dispatch_ws_command(mut st, "CONNECT\n/dev/cu.sim")
+        assert rc.contains("\"device_connected\":true")
         let r1 = tinyblood.studio.dispatch_ws_command(mut st, "RELOAD\n")
         assert r1.contains("\"board\"")
         let r2 = tinyblood.studio.dispatch_ws_command(mut st, "RESTART\n")
         assert r2.contains("\"points\"")
         let r3 = tinyblood.studio.dispatch_ws_command(mut st, "POLL\n")
         assert r3.contains("\"logs\"")
-        let r4 = tinyblood.studio.dispatch_ws_command(mut st, "TX\nstatus")
-        assert r4.contains("\"pins\"")
+        let r4 = tinyblood.studio.dispatch_ws_command(mut st, "TX\nstatus\n")
+        assert r4.contains("\"tx_bytes\":")
         let r5 = tinyblood.studio.dispatch_ws_command(mut st, "CLEAR\n")
         assert r5.contains("\"logs\"")
+        let rd = tinyblood.studio.dispatch_ws_command(mut st, "DISCONNECT\n")
+        assert rd.contains("\"device_connected\":false")
     }
 }
 
@@ -193,11 +224,13 @@ test "monitor w hotkey logs StudioLaunched event and modern blood banner shows p
     }
 }
 
-test "studio portal html includes modern Blood segmented bar, svg gradient, and command prompt" {
+test "studio portal html includes modern Blood segmented bar, svg gradient, and honest usb pill" {
     let html = tinyblood.studio.render_portal_html("tok-modern-9")
     assert html.contains("STUDIO · BLOOD")
     assert html.contains("blood-bar")
     assert html.contains("tbArea")
+    assert html.contains("usbPill")
+    assert html.contains("NO DEVICE")
     assert html.contains("LIVE · ")
     assert html.contains("keysModal")
     assert html.contains("btnExportCsv")
