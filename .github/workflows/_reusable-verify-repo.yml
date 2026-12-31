@@ -2,6 +2,12 @@ name: Reusable Verify Repo
 
 on:
   workflow_call:
+    inputs:
+      base-sha:
+        description: "Base commit SHA for PR commit-msg hook validation"
+        required: false
+        type: string
+        default: ""
 
 permissions:
   contents: read
@@ -13,6 +19,13 @@ jobs:
     steps:
       - name: Checkout repository
         uses: actions/checkout@v4
+        with:
+          fetch-depth: 0
 
       - name: Run repository hygiene checks
         uses: ./.github/actions/verify-repo
+
+      - name: Enforce Git hooks parity (.githooks/commit-msg & pre-push)
+        env:
+          BASE_SHA: ${{ inputs.base-sha }}
+        run: ./ci/jobs/verify_git_hooks.sh

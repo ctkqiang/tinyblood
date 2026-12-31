@@ -1,6 +1,7 @@
 #!/usr/bin/env python3
 import datetime
 import json
+import os
 import subprocess
 import sys
 import tempfile
@@ -299,6 +300,142 @@ class TestLicenseYearAutomation(unittest.TestCase):
         result = update_license_year.update_license_file(ROOT / "LICENSE", target_year=2027, dry_run=True)
         self.assertFalse(result["changed"])
         self.assertEqual(result["updated_line"], "Copyright (c) 2026-2027 ctkqiang")
+
+
+class TestGitHooksCiEnforcement(unittest.TestCase):
+    VALID_BODY = (
+        "Add deterministic hardware telemetry and pre-flash safety validation across all supported "
+        "embedded boards while preserving zero dynamic allocation inside interrupt paths and full "
+        "CI mirror parity between GitHub Actions and GitLab CI."
+    )
+
+    def _init_repo(self, repo: Path) -> str:
+        subprocess.run(["git", "init", "-b", "main"], cwd=repo, check=True, capture_output=True)
+        subprocess.run(["git", "config", "user.email", "test@example.com"], cwd=repo, check=True)
+        subprocess.run(["git", "config", "user.name", "Test User"], cwd=repo, check=True)
+        (repo / "README.md").write_text("seed\n", encoding="utf-8")
+        subprocess.run(["git", "add", "."], cwd=repo, check=True)
+        subprocess.run(
+            ["git", "commit", "-m", "chore(init): seed initial repository state", "-m", self.VALID_BODY],
+            cwd=repo,
+            check=True,
+            capture_output=True,
+        )
+        return subprocess.run(
+            ["git", "rev-parse", "HEAD"], cwd=repo, check=True, capture_output=True, text=True
+        ).stdout.strip()
+
+    def test_accepts_valid_commit_range_and_rejects_short_commit(self) -> None:
+        with tempfile.TemporaryDirectory() as tmp:
+            repo = Path(tmp)
+            base_sha = self._init_repo(repo)
+            (repo / "a.txt").write_text("ok\n", encoding="utf-8")
+            subprocess.run(["git", "add", "."], cwd=repo, check=True)
+            subprocess.run(
+                ["git", "commit", "-m", "feat(monitor): enforce pre-flash sram guard", "-m", self.VALID_BODY],
+                cwd=repo,
+                check=True,
+                capture_output=True,
+            )
+            env_ok = {
+                **dict(os.environ),
+                "REPO_DIR": str(repo),
+                "BASE_SHA": base_sha,
+            }
+            ok_proc = subprocess.run(
+                [str(ROOT / "ci" / "jobs" / "verify_git_hooks.sh")],
+                capture_output=True,
+                text=True,
+                env=env_ok,
+            )
+            self.assertEqual(ok_proc.returncode, 0, ok_proc.stderr)
+            self.assertIn("GIT_HOOKS_PARITY_OK", ok_proc.stdout)
+
+            (repo / "b.txt").write_text("bad\n", encoding="utf-8")
+            subprocess.run(["git", "add", "."], cwd=repo, check=True)
+            subprocess.run(
+                ["git", "commit", "-m", "wip"],
+                cwd=repo,
+                check=True,
+                capture_output=True,
+            )
+            bad_proc = subprocess.run(
+                [str(ROOT / "ci" / "jobs" / "verify_git_hooks.sh")],
+                capture_output=True,
+                text=True,
+                env=env_ok,
+            )
+            self.assertNotEqual(bad_proc.returncode, 0)
+
+    def test_skips_auto_merge_commit_subject(self) -> None:
+        with tempfile.TemporaryDirectory() as tmp:
+            repo = Path(tmp)
+            base_sha = self._init_repo(repo)
+            (repo / "m.txt").write_text("merge\n", encoding="utf-8")
+            subprocess.run(["git", "add", "."], cwd=repo, check=True)
+            subprocess.run(
+                ["git", "commit", "-m", "Merge pull request #99 from ctkqiang/dev"],
+                cwd=repo,
+                check=True,
+                capture_output=True,
+            )
+            env = {
+                **dict(os.environ),
+                "REPO_DIR": str(repo),
+                "BASE_SHA": base_sha,
+            }
+            proc = subprocess.run(
+                [str(ROOT / "ci" / "jobs" / "verify_git_hooks.sh")],
+                capture_output=True,
+                text=True,
+                env=env,
+            )
+            self.assertEqual(proc.returncode, 0, proc.stderr)
+            self.assertIn("commits_checked=0", proc.stdout)
+
+
+class TestUnifiedBenchmarkReports(unittest.TestCase):
+    def test_generates_markdown_json_summary_metrics_and_step_summary(self) -> None:
+        with tempfile.TemporaryDirectory() as tmp:
+            out_dir = Path(tmp) / "bench"
+            step_summary = Path(tmp) / "gh_summary.md"
+            env = {
+                **dict(os.environ),
+                "BENCH_OUT_DIR": str(out_dir),
+                "BENCH_QUICK": "true",
+                "BENCH_SEED": "1337",
+                "GITHUB_STEP_SUMMARY": str(step_summary),
+            }
+            proc = subprocess.run(
+                [str(ROOT / "ci" / "jobs" / "benchmark.sh")],
+                cwd=ROOT,
+                capture_output=True,
+                text=True,
+                env=env,
+            )
+            self.assertEqual(proc.returncode, 0, proc.stderr)
+            self.assertIn("BENCHMARK_REPORTS_OK", proc.stdout)
+
+            md_path = out_dir / "benchmark-report.md"
+            json_path = out_dir / "benchmark-report.json"
+            txt_path = out_dir / "benchmark-summary.txt"
+            metrics_path = out_dir / "benchmark-metrics.txt"
+            for p in (md_path, json_path, txt_path, metrics_path, step_summary):
+                self.assertTrue(p.is_file(), f"Missing generated benchmark artifact: {p}")
+
+            md_text = md_path.read_text(encoding="utf-8")
+            self.assertIn("TinyBlood Strict Equivalence Benchmark Report", md_text)
+            self.assertIn("`board_spec_lookup`", md_text)
+            self.assertIn("`pin_electrical_guard_scan`", md_text)
+            self.assertEqual(md_text, step_summary.read_text(encoding="utf-8"))
+
+            metrics_text = metrics_path.read_text(encoding="utf-8")
+            self.assertIn("# TYPE tinyblood_bench_median_ns_per_op gauge", metrics_text)
+            self.assertIn('tinyblood_bench_median_ns_per_op{engine="c",workload="board_spec_lookup"}', metrics_text)
+
+            payload = json.loads(json_path.read_text(encoding="utf-8"))
+            self.assertTrue(payload.get("equivalence_verified"))
+            self.assertEqual(len(payload["results"]["c"]), 8)
 
 
 if __name__ == "__main__":

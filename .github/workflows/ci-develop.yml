@@ -27,6 +27,8 @@ concurrency:
 jobs:
   verify-repo:
     uses: ./.github/workflows/_reusable-verify-repo.yml
+    with:
+      base-sha: ${{ github.event.pull_request.base.sha || '' }}
 
   security-gates:
     uses: ./.github/workflows/_reusable-security-gates.yml
@@ -43,3 +45,13 @@ jobs:
     with:
       upload-artifact: false
       package-archive: false
+
+  benchmark:
+    needs:
+      - verify-repo
+      - security-gates
+      - unit-fast
+    uses: ./.github/workflows/_reusable-benchmark.yml
+    with:
+      seed: "1337"
+      quick: true

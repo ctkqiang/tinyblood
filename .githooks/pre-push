@@ -29,11 +29,12 @@ blood build tinyblood.main -o "$BIN_PATH"
 "$BIN_PATH" --version >/dev/null
 printf "t\nm\nr\nq\n" | "$BIN_PATH" --board esp32c3 --locale en >/dev/null
 
-printf "\n[pre-push 4/10] CI shell syntax, mirror parity, policy, and C11 VM/serial smoke...\n"
+printf "\n[pre-push 4/10] CI shell syntax, mirror parity, policy, git hooks, and C11 VM/serial smoke...\n"
 for script in ci/jobs/*.sh; do
     bash -n "$script"
 done
 ./ci/jobs/verify_repo.sh
+./ci/jobs/verify_git_hooks.sh
 
 printf "\n[pre-push 5/10] Lockfile integrity and full FFI/capability security gates...\n"
 AUDIT_MODE=full ./ci/jobs/security_gates.sh
@@ -53,13 +54,7 @@ python3 test/codegen/verify_codegen.py \
     --capture-dir "$TMP_DIR/codegen-output"
 
 printf "\n[pre-push 9/10] Multi-language benchmark suite and baseline checksum verification...\n"
-python3 benchmark/run.py \
-    --locale en \
-    --seed 1337 \
-    --quick \
-    --json "$TMP_DIR/benchmark-report.json" \
-    --baseline benchmark/baseline.json \
-    --checksum-only
+BENCH_OUT_DIR="$TMP_DIR" BENCH_LOCALE=en BENCH_SEED=1337 BENCH_QUICK=true ./ci/jobs/benchmark.sh
 
 printf "\n[pre-push 10/10] Docs site production build and SEO/manifest verification...\n"
 if [ ! -d "docs/node_modules" ]; then

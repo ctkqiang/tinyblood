@@ -11,10 +11,19 @@ verify-repo:
   stage: fast
   image: debian:bookworm-slim
   extends: .fast_rules
+  variables:
+    GIT_DEPTH: "0"
   before_script:
-    - apt-get update -qq && apt-get install -y -qq --no-install-recommends python3 gcc libc6-dev
+    - apt-get update -qq && apt-get install -y -qq --no-install-recommends python3 gcc libc6-dev git
   script:
     - ./ci/jobs/verify_repo.sh
+    - |
+      if [ "${CI_PIPELINE_SOURCE:-}" = "merge_request_event" ] && [ -n "${CI_MERGE_REQUEST_DIFF_BASE_SHA:-}" ]; then
+        git fetch --depth=50 origin "${CI_MERGE_REQUEST_DIFF_BASE_SHA}" || true
+        BASE_SHA="${CI_MERGE_REQUEST_DIFF_BASE_SHA}" ./ci/jobs/verify_git_hooks.sh
+      else
+        ./ci/jobs/verify_git_hooks.sh
+      fi
 
 security-gates:
   stage: security

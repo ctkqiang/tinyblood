@@ -54,7 +54,13 @@ codegen-baseline:
 benchmark:
   stage: heavy
   image: debian:bookworm-slim
-  extends: .heavy_main_rules
+  interruptible: true
+  timeout: 20m
+  rules:
+    - if: '$CI_MERGE_REQUEST_EVENT_TYPE == "merge_train"'
+    - if: '$CI_PIPELINE_SOURCE == "merge_request_event"'
+    - if: '$CI_PIPELINE_SOURCE == "web" && $BIWEEKLY_RELEASE_TRAIN != "true" && $UPDATE_LICENSE_YEAR != "true"'
+    - if: '$CI_COMMIT_BRANCH == "dev" || $CI_COMMIT_BRANCH == "develop" || $CI_COMMIT_BRANCH == "main"'
   needs:
     - verify-repo
     - security-gates
@@ -66,11 +72,18 @@ benchmark:
     BENCH_SEED: "1337"
     BENCH_QUICK: "true"
     BENCH_JSON: benchmark-report.json
+    BENCH_MARKDOWN: benchmark-report.md
+    BENCH_METRICS: benchmark-metrics.txt
+    BENCH_SUMMARY: benchmark-summary.txt
   script:
     - ./ci/jobs/benchmark.sh
   artifacts:
     when: always
     expire_in: 14 days
     paths:
+      - benchmark-report.md
       - benchmark-report.json
       - benchmark-summary.txt
+      - benchmark-metrics.txt
+    reports:
+      metrics: benchmark-metrics.txt

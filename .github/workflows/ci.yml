@@ -28,6 +28,8 @@ concurrency:
 jobs:
   verify-repo:
     uses: ./.github/workflows/_reusable-verify-repo.yml
+    with:
+      base-sha: ${{ github.event.pull_request.base.sha || '' }}
 
   security-gates:
     uses: ./.github/workflows/_reusable-security-gates.yml

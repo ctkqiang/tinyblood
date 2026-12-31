@@ -55,7 +55,10 @@ def find_blood() -> str | None:
     if found:
         return found
     fallback = Path.home() / ".blood" / "bin" / "blood"
-    return str(fallback) if fallback.is_file() else None
+    try:
+        return str(fallback) if fallback.is_file() else None
+    except OSError:
+        return None
 
 
 def find_cc() -> str | None:

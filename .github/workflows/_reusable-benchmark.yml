@@ -40,7 +40,9 @@ jobs:
         with:
           name: benchmark-report-${{ github.run_id }}
           path: |
+            benchmark-report.md
             benchmark-report.json
             benchmark-summary.txt
+            benchmark-metrics.txt
           if-no-files-found: warn
           retention-days: 14

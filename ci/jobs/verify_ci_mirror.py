@@ -8,6 +8,7 @@ ROOT = Path(__file__).resolve().parent.parent.parent
 
 REQUIRED_SHARED_JOBS = (
     "ci/jobs/verify_repo.sh",
+    "ci/jobs/verify_git_hooks.sh",
     "ci/jobs/security_gates.sh",
     "ci/jobs/unit_fast.sh",
     "ci/jobs/build_docs.sh",
@@ -79,6 +80,12 @@ def main() -> int:
             errors.append(f"Missing GitLab CI template: {inc}")
         if inc not in gl_root:
             errors.append(f".gitlab-ci.yml missing include: {inc}")
+
+    for report_file in ("benchmark-report.md", "benchmark-report.json", "benchmark-summary.txt", "benchmark-metrics.txt"):
+        if report_file not in gh_text:
+            errors.append(f"GitHub Actions missing benchmark report artifact: {report_file}")
+        if report_file not in gl_text:
+            errors.append(f"GitLab CI missing benchmark report artifact: {report_file}")
 
     if errors:
         for err in errors:
