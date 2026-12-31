@@ -507,6 +507,129 @@ priv fn run_pin_electrical_guard_scan(iters: u64, seed: u64) -> u64 {
     acc
 }
 
+priv fn run_tbb1_crc16_verify(iters: u64, seed: u64) -> u64 {
+    let rng = seed % 2147483648
+    let acc: u64 = 0
+    for _ in 0..iters {
+        let buf: Vec<u8> = Vec.with_capacity(32)
+        let k: u64 = 0
+        while k < 32 {
+            rng = next_rand(rng)
+            buf.push((rng % 256).to_u8())
+            k = k + 1
+        }
+        let crc = tinyblood.vm.crc16_ccitt(buf)
+        acc = acc + crc.to_u64() + 32
+    }
+    acc
+}
+
+priv fn run_slip_frame_codec(iters: u64, seed: u64) -> u64 {
+    let rng = seed % 2147483648
+    let acc: u64 = 0
+    for _ in 0..iters {
+        let pkt: Vec<u8> = Vec.with_capacity(24)
+        let k: u64 = 0
+        while k < 24 {
+            rng = next_rand(rng)
+            let r = rng % 16
+            let b: u8 = if r == 0 {
+                192u8
+            } else if r == 1 {
+                219u8
+            } else if r == 2 {
+                220u8
+            } else if r == 3 {
+                221u8
+            } else {
+                (rng % 256).to_u8()
+            }
+            pkt.push(b)
+            k = k + 1
+        }
+        let enc = tinyblood.flasher.slip_encode(pkt)
+        let dec = tinyblood.flasher.slip_decode_frame(enc)
+        if dec is .Some(out) {
+            let sum: u64 = 0
+            let j: u64 = 0
+            while j < out.len() {
+                sum = sum + out[j].to_u64()
+                j = j + 1
+            }
+            acc = acc + enc.len() + out.len() + sum
+        }
+    }
+    acc
+}
+
+priv fn run_uf2_block_pack(iters: u64, seed: u64) -> u64 {
+    let rng = seed % 2147483648
+    let acc: u64 = 0
+    for i in 0..iters {
+        let raw: Vec<u8> = Vec.with_capacity(280)
+        let k: u64 = 0
+        while k < 280 {
+            rng = next_rand(rng)
+            raw.push((rng % 256).to_u8())
+            k = k + 1
+        }
+        let base_addr = (268435456 + ((i % 16) * 4096)).to_u32()
+        let uf2 = tinyblood.flasher.pack_uf2_image(raw, base_addr, 3834380950u32)
+        acc = acc
+            + uf2.len()
+            + uf2[0].to_u64()
+            + uf2[12].to_u64()
+            + uf2[20].to_u64()
+            + uf2[24].to_u64()
+            + uf2[32].to_u64()
+            + uf2[511].to_u64()
+            + uf2[544].to_u64()
+    }
+    acc
+}
+
+priv fn write_u32_le(mut buf: Vec<u8>, off: u64, val: u64) {
+    buf[off] = (val % 256).to_u8()
+    buf[off + 1] = ((val / 256) % 256).to_u8()
+    buf[off + 2] = ((val / 65536) % 256).to_u8()
+    buf[off + 3] = ((val / 16777216) % 256).to_u8()
+}
+
+priv fn run_elf_section_sizing(iters: u64, seed: u64) -> u64 {
+    let rng = seed % 2147483648
+    let acc: u64 = 0
+    let elf: Vec<u8> = Vec.filled(172, 0u8)
+    elf[0] = 127u8
+    elf[1] = 69u8
+    elf[2] = 76u8
+    elf[3] = 70u8
+    elf[4] = 1u8
+    elf[5] = 1u8
+    elf[32] = 52u8
+    elf[46] = 40u8
+    elf[48] = 3u8
+    elf[56] = 1u8
+    elf[60] = 6u8
+    elf[96] = 1u8
+    elf[100] = 3u8
+    elf[136] = 8u8
+    elf[140] = 3u8
+    for _ in 0..iters {
+        rng = next_rand(rng)
+        let text_sz = 1024 + (rng % 65536)
+        rng = next_rand(rng)
+        let data_sz = 64 + (rng % 4096)
+        rng = next_rand(rng)
+        let bss_sz = 128 + (rng % 8192)
+        write_u32_le(mut elf, 72, text_sz)
+        write_u32_le(mut elf, 112, data_sz)
+        write_u32_le(mut elf, 152, bss_sz)
+        let sizes = tinyblood.monitor.inspect_artifact_bytes(elf)
+        acc = acc + sizes.flash_bytes + sizes.sram_bytes
+    }
+    acc
+}
+
 priv fn dispatch_case(kind: u64, iters: u64, seed: u64) -> u64 needs { std.sys.Clock, tinyblood.monitor.Uploader } {
     if kind == 0 {
         run_board_spec_lookup(iters, seed)
@@ -522,8 +645,16 @@ priv fn dispatch_case(kind: u64, iters: u64, seed: u64) -> u64 needs { std.sys.C
         run_ui_theme_dimmer_tick(iters, seed)
     } else if kind == 6 {
         run_ui_strip_budget_guard(iters, seed)
-    } else {
+    } else if kind == 7 {
         run_pin_electrical_guard_scan(iters, seed)
+    } else if kind == 8 {
+        run_tbb1_crc16_verify(iters, seed)
+    } else if kind == 9 {
+        run_slip_frame_codec(iters, seed)
+    } else if kind == 10 {
+        run_uf2_block_pack(iters, seed)
+    } else {
+        run_elf_section_sizing(iters, seed)
     }
 }
 
@@ -547,5 +678,9 @@ pub fn main() fails { std.sys.IoError } {
         measure_case("ui_theme_dimmer_tick", 200000 / divisor, seed, warmup, samples, 5)?
         measure_case("ui_strip_budget_guard", 50000 / divisor, seed, warmup, samples, 6)?
         measure_case("pin_electrical_guard_scan", 50000 / divisor, seed, warmup, samples, 7)?
+        measure_case("tbb1_crc16_verify", 50000 / divisor, seed, warmup, samples, 8)?
+        measure_case("slip_frame_codec", 30000 / divisor, seed, warmup, samples, 9)?
+        measure_case("uf2_block_pack", 10000 / divisor, seed, warmup, samples, 10)?
+        measure_case("elf_section_sizing", 30000 / divisor, seed, warmup, samples, 11)?
     }
 }

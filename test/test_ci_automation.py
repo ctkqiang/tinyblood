@@ -438,7 +438,7 @@ class TestUnifiedBenchmarkReports(unittest.TestCase):
 
             payload = json.loads(json_path.read_text(encoding="utf-8"))
             self.assertTrue(payload.get("equivalence_verified"))
-            self.assertEqual(len(payload["results"]["c"]), 8)
+            self.assertEqual(len(payload["results"]["c"]), 12)
 
 
 @unittest.skipIf(os.name == "nt" or shutil.which("bash") is None, "POSIX bash unavailable on this host")
@@ -503,6 +503,65 @@ class TestReleaseChannelBranchPolicy(unittest.TestCase):
             beta_on_dev = run_pkg("v0.1.0-beta.1", dev_sha, "dev")
             self.assertEqual(beta_on_dev.returncode, 0, beta_on_dev.stderr)
             self.assertIn("channel=beta prerelease=true", beta_on_dev.stdout)
+
+
+class TestToolingAndBenchmarks(unittest.TestCase):
+    def test_benchmark_baseline_has_twelve_checksum_verified_workloads(self) -> None:
+        baseline_path = ROOT / "benchmark" / "baseline.json"
+        data = json.loads(baseline_path.read_text(encoding="utf-8"))
+        self.assertTrue(data["equivalence_verified"])
+        blood_res = data["results"]["blood"]
+        c_res = data["results"]["c"]
+        py_res = data["results"]["python"]
+        self.assertEqual(len(blood_res), 12)
+        self.assertEqual(set(blood_res.keys()), set(c_res.keys()))
+        self.assertEqual(set(blood_res.keys()), set(py_res.keys()))
+        for name in blood_res:
+            self.assertEqual(blood_res[name]["checksum"], c_res[name]["checksum"], name)
+            self.assertEqual(blood_res[name]["checksum"], py_res[name]["checksum"], name)
+
+    def test_ffi_capability_and_lockfile_gates_pass(self) -> None:
+        ffi = subprocess.run(
+            [sys.executable, str(ROOT / "ci" / "jobs" / "audit_ffi_capabilities.py"), "--mode", "full"],
+            cwd=ROOT,
+            capture_output=True,
+            text=True,
+        )
+        self.assertEqual(ffi.returncode, 0, ffi.stdout + ffi.stderr)
+        self.assertIn("FFI_CAPABILITY_GATE_OK", ffi.stdout)
+
+        locks = subprocess.run(
+            [sys.executable, str(ROOT / "ci" / "jobs" / "verify_lockfiles.py")],
+            cwd=ROOT,
+            capture_output=True,
+            text=True,
+        )
+        self.assertEqual(locks.returncode, 0, locks.stdout + locks.stderr)
+        self.assertIn("LOCKFILE_INTEGRITY_OK", locks.stdout)
+
+    def test_native_cli_verbs_when_binary_present(self) -> None:
+        cli_bin = ROOT / "tinyblood"
+        if not cli_bin.is_file() or not os.access(cli_bin, os.X_OK):
+            self.skipTest("compiled ./tinyblood binary not present")
+        ver = subprocess.run([str(cli_bin), "version"], cwd=ROOT, capture_output=True, text=True)
+        self.assertEqual(ver.returncode, 0, ver.stderr)
+        self.assertIn("tinyblood 0.1.0", ver.stdout)
+
+        hlp = subprocess.run([str(cli_bin), "help", "--locale", "en"], cwd=ROOT, capture_output=True, text=True)
+        self.assertEqual(hlp.returncode, 0, hlp.stderr)
+        self.assertIn("studio", hlp.stdout)
+        self.assertIn("flash", hlp.stdout)
+
+        mon = subprocess.run(
+            [str(cli_bin), "--locale", "en"],
+            input="q\n",
+            cwd=ROOT,
+            capture_output=True,
+            text=True,
+        )
+        self.assertEqual(mon.returncode, 0, mon.stderr)
+        self.assertIn("tinyblood studio", mon.stdout)
+        self.assertIn("Serial monitor stopped", mon.stdout)
 
 
 if __name__ == "__main__":

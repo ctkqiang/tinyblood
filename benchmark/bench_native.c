@@ -775,6 +775,177 @@ static uint64_t run_pin_electrical_guard_scan(uint64_t iters, uint64_t seed) {
     return acc;
 }
 
+static uint16_t crc16_ccitt_c(const uint8_t *data, size_t len) {
+    uint32_t crc = 0xFFFFU;
+    for (size_t i = 0; i < len; i++) {
+        crc ^= ((uint32_t)data[i] << 8U);
+        for (int b = 0; b < 8; b++) {
+            if ((crc & 0x8000U) != 0U) {
+                crc = ((crc << 1U) ^ 0x1021U) & 0xFFFFU;
+            } else {
+                crc = (crc << 1U) & 0xFFFFU;
+            }
+        }
+    }
+    return (uint16_t)crc;
+}
+
+static uint64_t run_tbb1_crc16_verify(uint64_t iters, uint64_t seed) {
+    uint64_t rng = seed % 2147483648ULL;
+    uint64_t acc = 0;
+    uint8_t buf[32];
+    for (uint64_t i = 0; i < iters; i++) {
+        for (size_t k = 0; k < 32; k++) {
+            rng = next_rand(rng);
+            buf[k] = (uint8_t)(rng % 256ULL);
+        }
+        acc += (uint64_t)crc16_ccitt_c(buf, 32) + 32ULL;
+    }
+    BLACKHOLE = acc;
+    return acc;
+}
+
+static uint64_t run_slip_frame_codec(uint64_t iters, uint64_t seed) {
+    uint64_t rng = seed % 2147483648ULL;
+    uint64_t acc = 0;
+    uint8_t pkt[24];
+    uint8_t enc[64];
+    uint8_t dec[64];
+    for (uint64_t i = 0; i < iters; i++) {
+        for (size_t k = 0; k < 24; k++) {
+            rng = next_rand(rng);
+            uint64_t r = rng % 16ULL;
+            if (r == 0ULL) pkt[k] = 192U;
+            else if (r == 1ULL) pkt[k] = 219U;
+            else if (r == 2ULL) pkt[k] = 220U;
+            else if (r == 3ULL) pkt[k] = 221U;
+            else pkt[k] = (uint8_t)(rng % 256ULL);
+        }
+        size_t elen = 0;
+        enc[elen++] = 192U;
+        for (size_t k = 0; k < 24; k++) {
+            if (pkt[k] == 192U) {
+                enc[elen++] = 219U;
+                enc[elen++] = 220U;
+            } else if (pkt[k] == 219U) {
+                enc[elen++] = 219U;
+                enc[elen++] = 221U;
+            } else {
+                enc[elen++] = pkt[k];
+            }
+        }
+        enc[elen++] = 192U;
+        size_t dlen = 0;
+        int esc = 0;
+        for (size_t k = 1; k + 1 < elen; k++) {
+            uint8_t b = enc[k];
+            if (esc) {
+                dec[dlen++] = (b == 220U) ? 192U : 219U;
+                esc = 0;
+            } else if (b == 219U) {
+                esc = 1;
+            } else {
+                dec[dlen++] = b;
+            }
+        }
+        uint64_t sum = 0;
+        for (size_t j = 0; j < dlen; j++) sum += dec[j];
+        acc += (uint64_t)elen + (uint64_t)dlen + sum;
+    }
+    BLACKHOLE = acc;
+    return acc;
+}
+
+static void put_u32_le_c(uint8_t *dst, uint32_t v) {
+    dst[0] = (uint8_t)(v & 0xFFU);
+    dst[1] = (uint8_t)((v >> 8U) & 0xFFU);
+    dst[2] = (uint8_t)((v >> 16U) & 0xFFU);
+    dst[3] = (uint8_t)((v >> 24U) & 0xFFU);
+}
+
+static uint64_t run_uf2_block_pack(uint64_t iters, uint64_t seed) {
+    uint64_t rng = seed % 2147483648ULL;
+    uint64_t acc = 0;
+    uint8_t raw[280];
+    uint8_t uf2[1024];
+    for (uint64_t i = 0; i < iters; i++) {
+        for (size_t k = 0; k < 280; k++) {
+            rng = next_rand(rng);
+            raw[k] = (uint8_t)(rng % 256ULL);
+        }
+        uint32_t base_addr = (uint32_t)(268435456ULL + ((i % 16ULL) * 4096ULL));
+        memset(uf2, 0, sizeof(uf2));
+        for (uint32_t blk = 0; blk < 2U; blk++) {
+            uint8_t *p = uf2 + ((size_t)blk * 512U);
+            size_t start = (size_t)blk * 256U;
+            size_t chunk = (start + 256U <= 280U) ? 256U : (280U - start);
+            put_u32_le_c(p + 0, 171066965U);
+            put_u32_le_c(p + 4, 2656915799U);
+            put_u32_le_c(p + 8, 8192U);
+            put_u32_le_c(p + 12, base_addr + (uint32_t)start);
+            put_u32_le_c(p + 16, 256U);
+            put_u32_le_c(p + 20, blk);
+            put_u32_le_c(p + 24, 2U);
+            put_u32_le_c(p + 28, 3834380950U);
+            memcpy(p + 32, raw + start, chunk);
+            put_u32_le_c(p + 508, 179400496U);
+        }
+        acc += 1024ULL + uf2[0] + uf2[12] + uf2[20] + uf2[24] + uf2[32] + uf2[511] + uf2[544];
+    }
+    BLACKHOLE = acc;
+    return acc;
+}
+
+static uint32_t read_u32_le_c(const uint8_t *p) {
+    return (uint32_t)p[0] | ((uint32_t)p[1] << 8U) | ((uint32_t)p[2] << 16U) | ((uint32_t)p[3] << 24U);
+}
+
+static uint64_t run_elf_section_sizing(uint64_t iters, uint64_t seed) {
+    uint64_t rng = seed % 2147483648ULL;
+    uint64_t acc = 0;
+    uint8_t elf[172];
+    memset(elf, 0, sizeof(elf));
+    elf[0] = 127; elf[1] = 69; elf[2] = 76; elf[3] = 70; elf[4] = 1; elf[5] = 1;
+    elf[32] = 52; elf[46] = 40; elf[48] = 3;
+    elf[56] = 1; elf[60] = 6;
+    elf[96] = 1; elf[100] = 3;
+    elf[136] = 8; elf[140] = 3;
+    for (uint64_t i = 0; i < iters; i++) {
+        rng = next_rand(rng);
+        put_u32_le_c(elf + 72, (uint32_t)(1024ULL + (rng % 65536ULL)));
+        rng = next_rand(rng);
+        put_u32_le_c(elf + 112, (uint32_t)(64ULL + (rng % 4096ULL)));
+        rng = next_rand(rng);
+        put_u32_le_c(elf + 152, (uint32_t)(128ULL + (rng % 8192ULL)));
+        uint64_t flash_total = 0;
+        uint64_t sram_total = 0;
+        uint32_t shoff = read_u32_le_c(elf + 32);
+        uint32_t shentsize = (uint32_t)elf[46] | ((uint32_t)elf[47] << 8U);
+        uint32_t shnum = (uint32_t)elf[48] | ((uint32_t)elf[49] << 8U);
+        for (uint32_t idx = 0; idx < shnum; idx++) {
+            uint32_t base = shoff + (idx * shentsize);
+            uint32_t sh_type = read_u32_le_c(elf + base + 4);
+            uint32_t sh_flags = read_u32_le_c(elf + base + 8);
+            uint32_t sh_size = read_u32_le_c(elf + base + 20);
+            int is_alloc = ((sh_flags / 2U) % 2U) == 1U;
+            int is_write = (sh_flags % 2U) == 1U;
+            if (is_alloc && sh_size > 0U) {
+                if (sh_type == 8U) {
+                    sram_total += sh_size;
+                } else if (is_write) {
+                    flash_total += sh_size;
+                    sram_total += sh_size;
+                } else {
+                    flash_total += sh_size;
+                }
+            }
+        }
+        acc += flash_total + sram_total;
+    }
+    BLACKHOLE = acc;
+    return acc;
+}
+
 static uint64_t dispatch_case(int kind, uint64_t iters, uint64_t seed) {
     if (kind == 0) return run_board_spec_lookup(iters, seed);
     if (kind == 1) return run_budget_guard_check(iters, seed);
@@ -783,7 +954,11 @@ static uint64_t dispatch_case(int kind, uint64_t iters, uint64_t seed) {
     if (kind == 4) return run_session_event_pipeline(iters, seed);
     if (kind == 5) return run_ui_theme_dimmer_tick(iters, seed);
     if (kind == 6) return run_ui_strip_budget_guard(iters, seed);
-    return run_pin_electrical_guard_scan(iters, seed);
+    if (kind == 7) return run_pin_electrical_guard_scan(iters, seed);
+    if (kind == 8) return run_tbb1_crc16_verify(iters, seed);
+    if (kind == 9) return run_slip_frame_codec(iters, seed);
+    if (kind == 10) return run_uf2_block_pack(iters, seed);
+    return run_elf_section_sizing(iters, seed);
 }
 
 static void measure_case(const char *name, uint64_t iters, uint64_t seed, uint64_t warmup, uint64_t samples, int kind) {
@@ -818,5 +993,9 @@ int main(int argc, char **argv) {
     measure_case("ui_theme_dimmer_tick", 200000ULL / divisor, seed, warmup, samples, 5);
     measure_case("ui_strip_budget_guard", 50000ULL / divisor, seed, warmup, samples, 6);
     measure_case("pin_electrical_guard_scan", 50000ULL / divisor, seed, warmup, samples, 7);
+    measure_case("tbb1_crc16_verify", 50000ULL / divisor, seed, warmup, samples, 8);
+    measure_case("slip_frame_codec", 30000ULL / divisor, seed, warmup, samples, 9);
+    measure_case("uf2_block_pack", 10000ULL / divisor, seed, warmup, samples, 10);
+    measure_case("elf_section_sizing", 30000ULL / divisor, seed, warmup, samples, 11);
     return 0;
 }

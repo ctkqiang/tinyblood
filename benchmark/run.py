@@ -24,6 +24,10 @@ CASE_ORDER = (
     "ui_theme_dimmer_tick",
     "ui_strip_budget_guard",
     "pin_electrical_guard_scan",
+    "tbb1_crc16_verify",
+    "slip_frame_codec",
+    "uf2_block_pack",
+    "elf_section_sizing",
 )
 
 CASE_LABELS = {
@@ -36,6 +40,10 @@ CASE_LABELS = {
         "ui_theme_dimmer_tick": "UI 主题迟滞与调暗步进",
         "ui_strip_budget_guard": "UI 16行条带内存守卫",
         "pin_electrical_guard_scan": "全板引脚电气冲突扫描",
+        "tbb1_crc16_verify": "TBB1 字节码 CRC16 校验",
+        "slip_frame_codec": "ESP SLIP 帧编解码往返",
+        "uf2_block_pack": "RP2040 512B UF2 打包",
+        "elf_section_sizing": "ELF32 节头容量剖析",
     },
     "en": {
         "board_spec_lookup": "Board Spec & Snapshot",
@@ -46,6 +54,10 @@ CASE_LABELS = {
         "ui_theme_dimmer_tick": "UI Theme & Dimmer Tick",
         "ui_strip_budget_guard": "UI Strip Budget Guard",
         "pin_electrical_guard_scan": "Pin Electrical Guard",
+        "tbb1_crc16_verify": "TBB1 CRC16-CCITT Verify",
+        "slip_frame_codec": "ESP SLIP Frame Codec",
+        "uf2_block_pack": "UF2 512B Block Packer",
+        "elf_section_sizing": "ELF32 Section Sizing",
     },
 }
 

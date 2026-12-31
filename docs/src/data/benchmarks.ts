@@ -118,6 +118,34 @@ export const BENCHMARK_CASES: BenchmarkCaseMeta[] = [
     scopeZh: "联合检测过压、max_current_ma 过流、ESP32 GPIO34–39 仅输入脚与模式冲突",
     scopeEn: "Over-voltage, max_current_ma over-current, ESP32 GPIO34–39 & conflict checks",
   },
+  {
+    id: "tbb1_crc16_verify",
+    labelZh: "TBB1 字节码 CRC16 校验",
+    labelEn: "TBB1 CRC16-CCITT Verify",
+    scopeZh: "对 32B 片上字节码载荷执行 CRC16-CCITT (多项式 0x1021) 逐位完整性验证",
+    scopeEn: "Bit-level CRC16-CCITT (poly 0x1021) integrity verification over 32B TBB1 frames",
+  },
+  {
+    id: "slip_frame_codec",
+    labelZh: "ESP SLIP 帧编解码往返",
+    labelEn: "ESP SLIP Frame Codec",
+    scopeZh: "对含 0xC0/0xDB/0xDC/0xDD 转义字节的 24B 报文执行原生 SLIP 编解码往返",
+    scopeEn: "Native USB EspSlip encode/decode round-trip over 24B frames with escape bytes",
+  },
+  {
+    id: "uf2_block_pack",
+    labelZh: "RP2040 512B UF2 打包",
+    labelEn: "UF2 512B Block Packer",
+    scopeZh: "将 280B 固件切片打包为 2 块 512B UF2 镜像（含魔数头、块序号与家族 ID）",
+    scopeEn: "Pack 280B firmware payload into dual 512B UF2 blocks with magic headers & family ID",
+  },
+  {
+    id: "elf_section_sizing",
+    labelZh: "ELF32 节头容量剖析",
+    labelEn: "ELF32 Section Sizing",
+    scopeZh: "零外部依赖解析 ELF32 .text/.data/.bss 节头并计算烧录前 Flash/SRAM 占用",
+    scopeEn: "Zero-dependency ELF32 .text/.data/.bss header parser for pre-flash sizing",
+  },
 ];
 
 export const VERIFIED_EVIDENCE_CLAIMS: EvidenceClaim[] = [

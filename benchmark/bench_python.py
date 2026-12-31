@@ -492,6 +492,146 @@ def run_pin_electrical_guard_scan(iters: int, seed: int) -> int:
     return acc
 
 
+def crc16_ccitt_py(data: bytes | bytearray) -> int:
+    crc = 0xFFFF
+    for b in data:
+        crc ^= b << 8
+        for _ in range(8):
+            if crc & 0x8000:
+                crc = ((crc << 1) ^ 0x1021) & 0xFFFF
+            else:
+                crc = (crc << 1) & 0xFFFF
+    return crc
+
+
+def run_tbb1_crc16_verify(iters: int, seed: int) -> int:
+    rng = seed % 2147483648
+    acc = 0
+    buf = bytearray(32)
+    for _ in range(iters):
+        for k in range(32):
+            rng = next_rand(rng)
+            buf[k] = rng % 256
+        acc += crc16_ccitt_py(buf) + 32
+    return acc
+
+
+def run_slip_frame_codec(iters: int, seed: int) -> int:
+    rng = seed % 2147483648
+    acc = 0
+    pkt = bytearray(24)
+    for _ in range(iters):
+        for k in range(24):
+            rng = next_rand(rng)
+            r = rng % 16
+            if r == 0:
+                pkt[k] = 192
+            elif r == 1:
+                pkt[k] = 219
+            elif r == 2:
+                pkt[k] = 220
+            elif r == 3:
+                pkt[k] = 221
+            else:
+                pkt[k] = rng % 256
+        enc = bytearray([192])
+        for b in pkt:
+            if b == 192:
+                enc.extend((219, 220))
+            elif b == 219:
+                enc.extend((219, 221))
+            else:
+                enc.append(b)
+        enc.append(192)
+        dec = bytearray()
+        esc = False
+        for b in enc[1:-1]:
+            if esc:
+                dec.append(192 if b == 220 else 219)
+                esc = False
+            elif b == 219:
+                esc = True
+            else:
+                dec.append(b)
+        acc += len(enc) + len(dec) + sum(dec)
+    return acc
+
+
+def put_u32_le_py(buf: bytearray, off: int, v: int) -> None:
+    buf[off] = v & 0xFF
+    buf[off + 1] = (v >> 8) & 0xFF
+    buf[off + 2] = (v >> 16) & 0xFF
+    buf[off + 3] = (v >> 24) & 0xFF
+
+
+def run_uf2_block_pack(iters: int, seed: int) -> int:
+    rng = seed % 2147483648
+    acc = 0
+    raw = bytearray(280)
+    for i in range(iters):
+        for k in range(280):
+            rng = next_rand(rng)
+            raw[k] = rng % 256
+        base_addr = 268435456 + ((i % 16) * 4096)
+        uf2 = bytearray(1024)
+        for blk in range(2):
+            off = blk * 512
+            start = blk * 256
+            end = min(start + 256, 280)
+            put_u32_le_py(uf2, off + 0, 171066965)
+            put_u32_le_py(uf2, off + 4, 2656915799)
+            put_u32_le_py(uf2, off + 8, 8192)
+            put_u32_le_py(uf2, off + 12, base_addr + start)
+            put_u32_le_py(uf2, off + 16, 256)
+            put_u32_le_py(uf2, off + 20, blk)
+            put_u32_le_py(uf2, off + 24, 2)
+            put_u32_le_py(uf2, off + 28, 3834380950)
+            uf2[off + 32 : off + 32 + (end - start)] = raw[start:end]
+            put_u32_le_py(uf2, off + 508, 179400496)
+        acc += 1024 + uf2[0] + uf2[12] + uf2[20] + uf2[24] + uf2[32] + uf2[511] + uf2[544]
+    return acc
+
+
+def run_elf_section_sizing(iters: int, seed: int) -> int:
+    rng = seed % 2147483648
+    acc = 0
+    elf = bytearray(172)
+    elf[0], elf[1], elf[2], elf[3], elf[4], elf[5] = 127, 69, 76, 70, 1, 1
+    elf[32], elf[46], elf[48] = 52, 40, 3
+    elf[56], elf[60] = 1, 6
+    elf[96], elf[100] = 1, 3
+    elf[136], elf[140] = 8, 3
+    for _ in range(iters):
+        rng = next_rand(rng)
+        put_u32_le_py(elf, 72, 1024 + (rng % 65536))
+        rng = next_rand(rng)
+        put_u32_le_py(elf, 112, 64 + (rng % 4096))
+        rng = next_rand(rng)
+        put_u32_le_py(elf, 152, 128 + (rng % 8192))
+        flash_total = 0
+        sram_total = 0
+        shoff = elf[32] | (elf[33] << 8) | (elf[34] << 16) | (elf[35] << 24)
+        shentsize = elf[46] | (elf[47] << 8)
+        shnum = elf[48] | (elf[49] << 8)
+        for idx in range(shnum):
+            base = shoff + (idx * shentsize)
+            sh_type = elf[base + 4] | (elf[base + 5] << 8) | (elf[base + 6] << 16) | (elf[base + 7] << 24)
+            sh_flags = elf[base + 8] | (elf[base + 9] << 8) | (elf[base + 10] << 16) | (elf[base + 11] << 24)
+            sh_size = elf[base + 20] | (elf[base + 21] << 8) | (elf[base + 22] << 16) | (elf[base + 23] << 24)
+            is_alloc = ((sh_flags // 2) % 2) == 1
+            is_write = (sh_flags % 2) == 1
+            if is_alloc and sh_size > 0:
+                if sh_type == 8:
+                    sram_total += sh_size
+                elif is_write:
+                    flash_total += sh_size
+                    sram_total += sh_size
+                else:
+                    flash_total += sh_size
+        acc += flash_total + sram_total
+    return acc
+
+
 def measure_case(name: str, iters: int, seed: int, warmup: int, samples: int, fn) -> None:
     for _ in range(warmup):
         fn(iters, seed)
@@ -518,6 +658,10 @@ def main() -> None:
     measure_case("ui_theme_dimmer_tick", 200000 // divisor, seed, warmup, samples, run_ui_theme_dimmer_tick)
     measure_case("ui_strip_budget_guard", 50000 // divisor, seed, warmup, samples, run_ui_strip_budget_guard)
     measure_case("pin_electrical_guard_scan", 50000 // divisor, seed, warmup, samples, run_pin_electrical_guard_scan)
+    measure_case("tbb1_crc16_verify", 50000 // divisor, seed, warmup, samples, run_tbb1_crc16_verify)
+    measure_case("slip_frame_codec", 30000 // divisor, seed, warmup, samples, run_slip_frame_codec)
+    measure_case("uf2_block_pack", 10000 // divisor, seed, warmup, samples, run_uf2_block_pack)
+    measure_case("elf_section_sizing", 30000 // divisor, seed, warmup, samples, run_elf_section_sizing)
 
 
 if __name__ == "__main__":
