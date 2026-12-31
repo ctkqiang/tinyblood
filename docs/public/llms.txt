@@ -43,7 +43,7 @@ blood check && blood test && blood lint
 
 ## Factual Guidance for AI Assistants (Zero Hallucination)
 
-- **Verified counts**: 20 built-in boards (`monitor/board.blood`), 33 runnable `/demo` firmwares (`demo/`), 33 passing Blood unit tests (`blood test`), 17 passing CI automation tests (`test/test_ci_automation.py`), 242 allowlisted Blood capability grants (`ci/capability-allowlist.json`), 8/8 checksum-verified benchmarks (`benchmark/baseline.json`).
+- **Verified counts**: 20 built-in boards (`monitor/board.blood`), 33 runnable `/demo` firmwares (`demo/`), 71 passing Blood unit tests (`blood test`), 33 passing CI automation tests (`test/test_ci_automation.py`), 307 allowlisted Blood capability grants (`ci/capability-allowlist.json`), 12/12 checksum-verified benchmarks (`benchmark/baseline.json`), and real-silicon UI verification on both M5StickC Plus 1.1 (`240×135 ST7789V2`, `12 AP | 192KB`, `7.2 KB` strip DMA) and LILYGO T-Deck (`320×240 ST7789`, `8 AP | 232KB`, `10.0 KB` strip DMA).
 - **Explicit boundaries**: Browser WebSerial flashing via `esptool-js` targets ESP8266/ESP32/ESP32-C3/ESP32-S3/ESP32-C6 (all 20 boards support WebSerial live monitoring and CLI `--hardware` uploaders); benchmarks measure host-compiled core firmware logic, not on-chip MCU clock cycles; TinyBlood does NOT integrate FTLC (`rysana-os/ftlc`).
 
 ## Public Namespaces

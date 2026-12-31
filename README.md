@@ -63,25 +63,25 @@
 
 <table>
   <tr>
-    <td width="54%" valign="top">
+    <td width="50%" valign="top">
       <img src="./docs/public/images/m5stickc-plus-live-demo.jpg" width="100%" alt="M5StickC Plus 1.1 real hardware running TinyBlood 240x135 ST7789V2 WiFi Analyzer UI" />
-      <p align="center"><sub><strong>Real bench capture:</strong> M5StickC Plus 1.1 (<code>ESP32-PICO 4 MB</code> · <code>1.14" 240×135 ST7789V2</code> · <code>AXP192</code>) running TinyBlood's live 2.4 GHz WiFi Analyzer UI — flashed directly from our browser WebSerial Flasher.</sub></p>
+      <p align="center"><sub><strong>M5StickC Plus 1.1:</strong> <code>ESP32-PICO 4 MB</code> · <code>1.14" 240×135 ST7789V2</code> · <code>AXP192</code> running TinyBlood's live 2.4 GHz WiFi Analyzer UI (<code>12 AP | 192KB</code>), flashed via WebSerial.</sub></p>
     </td>
-    <td width="46%" valign="top">
-      <img src="./docs/public/images/hero-workbench.jpg" width="100%" alt="TinyBlood embedded workbench across ESP32, Arduino, STM32, and RP2040" />
-      <p align="center"><sub><strong>Unified multi-MCU bench workflow:</strong> Single Blood toolkit covering AVR, Xtensa, RISC-V 32, and ARM Cortex-M targets with live pin/voltage telemetry and deterministic offline simulation.</sub></p>
+    <td width="50%" valign="top">
+      <img src="./docs/public/images/lilygo-tdeck-live-demo.jpg" width="100%" alt="LILYGO T-Deck real hardware running TinyBlood 320x240 ST7789 WiFi Analyzer UI" />
+      <p align="center"><sub><strong>LILYGO T-Deck:</strong> <code>ESP32-S3 16 MB</code> · <code>2.8" 320×240 ST7789</code> · QWERTY + trackball running TinyBlood's live 2.4 GHz WiFi Analyzer UI (<code>8 AP | 232KB</code>), flashed via WebSerial.</sub></p>
     </td>
   </tr>
 </table>
 
-| Measured Real-Silicon Proof Point | Verified Bench Value |
-|---|---|
-| **Physical Hardware Verified** | M5StickC Plus 1.1 (`ESP32-PICO`, FTDI `0x0403:0x6001`, AXP192 PMIC on I2C `0x34`) |
-| **Live RF & Heap Telemetry** | Active 2.4 GHz AP scan (`12 AP \| 192KB` free heap), mixed-case SSIDs, channel/security tags, real-time RSSI bars |
-| **Display Pipeline Calibration** | `240×135` ST7789V2 via `SPI2_HOST @ 20 MHz`, landscape `MADCTL=0x60`, GRAM gap `+40/+53`, custom porch/VCOM/gamma |
-| **DMA Strip-Buffer Footprint** | **7.2 KB** (`240 × 15 × 2 B`) vs. `64.8 KB` full RGB565 framebuffer — **88.9% internal DMA SRAM saved** |
-| **Tear-Free ISR Synchronization** | Dual `MALLOC_CAP_DMA` ping-pong strip buffers + `on_color_trans_done` (`xSemaphoreGiveFromISR`, zero `malloc` in ISR) |
-| **Firmware Supply Integrity** | Content-hashed firmware builds verified via SHA-256 before flashing |
+| Measured Real-Silicon Proof Point | M5StickC Plus 1.1 (`ESP32-PICO`) | LILYGO T-Deck (`ESP32-S3`) |
+|---|---|---|
+| **Physical Hardware Verified** | `ESP32-PICO 4 MB` · FTDI `0x0403:0x6001` · `AXP192` PMIC (`I2C 0x34`) | `ESP32-S3 16 MB` · Native USB-JTAG `0x303A:0x1001` · QWERTY + Trackball |
+| **Live RF & Heap Telemetry** | Active 2.4 GHz AP scan (`12 AP \| 192KB` free heap), RSSI bars & tags | Active 2.4 GHz AP scan (`8 AP \| 232KB` free heap), RSSI bars & tags |
+| **Display Pipeline Calibration** | `240×135` ST7789V2 · `SPI2_HOST @ 20 MHz`, `MADCTL=0x60`, gap `+40/+53` | `320×240` ST7789 · `SPI2_HOST @ 40 MHz`, `GPIO10` power + `GPIO42` backlight |
+| **DMA Strip-Buffer Footprint** | **7.2 KB** (`240 × 15 × 2 B`) vs. `64.8 KB` full frame — **88.9% saved** | **10.0 KB** (`320 × 16 × 2 B`) vs. `153.6 KB` full frame — **93.3% saved** |
+| **Tear-Free ISR Synchronization** | Dual `MALLOC_CAP_DMA` ping-pong strip buffers + `on_color_trans_done` (`xSemaphoreGiveFromISR`, zero `malloc` in ISR) | Dual `MALLOC_CAP_DMA` ping-pong strip buffers + `on_color_trans_done` (`xSemaphoreGiveFromISR`, zero `malloc` in ISR) |
+| **Firmware Supply Integrity** | Content-hashed firmware builds verified via SHA-256 before flashing | Content-hashed firmware builds verified via SHA-256 before flashing |
 
 ---
 

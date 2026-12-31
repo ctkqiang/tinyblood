@@ -63,25 +63,25 @@
 
 <table>
   <tr>
-    <td width="54%" valign="top">
+    <td width="50%" valign="top">
       <img src="./docs/public/images/m5stickc-plus-live-demo.jpg" width="100%" alt="M5StickC Plus 1.1 真机运行 TinyBlood 240x135 ST7789V2 WiFi 分析器 UI 实拍" />
-      <p align="center"><sub><strong>真实硬件实拍：</strong>M5StickC Plus 1.1（<code>ESP32-PICO 4 MB</code> · <code>1.14 寸 240×135 ST7789V2</code> · <code>AXP192</code>）经由本页浏览器 WebSerial 烧录器一键直刷，实机运行 2.4 GHz WiFi 频谱分析器 UI。</sub></p>
+      <p align="center"><sub><strong>M5StickC Plus 1.1：</strong><code>ESP32-PICO 4 MB</code> · <code>1.14 寸 240×135 ST7789V2</code> · <code>AXP192</code>，经由 WebSerial 直刷实机运行 2.4 GHz WiFi 分析器 UI（<code>12 AP | 192KB</code>）。</sub></p>
     </td>
-    <td width="46%" valign="top">
-      <img src="./docs/public/images/hero-workbench.jpg" width="100%" alt="面向 ESP32、Arduino、STM32 与 RP2040 的 TinyBlood 嵌入式工作台" />
-      <p align="center"><sub><strong>跨架构统一硬件工作流：</strong>一套 Blood 工具包覆盖 AVR、Xtensa、RISC-V 32 与 ARM Cortex-M，兼顾真实实验台遥测与免硬件确定性仿真测试。</sub></p>
+    <td width="50%" valign="top">
+      <img src="./docs/public/images/lilygo-tdeck-live-demo.jpg" width="100%" alt="LILYGO T-Deck 真机运行 TinyBlood 320x240 ST7789 WiFi 分析器 UI 实拍" />
+      <p align="center"><sub><strong>LILYGO T-Deck：</strong><code>ESP32-S3 16 MB</code> · <code>2.8 寸 320×240 ST7789</code> · QWERTY 键盘与轨迹球，经由 WebSerial 直刷实机运行 2.4 GHz WiFi 分析器 UI（<code>8 AP | 232KB</code>）。</sub></p>
     </td>
   </tr>
 </table>
 
-| 真机实测验证项 | 实测硬件数据 |
-|---|---|
-| **实测物理开发板** | M5StickC Plus 1.1（`ESP32-PICO`，FTDI `0x0403:0x6001`，AXP192 电源芯片 I2C `0x34`） |
-| **实时射频与堆内存** | 2.4 GHz 主动热点扫描（`12 AP \| 192KB` 空闲堆），支持大小写 SSID、信道/加密标识与实时 RSSI 信号条 |
-| **显示管线硬件校准** | `240×135` ST7789V2（`SPI2_HOST @ 20 MHz`），横屏 `MADCTL=0x60`、显存偏移 `+40/+53`、原厂 Porch/VCOM/Gamma |
-| **DMA 条带显存开销** | **7.2 KB**（`240 × 15 × 2 B`）对比全帧 RGB565 `64.8 KB` —— **节省 88.9% 内部 DMA SRAM** |
-| **零撕裂 ISR 同步** | 双 `MALLOC_CAP_DMA` 乒乓条带缓冲 + `on_color_trans_done`（`xSemaphoreGiveFromISR`，中断内零 `malloc`） |
-| **固件供应链完整性** | 内容哈希固件产物，写入芯片前强制执行 SHA-256 摘要校验 |
+| 真机实测验证项 | M5StickC Plus 1.1（`ESP32-PICO`） | LILYGO T-Deck（`ESP32-S3`） |
+|---|---|---|
+| **实测物理开发板** | `ESP32-PICO 4 MB` · FTDI `0x0403:0x6001` · `AXP192`（`I2C 0x34`） | `ESP32-S3 16 MB` · 原生 USB-JTAG `0x303A:0x1001` · QWERTY 与轨迹球 |
+| **实时射频与堆内存** | 2.4 GHz 主动热点扫描（`12 AP \| 192KB` 空闲堆）、RSSI 条与信道标识 | 2.4 GHz 主动热点扫描（`8 AP \| 232KB` 空闲堆）、RSSI 条与信道标识 |
+| **显示管线硬件校准** | `240×135` ST7789V2 · `SPI2_HOST @ 20 MHz`，`MADCTL=0x60`，偏移 `+40/+53` | `320×240` ST7789 · `SPI2_HOST @ 40 MHz`，`GPIO10` 电源与 `GPIO42` 背光 |
+| **DMA 条带显存开销** | **7.2 KB**（`240 × 15 × 2 B`）对比全帧 `64.8 KB` —— **节省 88.9%** | **10.0 KB**（`320 × 16 × 2 B`）对比全帧 `153.6 KB` —— **节省 93.3%** |
+| **零撕裂 ISR 同步** | 双 `MALLOC_CAP_DMA` 乒乓条带缓冲 + `on_color_trans_done`（`xSemaphoreGiveFromISR`，中断内零 `malloc`） | 双 `MALLOC_CAP_DMA` 乒乓条带缓冲 + `on_color_trans_done`（`xSemaphoreGiveFromISR`，中断内零 `malloc`） |
+| **固件供应链完整性** | 内容哈希固件产物，写入芯片前强制执行 SHA-256 摘要校验 | 内容哈希固件产物，写入芯片前强制执行 SHA-256 摘要校验 |
 
 ---
 

@@ -170,6 +170,33 @@ export const FEATURE_SPOTLIGHTS: FeatureSpotlight[] = [
     ctaEn: "Flash This Demo Now",
   },
   {
+    id: "lilygo-tdeck-verified",
+    eyebrowZh: "真机实测验证 · LILYGO T-DECK (ESP32-S3 · ST7789)",
+    eyebrowEn: "VERIFIED ON REAL HARDWARE · LILYGO T-DECK (ESP32-S3 · ST7789)",
+    titleZh: "真机满屏点亮：LILYGO T-Deck 320×240 WiFi 频谱扫描器 UI 实拍",
+    titleEn: "Tested on Real Silicon: 320×240 WiFi Analyzer UI on LILYGO T-Deck",
+    descZh:
+      "在 LILYGO T-Deck（ESP32-S3 16 MB + 2.8 寸 320×240 ST7789 + QWERTY 键盘与轨迹球）真机上经由本页 WebSerial 一键直刷运行。固件通过 GPIO10 外设电源使能与 GPIO42 背光控制，在 40 MHz SPI2 DMA 上以仅 10.0 KB 16 行条带缓冲驱动满屏实时扫描（8 AP | 232KB 空闲堆）。",
+    descEn:
+      "Flashed directly from our browser WebSerial flasher onto a real LILYGO T-Deck (ESP32-S3 16 MB + 2.8-inch 320×240 ST7789 + QWERTY keyboard and trackball). Power-gated via GPIO10 and backlit on GPIO42, dual 16-line DMA strip buffers drive tear-free live 2.4 GHz scanning (8 AP | 232KB free heap) at 40 MHz SPI in just 10.0 KB of strip SRAM.",
+    bulletsZh: [
+      "实时扫描 2.4GHz 热点并满屏渲染多行 SSID、信道、加密标签、RSSI (-dBm) 信号条与 232KB 空闲堆",
+      "320×16×2 B = 10.0 KB 双 DMA 条带缓冲相比 153.6 KB 全帧 RGB565 节省 93.3% 内部 SRAM",
+      "原生识别 ESP32-S3 USB-JTAG（0x303A:0x1001），烧录前自动校验 SHA-256 完整性摘要",
+    ],
+    bulletsEn: [
+      "Live 2.4GHz AP scanning displaying multi-row SSIDs, channels, security tags, RSSI (-dBm) bars, and 232KB free heap",
+      "Dual 320×16×2 B (10.0 KB) DMA strip buffers save 93.3% internal SRAM compared to a 153.6 KB full RGB565 frame",
+      "Native ESP32-S3 USB-JTAG detection (0x303A:0x1001) with automatic SHA-256 verification before flashing",
+    ],
+    image: "./images/lilygo-tdeck-live-demo.jpg",
+    imageAltZh: "LILYGO T-Deck 真机运行 TinyBlood 320x240 ST7789 WiFi 分析器 UI 实拍照片",
+    imageAltEn: "Real LILYGO T-Deck hardware running TinyBlood 320x240 ST7789 WiFi Analyzer UI",
+    ctaHref: "#flasher",
+    ctaZh: "一键烧录 T-Deck 固件",
+    ctaEn: "Flash T-Deck Demo",
+  },
+  {
     id: "pure-blood-studio",
     eyebrowZh: "纯 BLOOD 本地硬件工作台 · TINYBLOOD STUDIO",
     eyebrowEn: "PURE-BLOOD LOCALHOST WORKBENCH · TINYBLOOD STUDIO",
@@ -298,12 +325,12 @@ export const FAQ_ITEMS: FaqItem[] = [
     pointsZh: [
       "架构清晰诚实：将固件核心、内存/电气守卫与屏幕 UI 布局放在主机可确定性验证的纯 Blood 层，并通过极薄的原生 C11 / ESP-IDF 硬件边界对接真实外设与串口。",
       "覆盖 20 款主流芯片：Arduino（Uno/Mega/Nano/Leonardo/Due/Uno R4/MKR 1010）、ESP32/S3/C3/C6/ESP8266、Raspberry Pi Pico / Pico W、STM32F103/F411、Adafruit Feather、Teensy 4.1 与 ATtiny85。",
-      "可复现数据背书：全部 8 项多语言基准通过 Blood/C11/Python 逐位 64 位 Checksum 校验（benchmark/baseline.json），51 项 Blood 单元测试全部通过，且已在真实 M5StickC Plus 1.1 硬件上跑通验证。",
+      "可复现数据背书：全部 12 项多语言基准通过 Blood/C11/Python 逐位 64 位 Checksum 校验（benchmark/baseline.json），71 项 Blood 单元测试全部通过，且已在 M5StickC Plus 1.1 与 LILYGO T-Deck 两款真实硬件上跑通验证。",
     ],
     pointsEn: [
       "Honest architecture: keeps the firmware core, ELF/BIN & electrical guards, and screen UI layout host-verifiable in pure Blood over a strictly thin native C11 / ESP-IDF hardware seam.",
       "20 built-in microcontrollers: Arduino (Uno/Mega/Nano/Leonardo/Due/Uno R4/MKR 1010), ESP32/S3/C3/C6/ESP8266, Raspberry Pi Pico/Pico W, STM32F103/F411, Adafruit Feather, Teensy 4.1, and ATtiny85.",
-      "Verifiable evidence: 8/8 bit-for-bit checksum-verified Blood vs. C11 vs. Python benchmarks (benchmark/baseline.json), 51 passing Blood unit tests, and real-silicon verification on M5StickC Plus 1.1.",
+      "Verifiable evidence: 12/12 bit-for-bit checksum-verified Blood vs. C11 vs. Python benchmarks (benchmark/baseline.json), 71 passing Blood unit tests, and real-silicon verification on both M5StickC Plus 1.1 and LILYGO T-Deck.",
     ],
   },
   OPEN_SOURCE_STANCE_FAQ,
@@ -412,8 +439,8 @@ export const FAQ_ITEMS: FaqItem[] = [
     badgeEn: "Display Bus · SPI & DMA",
     qZh: "如何在仅数 KB 显存下驱动 240×135 或 320×240 RGB565 SPI 屏幕，并彻底避免 DMA 刷屏横纹撕裂？",
     qEn: "How do you drive a 240×135 or 320×240 RGB565 SPI TFT in a few kilobytes of RAM without DMA scanline tearing?",
-    aZh: "传统全帧 RGB565 缓冲在 240×135 下要吃掉 64.8 KB、在 320×240 下要吃掉 153.6 KB 内部 DMA SRAM，极易挤爆 ESP32 的 Wi-Fi/BLE 堆空间。我们在 M5StickC Plus 1.1 真机上验证通过的方案是“双 DMA 条带缓冲 + ISR 完成信号量同步”。",
-    aEn: "A full RGB565 framebuffer consumes 64.8 KB at 240×135 or 153.6 KB at 320×240 of internal DMA-capable SRAM, starving Wi-Fi/BLE heaps. Our real-hardware solution verified on M5StickC Plus 1.1 pairs dual DMA strip buffers with an ISR transfer-done semaphore.",
+    aZh: "传统全帧 RGB565 缓冲在 240×135 下要吃掉 64.8 KB、在 320×240 下要吃掉 153.6 KB 内部 DMA SRAM，极易挤爆 ESP32 的 Wi-Fi/BLE 堆空间。我们在 M5StickC Plus 1.1 与 LILYGO T-Deck 两款真机上验证通过的方案是“双 DMA 条带缓冲 + ISR 完成信号量同步”。",
+    aEn: "A full RGB565 framebuffer consumes 64.8 KB at 240×135 or 153.6 KB at 320×240 of internal DMA-capable SRAM, starving Wi-Fi/BLE heaps. Our real-hardware solution verified on both M5StickC Plus 1.1 and LILYGO T-Deck pairs dual DMA strip buffers with an ISR transfer-done semaphore.",
     pointsZh: [
       "条带显存精确计算：以 240×135 屏幕按 15 行分带为例，单条带仅占 240 × 15 × 2 B = 7,200 B（约 7.2 KB）；320×170 按 16 行分带约 10 KB，相比全帧缓冲节省超过 88%–93% 的内部 DMA SRAM。",
       "消除 SPI 横纹与撕裂：通过 MALLOC_CAP_DMA 分配乒乓双缓冲（Buffer A / Buffer B），SPI DMA 搬运 Buffer A 时 CPU 渲染 Buffer B；仅在 on_color_trans_done ISR 回调中通过 xSemaphoreGiveFromISR 释放信号量后才复用缓冲，彻底根除数据竞争导致的扫描线撕裂。",

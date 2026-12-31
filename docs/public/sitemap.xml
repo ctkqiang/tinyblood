@@ -32,6 +32,21 @@
       <image:title>TinyBlood Browser WebSerial Auto-Detect Flasher and 20-Board Ecosystem</image:title>
       <image:caption>Zero-install USB auto-detect WebSerial flashing via esptool-js across 20 built-in microcontroller profiles and 33 demos.</image:caption>
     </image:image>
+    <image:image>
+      <image:loc>https://tinyblood-docs.pages.dev/images/m5stickc-plus-live-demo.jpg</image:loc>
+      <image:title>M5StickC Plus 1.1 Real Hardware Running TinyBlood WiFi Analyzer UI</image:title>
+      <image:caption>Real-silicon capture of M5StickC Plus 1.1 (ESP32-PICO, 240x135 ST7789V2) running TinyBlood 2.4 GHz WiFi Analyzer UI in 7.2 KB DMA strip SRAM.</image:caption>
+    </image:image>
+    <image:image>
+      <image:loc>https://tinyblood-docs.pages.dev/images/lilygo-tdeck-live-demo.jpg</image:loc>
+      <image:title>LILYGO T-Deck Real Hardware Running TinyBlood WiFi Analyzer UI</image:title>
+      <image:caption>Real-silicon capture of LILYGO T-Deck (ESP32-S3, 320x240 ST7789) running TinyBlood 2.4 GHz WiFi Analyzer UI in 10.0 KB DMA strip SRAM.</image:caption>
+    </image:image>
+    <image:image>
+      <image:loc>https://tinyblood-docs.pages.dev/images/studio-portal.png</image:loc>
+      <image:title>TinyBlood Studio Pure-Blood Localhost Hardware Workbench</image:title>
+      <image:caption>Live screenshot of TinyBlood Studio localhost WebSocket profiler streaming real USB serial telemetry and SRAM timeline curves.</image:caption>
+    </image:image>
   </url>
   <url>
     <loc>https://tinyblood-docs.pages.dev/?lang=zh</loc>
