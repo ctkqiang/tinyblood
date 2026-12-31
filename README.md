@@ -1,30 +1,30 @@
 <p align="center">
   <a href="https://github.com/ctkqiang/tinyblood">
-    <img src="./docs/public/logo.svg" width="108" height="108" alt="TinyBlood Logo" />
+    <img src="./docs/public/images/og-card.jpg" width="100%" alt="TinyBlood — Embedded Systems, Native Flasher & Hardware Toolkit for the Blood Programming Language" />
   </a>
 </p>
 
 <h1 align="center">TinyBlood</h1>
 
 <p align="center">
-  <strong>Embedded Systems, Direct-USB Native Flasher &amp; Electrical-Grade Hardware Toolkit for the Blood Programming Language</strong>
-  <br />
-  <sub>Write firmware in Blood, verify SRAM/Flash/voltage limits before a single byte hits silicon, flash directly over USB without Arduino IDE / esptool / PlatformIO, and inspect live hardware telemetry.</sub>
+  <strong>Electrical-Grade Embedded Systems SDK, Direct-USB Native Flasher, On-Chip Bytecode VM &amp; Hardware Telemetry Workbench for the Blood Programming Language</strong>
 </p>
 
 <p align="center">
-  <a href="https://github.com/ctkqiang/tinyblood"><img src="https://img.shields.io/badge/GitHub-ctkqiang%2Ftinyblood-181717?style=for-the-badge&logo=github" alt="GitHub Repository" /></a>
+  <a href="https://github.com/ctkqiang/tinyblood"><img src="https://img.shields.io/badge/GitHub-ctkqiang%2Ftinyblood-181717?style=for-the-badge&logo=github&logoColor=white" alt="GitHub Repository" /></a>
   <a href="https://gitlab.com/ctkqiang/tinyblood"><img src="https://img.shields.io/badge/GitLab-ctkqiang%2Ftinyblood-FC6D26?style=for-the-badge&logo=gitlab&logoColor=white" alt="GitLab Mirror" /></a>
-  <a href="https://tinyblood-docs.pages.dev/"><img src="https://img.shields.io/badge/Live%20Docs-%26%20WebSerial%20Flasher-dc2626?style=for-the-badge" alt="Live Docs and WebSerial Flasher" /></a>
+  <a href="https://tinyblood-docs.pages.dev/"><img src="https://img.shields.io/badge/Interactive%20Docs-%26%20WebSerial%20Flasher-dc2626?style=for-the-badge&logo=googlechrome&logoColor=white" alt="Live Docs and WebSerial Flasher" /></a>
+  <a href="https://github.com/ctkqiang/tinyblood/releases/latest"><img src="https://img.shields.io/github/v/release/ctkqiang/tinyblood?style=for-the-badge&label=Release&color=0f172a" alt="Latest Release" /></a>
 </p>
 
 <p align="center">
-  <a href="https://github.com/ctkqiang/tinyblood/releases/latest"><img src="https://img.shields.io/github/v/release/ctkqiang/tinyblood?label=release&color=dc2626" alt="Latest Release" /></a>
-  <img src="https://img.shields.io/badge/Boards-20%20MCUs-059669" alt="20 MCUs" />
-  <img src="https://img.shields.io/badge/Demos-33%20Firmwares-0284c7" alt="33 Firmwares" />
-  <img src="https://img.shields.io/badge/Benchmarks-8%2F8%20Checksum%20Verified-7c3aed" alt="8/8 Checksum Verified" />
-  <img src="https://img.shields.io/badge/License-MITNC--1.1-dc2626" alt="MITNC-1.1" />
-  <img src="https://img.shields.io/badge/Telemetry-Zero-18181b" alt="Zero Telemetry" />
+  <img src="https://img.shields.io/badge/Targets-20%20MCUs-059669?style=flat-square" alt="20 MCUs" />
+  <img src="https://img.shields.io/badge/Demos-33%20Firmwares-0284c7?style=flat-square" alt="33 Firmwares" />
+  <img src="https://img.shields.io/badge/Tests-51%20Blood%20Unit%20Tests-16a34a?style=flat-square" alt="51 Blood Unit Tests" />
+  <img src="https://img.shields.io/badge/Benchmarks-8%2F8%20Checksum%20Verified-7c3aed?style=flat-square" alt="8/8 Checksum Verified" />
+  <img src="https://img.shields.io/badge/Host%20OS-macOS%20%7C%20Linux%20%7C%20Windows-2563eb?style=flat-square" alt="macOS Linux Windows" />
+  <img src="https://img.shields.io/badge/License-MITNC--1.1-dc2626?style=flat-square" alt="MITNC-1.1" />
+  <img src="https://img.shields.io/badge/Telemetry-Zero-18181b?style=flat-square" alt="Zero Telemetry" />
 </p>
 
 <p align="center">
@@ -32,72 +32,147 @@
   &nbsp;·&nbsp;
   <a href="./README.zh.md">简体中文</a>
   &nbsp;·&nbsp;
-  <a href="https://github.com/ctkqiang/tinyblood">GitHub</a>
+  <a href="#verified-on-real-silicon">Real Silicon</a>
   &nbsp;·&nbsp;
-  <a href="https://gitlab.com/ctkqiang/tinyblood">GitLab</a>
+  <a href="#visual-feature-tour">Features</a>
   &nbsp;·&nbsp;
-  <a href="https://tinyblood-docs.pages.dev/">Docs &amp; WebSerial</a>
+  <a href="#architecture--module-map">Architecture</a>
   &nbsp;·&nbsp;
-  <a href="https://github.com/ctkqiang/tinyblood/releases/latest">Releases</a>
+  <a href="#quick-start-30-seconds">Quick Start</a>
   &nbsp;·&nbsp;
-  <a href="https://tinyblood-docs.pages.dev/llms-full.txt">AI Index</a>
+  <a href="#electrical--hardware-engineering-reference">EE Reference</a>
+  &nbsp;·&nbsp;
+  <a href="#tbb1-on-chip-bytecode-vm--wire-format">TBB1 VM</a>
+  &nbsp;·&nbsp;
+  <a href="#verified-cross-language-benchmarks">Benchmarks</a>
+  &nbsp;·&nbsp;
+  <a href="#developer--electrical-engineer-faq">FAQ</a>
 </p>
 
 ---
 
-## Verified on Real Silicon — Not Vaporware
+> **Why TinyBlood exists:** Embedded teams still waste hours juggling Arduino IDE, PlatformIO, `esptool.py`, `avrdude`, plain-text serial logs that hide voltage/current state, and guesswork over which source line blew a 2 KB or 80 KB SRAM budget.
+>
+> **TinyBlood** unifies the entire firmware workflow in one audited Blood package (`MITNC-1.1`, strictly zero telemetry): **20 built-in MCU safety profiles**, **ELF32/64 & BIN pre-flash overflow/over-voltage guards**, a **built-in direct-USB native flasher (`--flash`)**, an **on-chip `TBB1` bytecode VM (`--run`)**, a **pure-Blood localhost profiling portal (`--studio`)**, **dual-DMA strip screen UI (`tinyblood.ui`)**, and a **zero-install Chrome/Edge WebSerial Flasher**.
 
-<p align="center">
-  <img src="./docs/public/images/m5stickc-plus-live-demo.jpg" width="760" alt="Real M5StickC Plus 1.1 hardware running TinyBlood 240x135 ST7789V2 WiFi Analyzer UI" />
-</p>
+---
 
-> **Real bench photo above:** An **M5StickC Plus 1.1** (`ESP32-PICO 4 MB` · `1.14" 240×135 ST7789V2` · `AXP192` PMIC) flashed straight from our browser WebSerial Flasher, scanning live 2.4 GHz access points (`12 AP | 192KB` free heap, mixed-case SSIDs, channel/security tags, real-time RSSI bars) using **7.2 KB dual `MALLOC_CAP_DMA` strip buffers** + ISR semaphore synchronization for zero scanline tearing.
+## Verified on Real Silicon
 
-| Verified Bench Metric | Measured Hardware Spec |
+<table>
+  <tr>
+    <td width="54%" valign="top">
+      <img src="./docs/public/images/m5stickc-plus-live-demo.jpg" width="100%" alt="M5StickC Plus 1.1 real hardware running TinyBlood 240x135 ST7789V2 WiFi Analyzer UI" />
+      <p align="center"><sub><strong>Real bench capture:</strong> M5StickC Plus 1.1 (<code>ESP32-PICO 4 MB</code> · <code>1.14" 240×135 ST7789V2</code> · <code>AXP192</code>) running TinyBlood's live 2.4 GHz WiFi Analyzer UI — flashed directly from our browser WebSerial Flasher.</sub></p>
+    </td>
+    <td width="46%" valign="top">
+      <img src="./docs/public/images/hero-workbench.jpg" width="100%" alt="TinyBlood embedded workbench across ESP32, Arduino, STM32, and RP2040" />
+      <p align="center"><sub><strong>Unified multi-MCU bench workflow:</strong> Single Blood toolkit covering AVR, Xtensa, RISC-V 32, and ARM Cortex-M targets with live pin/voltage telemetry and deterministic offline simulation.</sub></p>
+    </td>
+  </tr>
+</table>
+
+| Measured Real-Silicon Proof Point | Verified Bench Value |
 |---|---|
-| **Real Silicon Tested** | M5StickC Plus 1.1 (`ESP32-PICO`, FTDI `0x0403:0x6001`, AXP192 I2C `0x34`) |
-| **Display Pipeline** | `240×135` ST7789V2 (`MADCTL=0x60`, gap `+40/+53`, calibrated porch/VCOM/gamma) |
-| **Strip-Buffer SRAM** | **7.2 KB** (`240 × 15 × 2 B`) vs. `64.8 KB` full RGB565 frame (**88.9% SRAM saved**) |
-| **Tear Prevention** | Dual `MALLOC_CAP_DMA` ping-pong strips + `on_color_trans_done` ISR semaphore (zero `malloc` in ISR) |
-| **Image Integrity** | Content-hashed firmware builds verified with SHA-256 before flashing |
+| **Physical Hardware Verified** | M5StickC Plus 1.1 (`ESP32-PICO`, FTDI `0x0403:0x6001`, AXP192 PMIC on I2C `0x34`) |
+| **Live RF & Heap Telemetry** | Active 2.4 GHz AP scan (`12 AP \| 192KB` free heap), mixed-case SSIDs, channel/security tags, real-time RSSI bars |
+| **Display Pipeline Calibration** | `240×135` ST7789V2 via `SPI2_HOST @ 20 MHz`, landscape `MADCTL=0x60`, GRAM gap `+40/+53`, custom porch/VCOM/gamma |
+| **DMA Strip-Buffer Footprint** | **7.2 KB** (`240 × 15 × 2 B`) vs. `64.8 KB` full RGB565 framebuffer — **88.9% internal DMA SRAM saved** |
+| **Tear-Free ISR Synchronization** | Dual `MALLOC_CAP_DMA` ping-pong strip buffers + `on_color_trans_done` (`xSemaphoreGiveFromISR`, zero `malloc` in ISR) |
+| **Firmware Supply Integrity** | Content-hashed firmware builds verified via SHA-256 before flashing |
 
 ---
 
-## End-to-End Architecture
+## Visual Feature Tour
+
+<table>
+  <tr>
+    <td width="50%" valign="middle">
+      <img src="./docs/public/images/hardware-telemetry.png" width="100%" alt="TinyBlood per-line SRAM/Flash profiler, 10-column pin voltage table, and pre-flash safety guards" />
+    </td>
+    <td width="50%" valign="top">
+      <h3>1. Per-Line Memory Profiling &amp; Electrical Safety Guards</h3>
+      <p>Plain serial logs leave hardware engineers blind. TinyBlood binds every firmware log line to signed SRAM/Flash byte deltas and renders a live 10-column electrical table on keypress (<code>t</code>).</p>
+      <ul>
+        <li><strong>Automatic ELF32/64 &amp; BIN sizing (<code>--image</code>)</strong>: Parses <code>PT_LOAD</code> headers into Flash (RX/R) vs. SRAM (PF_W) automatically.</li>
+        <li><strong>Pre-flash &amp; live fault blocking</strong>: Aborts oversized images (e.g., 20 MB on 4 MB ESP32) and flags <code>OVER-V!</code>, <code>max_current_ma</code> violations, pin conflicts, and ESP32 input-only <code>GPIO34–GPIO39</code> outputs with exact <code>file:line</code> carets.</li>
+        <li><strong>Zero-leak long sessions</strong>: Bounded ring retention + 1024 B UART line truncation, JSON/CSV export, and deterministic event-sourced replay.</li>
+      </ul>
+    </td>
+  </tr>
+  <tr>
+    <td width="50%" valign="top">
+      <h3>2. Native Direct-USB Flasher, Pure-Blood Studio &amp; Browser WebSerial</h3>
+      <p>Flash chips without installing Arduino IDE, PlatformIO, <code>esptool.py</code>, or <code>avrdude</code> — from CLI, from a localhost visual profiler, or directly from Chrome/Edge.</p>
+      <ul>
+        <li><strong>Direct-USB Flasher (<code>--flash</code>)</strong>: Blood-native <code>EspSlip</code>, <code>AvrStk500</code> (+ Intel HEX parser), <code>Stm32An3155</code>, and <code>Uf2MassStorage</code> over a 360-line C11 OS serial seam.</li>
+        <li><strong>Pure-Blood Localhost Studio (<code>--studio</code>)</strong>: Zero-framework RFC 6455 WebSocket + HTTP server strictly bound to <code>127.0.0.1</code> (session token + <code>Origin</code> CSWSH guard) with live SVG SRAM curves, port scan, pin table, and direct flashing.</li>
+        <li><strong>Zero-Install Browser WebSerial</strong>: Auto-detects plugged-in USB boards via VID:PID + silicon probe, validates SHA-256 digests, flashes ESP targets, and opens a live serial console.</li>
+      </ul>
+    </td>
+    <td width="50%" valign="middle">
+      <img src="./docs/public/images/webserial-ecosystem.jpg" width="100%" alt="TinyBlood browser WebSerial flasher and 20 microcontroller ecosystem" />
+    </td>
+  </tr>
+</table>
+
+---
+
+## Architecture & Module Map
 
 ```mermaid
 flowchart LR
-    A[".blood Firmware / .elf / .bin"] --> B["Pre-Flash Safety Guards<br/>ELF PT_LOAD · SRAM/Flash · 3.3V/5V · mA · GPIO34-39"]
-    B --> C1["Native USB Flasher (--flash)<br/>EspSlip · AvrStk500 · Stm32An3155 · UF2"]
-    B --> C2["On-Chip Bytecode (--run)<br/>TBB1 + CRC16-CCITT + NVS VM"]
-    B --> C3["Localhost Studio (--studio)<br/>Pure-Blood 127.0.0.1 WebSocket Profiler"]
-    B --> C4["Browser WebSerial<br/>Zero-Install Chrome/Edge Flasher"]
-    C1 --> D["20 Supported MCUs<br/>ESP32 · ESP8266 · Arduino · RP2040 · STM32 · Teensy · AVR"]
-    C2 --> D
-    C3 --> D
-    C4 --> D
-    D --> E["Live Hardware Telemetry<br/>Per-Line SRAM Deltas · 10-Col PIN/PIO/V/mA Table · r Hot Reload"]
+    SRC[".blood Source / .elf / .bin / .hex"] --> GUARD["Pre-Flash & Runtime Guards<br/>ELF PT_LOAD · SRAM/Flash · 3.3V/5V · mA · GPIO34-39"]
+    GUARD --> F1["Native USB Flasher (--flash)<br/>EspSlip · AvrStk500 · Stm32An3155 · UF2"]
+    GUARD --> F2["On-Chip Bytecode (--run)<br/>TBB1 Compiler · CRC16-CCITT · NVS VM"]
+    GUARD --> F3["TinyBlood Studio (--studio)<br/>Pure-Blood 127.0.0.1 WebSocket Profiler"]
+    GUARD --> F4["Browser WebSerial<br/>Zero-Install Chrome/Edge + SHA-256"]
+    F1 --> HW["20 Microcontroller Targets<br/>ESP32 · ESP8266 · Arduino · RP2040 · STM32 · Feather · Teensy · AVR"]
+    F2 --> HW
+    F3 --> HW
+    F4 --> HW
+    HW --> TEL["Real-Time Bench Observability<br/>Per-Line RAM Deltas · 10-Col PIN/PIO/V/mA Table · r Hot Reload"]
 ```
 
+### Codebase Boundary & Module Layout
+
+TinyBlood maintains a strict, auditable split between the **host-verified pure-Blood firmware core** and the **thin C11/ESP-IDF hardware seam**:
+
+| Directory | Key Modules | Execution Layer | Engineering Responsibility |
+|---|---|---|---|
+| `monitor/` | `board.blood`, `session.blood`, `serial.blood` | Pure Blood (Host-Verified) | 20 MCU guard specs, event-sourced `MonitorSession`, ELF32/64 sizing, `Uploader`/`SerialPort` DI traits |
+| `logger/` | `logger.blood`, `memory.blood`, `diagnostic.blood` | Pure Blood (Host-Verified) | Per-line SRAM/Flash byte deltas, 10-column hardware table renderer, `file:line` fault diagnostics |
+| `ui/` | `components.blood`, `layout.blood`, `display.blood`, `theme.blood`, `animation.blood`, `runtime.blood` | Pure Blood (Host-Verified) | Declarative Material-style widgets, 15/16-line strip SRAM estimator, FNV-1a dirty-frame skip, ±25 lux hysteresis & PWM dimming |
+| `flasher/` | `protocol.blood`, `transport.blood` | Pure Blood + C11 Seam | Native `EspSlip`, `AvrStk500` (+ Intel HEX), `Stm32An3155`, `Uf2MassStorage`, explicit `ExternalBootloader` |
+| `vm/` | `bytecode.blood`, `compiler.blood`, `pusher.blood` | Pure Blood → On-Chip VM | Lowers `.blood` primitives to CRC16-CCITT `TBB1` bytecode and pushes over USB with NVS persistence |
+| `studio/` | `server.blood`, `ws.blood`, `api.blood`, `portal.blood` | Pure Blood (`127.0.0.1`) | Zero-framework HTTP + RFC 6455 WebSocket localhost profiler with live SVG graphs and bilingual UI |
+| `native/` | `tb_serial.c` (~360 LOC) | Audited C11 OS Seam | Cross-platform serial I/O (macOS `termios`/`IOSSIOSPEED`, Linux `termios`, Windows Win32 `CreateFileA`) |
+| `firmware/` | `esp-idf/` (`tinyblood_lcd.h`, `tinyblood_vm.h`, `tinyblood_firmware.c`), `esp8266-rtos/`, `baremetal/` | On-Chip C11 / HAL | Hard real-time ISRs, dual-DMA ST7789V2 driver, AXP192 PMIC init, zero-malloc `TBB1` VM, AVR/ARM targets |
+| `i18n/` | `i18n.blood` | Pure Blood | Live Chinese (`zh`) / English (`en`) diagnostics and monitor UI toggled with `l` |
+| `demo/` | 33 runnable `.blood` firmwares | Pure Blood + On-Chip | M5StickC Plus / C1 & LILYGO T-Deck WebServer + WiFi UI, BLE, LoRa, CAN, PID, Audio FFT, BMS |
+| `benchmark/` | `run.py`, `baseline.json`, Blood/C11/Python suites | Host Verification | 8 runtime-seeded workloads with strict 64-bit cross-language checksum parity |
+| `test/` | 51 Blood unit tests + C11 VM smoke + fuzz harness | Host Verification | Deterministic hardware-free verification via `SimUploader` and `SimSerialPort` |
+
 ---
 
-## Why Firmware & Electrical Engineers Choose TinyBlood
+## Toolchain Comparison
 
-| Everyday Hardware & Firmware Pain | How TinyBlood Solves It |
-|---|---|
-| **Installing Arduino IDE, PlatformIO, esptool & avrdude just to flash** | **Built-in native USB flasher (`--flash`)** written in Blood over a 360-line C11 serial seam (`native/tb_serial.c`) — or zero-install browser **WebSerial Flasher** |
-| **Plain serial logs leave electrical engineers blind to hardware state** | Press `t` for a **live 10-column hardware table**: `PIN`, `PIO/PERIPH`, `PID`, `MODE`, `VOLTAGE`, `CURRENT`, `SIGNAL`, `RAM`, `SOURCE`, and `STATUS` |
-| **Guessing which line blew your 2 KB / 80 KB SRAM budget** | **Per-line SRAM & Flash byte deltas** (`+384B`), utilization percentages, peak tracking, and heaviest-line hotspot reporting |
-| **Flashing a 20 MB image onto 4 MB Flash, or driving 5V into a 3.3V pin** | **Pre-flash ELF/BIN overflow blocking & electrical guards** (`OVER-V!`, `max_current_ma`, pin conflicts, ESP32 input-only GPIO34–39) with exact `file:line` carets |
-| **Building embedded screen UIs without blowing DMA SRAM** | **`tinyblood.ui`**: Material-style components (`Scaffold`, `AppBar`, `Card`, `Switch`, `Slider`, `Dialog`, `SnackBar`), 15/16-line strip buffers, integer animations, lux hysteresis light/dark mode & PWM dimming |
-| **Visual profiling without Electron or Node.js bloat** | **`tinyblood --studio`**: 100% pure-Blood RFC 6455 WebSocket + HTTP profiler bound strictly to `127.0.0.1` with live SVG memory curves, port scan & direct flashing |
-| **Deterministic testing without hardware on the desk** | Blood `service` / `layer` / `provide` dependency injection (`SimUploader`, `SimSerialPort`) lets `blood test` validate safety guards and serial flows offline |
+| Engineering Capability | TinyBlood | Arduino IDE | PlatformIO | MicroPython |
+|---|---|---|---|---|
+| **Single-package install (no heavy IDE / manual LLVM)** | **Built-in** | IDE + board cores | Python + toolchains | Flash VM first |
+| **Native direct-USB flasher built into toolchain** | **Built-in (`--flash`)** | External tools | External wrappers | External tools |
+| **Per-line SRAM & Flash byte-delta profiling** | **Every log line** | Build total only | Link-time total only | Manual `gc.mem_free()` |
+| **Live 10-column PIN / PIO / PID / Voltage / Current table** | **Key `t` live table** | None | None | None |
+| **Pre-flash ELF/BIN overflow & 3.3V over-voltage `file:line` guard** | **Blocks with caret** | No voltage guard | Flash limit only | Runtime crash |
+| **Localhost visual profiler without Electron/Node** | **Pure Blood `--studio`** | Serial Plotter only | Separate extensions | Third-party tools |
+| **Browser WebSerial flasher + live serial console** | **Built into docs** | None | None | Third-party tools |
+| **Hardware-free deterministic unit testing** | **Native `blood test`** | Difficult to mock | Extra Unity setup | Device-dependent |
 
 ---
 
-## Get Running in 30 Seconds
+## Quick Start (30 Seconds)
 
-### 1. Add TinyBlood to Your Blood Project
+### Option A — Add TinyBlood to Your Blood Project
 
 ```bash
 blood new my-firmware
@@ -107,13 +182,13 @@ blood pkg lock
 blood check && blood test && blood lint
 ```
 
-> `--allow-ffi` authorizes compiling TinyBlood's audited 360-line cross-platform C11 serial transport (`native/tb_serial.c` — macOS `termios`/`IOSSIOSPEED`, Linux `termios`, Windows Win32 `CreateFileA`/`SetCommState`). Check [Releases](https://github.com/ctkqiang/tinyblood/releases/latest) for the latest stable tag.
+> Why `--allow-ffi`? `package.blood` compiles TinyBlood's audited 360-line C11 serial seam (`native/tb_serial.c`) automatically via `blood build` with zero external build tools. See [Releases](https://github.com/ctkqiang/tinyblood/releases/latest) for the latest stable tag.
 
-### 2. Build the Standalone CLI, Native Flasher & Localhost Studio
+### Option B — Build the Standalone CLI, Native Flasher & Localhost Studio
 
 ```bash
 git clone https://github.com/ctkqiang/tinyblood.git
-# Or mirror from GitLab:
+# Synchronized GitLab mirror:
 # git clone https://gitlab.com/ctkqiang/tinyblood.git
 cd tinyblood
 make build
@@ -123,37 +198,73 @@ make build
 ./tinyblood --board esp32 --port /dev/cu.usbserial-0001 --run demo/m5stack_c1_wifi_analyzer_ui.blood
 ```
 
-### 3. Flash Real Hardware from Chrome/Edge (Zero Install)
+### Option C — Flash Real Hardware Directly from Chrome / Edge (Zero Install)
 
-Open **[tinyblood-docs.pages.dev/#flasher](https://tinyblood-docs.pages.dev/#flasher)**, plug in an ESP32 / ESP32-S3 / ESP8266 board (such as **M5StickC Plus** or **LILYGO T-Deck**), and click **Install & Flash**.
+Open **[tinyblood-docs.pages.dev/#flasher](https://tinyblood-docs.pages.dev/#flasher)**, connect your ESP32 / ESP32-S3 / ESP8266 board (such as **M5StickC Plus 1.1** or **LILYGO T-Deck**), verify auto-detection, and click **Install & Flash**.
 
 ---
 
-## Hardware & Electrical Engineering Specifications
+## Electrical & Hardware Engineering Reference
 
-Built with real bench realities in mind—no hand-waving around physics or hardware boundaries:
+Designed for real lab benches—transparent about physics, pinouts, memory math, and hardware boundaries.
 
-- **Electrical Safety Boundary**: Software guards (`record_pin_telemetry`, `logic_voltage_mv`, `max_current_ma`, pin conflict detection, ESP32 input-only GPIO34–39 checks) catch configuration bugs and ADC-sampled rail faults early, **but never replace physical PCB protection**. Always use bidirectional level shifters (e.g., TXS0108E / BSS138) when bridging 5V AVR to 3.3V MCUs (`Teensy 4.1` is strictly non-5V-tolerant and capped at `4 mA`), series resistors (`220Ω–1kΩ`) + TVS diodes on exposed pins, and ADC1 pins (`GPIO32–39`) on ESP32 when Wi-Fi RF is active.
-- **Zero-Blocking ISR Discipline**: No `malloc`, blocking I/O, or heavy formatting inside interrupt handlers. Display DMA transfers synchronize exclusively via `xSemaphoreGiveFromISR` in `on_color_trans_done`, while the Blood core (`monitor/`, `logger/`, `ui/`, `flasher/`, `vm/`) runs deterministically with zero GC pauses.
-- **On-Chip `TBB1` Bytecode VM & Flash Endurance**: `tinyblood --run` lowers `.blood` hardware primitives (`pin_mode`, `gpio_write`, `pwm_write`, `delay_ms`, `log`, `ui_draw`) into CRC16-CCITT verified `TBB1` opcodes executed in a static zero-malloc C11 arena (`firmware/esp-idf/main/tinyblood_vm.h`). Bytecode persists across reboots in wear-leveled ESP-IDF NVS (4 KB page rotation, written only on change).
-- **USB-C & Bootloader Bench Checklist**:
-  - Some dev boards omit 5.1 kΩ CC1/CC2 pull-down resistors—if a direct USB-C to USB-C cable fails to enumerate on macOS/PD ports, switch to a **USB-A to USB-C data cable** (or unpowered USB hub).
-  - On **LILYGO T-Deck**, verify the side power switch is **ON**, and hold the trackball button (`GPIO0`) while toggling power/reset to force ESP32-S3 native USB-JTAG (`0x303A:0x1001`) download mode.
-  - Native `EspSlip` uses a **15-second `FLASH_BEGIN` erase timeout** so slow `EN` reset capacitors and full-chip erases do not false-fail.
+### 1. Verified Hardware Pinout & Display Bus Matrix (`firmware/esp-idf/main/tinyblood_lcd.h`)
 
-### Native Direct-USB Bootloader Matrix (`flasher/protocol.blood`)
+| Subsystem | M5StickC Plus 1.1 (`TINYBLOOD_UI_PANEL=1`) | LILYGO T-Deck (`TINYBLOOD_UI_PANEL=2`) |
+|---|---|---|
+| **MCU & USB Interface** | `ESP32-PICO (4 MB)` · FTDI `0x0403:0x6001` | `ESP32-S3 (16 MB)` · Native USB-JTAG `0x303A:0x1001` |
+| **Display Panel & Resolution** | `1.14" ST7789V2` · `240×135` (`MADCTL=0x60`, gap `+40/+53`) | `2.8" ST7789` · `320×240` (landscape) |
+| **SPI Bus & Pixel Clock** | `SPI2_HOST` · `20 MHz` (`SCLK=13`, `MOSI=15`, `DC=23`, `CS=5`, `RST=18`) | `SPI2_HOST` · `40 MHz` (`SCLK=40`, `MOSI=41`, `MISO=38`, `DC=11`, `CS=12`) |
+| **Power Rail / Backlight Control** | `AXP192` PMIC over `I2C0` `0x34` (`SDA=21`, `SCL=22`, `LDO2`/`LDO3` reg `0x28`/`0x12`) | Peripheral power enable `GPIO10=HIGH` (50 ms settle) + backlight `GPIO42=HIGH` |
+| **DMA Strip Buffer Math** | `240 × 15 × 2 B = 7,200 B` (**7.2 KB**, saves **88.9%** vs. `64.8 KB` full frame) | `320 × 16 × 2 B = 10,240 B` (**10 KB**, saves **93.3%** vs. `153.6 KB` full frame) |
 
-| Target Family | Built-in Protocol | Command Example |
+### 2. Electrical Safety & Real-Time ISR Boundaries
+
+- **Software Guards Complement — Never Replace — PCB Protection**: `record_pin_telemetry()`, `logic_voltage_mv`, `max_current_ma`, pin-conflict checks, and ESP32 input-only `GPIO34–GPIO39` guards catch misconfigurations and ADC-sampled rail faults in software, **not physical over-voltage transients**.
+  - Always use bidirectional level shifters (`TXS0108E` / `BSS138`) when bridging 5V AVR boards to 3.3V MCUs. **Teensy 4.1 pins are strictly non-5V-tolerant and capped at `4 mA`.**
+  - Protect exposed GPIO headers with `220Ω–1kΩ` series resistors + TVS diodes; route ESP32 analog rail/battery telemetry to **ADC1 (`GPIO32–GPIO39`)** because ADC2 is unavailable during Wi-Fi RF operation.
+- **Zero-Blocking ISR Contract**: Zero `malloc`, zero blocking I/O, and zero heavy formatting inside interrupts. Display DMA callbacks synchronize strictly via `xSemaphoreGiveFromISR` in `on_color_trans_done`; hard real-time loops (PWM timers, CAN/I2C ISRs, FreeRTOS pinned tasks) reside in the thin C11/HAL layer while the Blood core executes deterministically with zero GC pauses.
+- **USB-C & Bootloader Bench Troubleshooting**:
+  - **USB-C 5.1 kΩ CC Resistor Quirk**: Boards omitting CC1/CC2 5.1 kΩ pull-downs will not negotiate 5V VBUS over C-to-C cables on MacBooks/PD ports — use a **USB-A to USB-C data cable** (or unpowered USB hub).
+  - **LILYGO T-Deck Boot Mode**: Ensure the side power switch is **ON**; hold the trackball button (`GPIO0=LOW`) while toggling power/reset to force ESP32-S3 ROM download mode (`0x303A:0x1001`).
+  - **Slow `EN` Reset / Full Erase**: Native `EspSlip` enforces a **15-second `FLASH_BEGIN` erase timeout** so large RC reset circuits and full-chip erases complete reliably.
+
+### 3. Native Direct-USB Bootloader Protocol Matrix (`flasher/protocol.blood`)
+
+| Target MCU Family | Built-in Protocol Engine | CLI Flash Command |
 |---|---|---|
 | **ESP32 / ESP32-C3 / ESP32-S3 / ESP32-C6 / ESP8266** | `EspSlip` (ROM bootloader SLIP, 15s erase timeout) | `tinyblood --board esp32 --port <PORT> --flash app.bin` |
 | **Arduino Uno / Mega / Nano / ATtiny85** | `AvrStk500` (STK500v1 + built-in Intel HEX parser) | `tinyblood --board uno --port <PORT> --flash app.hex` |
 | **STM32F103 / STM32F411** | `Stm32An3155` (USART AN3155 bootloader) | `tinyblood --board stm32f103 --port <PORT> --flash app.bin` |
-| **Raspberry Pi Pico / Pico W / Feather M4 / nRF52840** | `Uf2MassStorage` (512-byte UF2 packer & writer) | `tinyblood --board pico --port /Volumes/RPI-RP2 --flash app.bin` |
-| **Leonardo / Due / Uno R4 / MKR WiFi 1010 / Teensy 4.1** | Explicit external bootloader (`avrdude -c avr109`, `bossac`, `dfu-util`, `teensy_loader_cli`) | Pre-flash memory & electrical guards enforced before upload |
+| **Raspberry Pi Pico / Pico W / Feather M4 / nRF52840** | `Uf2MassStorage` (512-byte UF2 block packer & writer) | `tinyblood --board pico --port /Volumes/RPI-RP2 --flash app.bin` |
+| **Leonardo / Due / Uno R4 / MKR 1010 / Teensy 4.1** | Explicit `ExternalBootloader` (`avr109`, `bossac`, `dfu-util`, `teensy_loader_cli`) | Pre-flash memory & electrical guards verified before upload |
 
 ---
 
-## What Firmware Looks Like in Blood
+## `TBB1` On-Chip Bytecode VM & Wire Format
+
+`tinyblood --run <file.blood>` compiles supported `.blood` hardware primitives into a deterministic, CRC-protected `TBB1` binary image executed inside a static, zero-malloc C11 VM (`firmware/esp-idf/main/tinyblood_vm.h`, max image size `4,108 B`) persisted across reboots in wear-leveled ESP-IDF NVS (4 KB page rotation, written only on change).
+
+```text
+Offset:   0    1    2    3    4       5          6..7           8..9           10..11          12 .. (12 + code_len - 1)
+        +----+----+----+----+------+----------+--------------+--------------+---------------+----------------------------+
+Field:  | 'T'| 'B'| 'B'| '1'| Ver=1| board_id | insn_count   | code_len     | CRC16-CCITT   | Bytecode Payload           |
+        +----+----+----+----+------+----------+--------------+--------------+---------------+----------------------------+
+                                                (u16 LE)       (u16 LE<=4096) (poly 0x1021)   (static arena, zero malloc)
+```
+
+| Opcode | Mnemonic | Hardware Action | Opcode | Mnemonic | Hardware Action |
+|---|---|---|---|---|---|
+| `0x00` | `TB_OP_NOP` | No-op / alignment | `0x06` | `TB_OP_LOG_TEXT` | Emit UTF-8 telemetry line |
+| `0x01` | `TB_OP_GPIO_MODE` | Configure pin direction | `0x07` | `TB_OP_UI_CLEAR` | Clear strip canvas (RGB565) |
+| `0x02` | `TB_OP_GPIO_WRITE` | Drive digital pin level | `0x08` | `TB_OP_UI_TEXT` | Render bitmap text `(x, y, rgb565)` |
+| `0x03` | `TB_OP_GPIO_TOGGLE` | Invert latched pin state | `0x09` | `TB_OP_WIFI_SCAN` | Trigger active 2.4 GHz AP scan |
+| `0x04` | `TB_OP_PWM_WRITE` | Set duty cycle (`0–100%`) | `0x0A` | `TB_OP_LOOP_FOREVER` | Loop VM PC cleanly (WDT-safe) |
+| `0x05` | `TB_OP_SLEEP_MS` | Yielding RTOS delay (`ms`) | `0xFF` | `TB_OP_HALT` | Cleanly halt bytecode execution |
+
+---
+
+## Code & Live Terminal Experience
 
 ```blood
 namespace my_firmware
@@ -179,11 +290,7 @@ pub fn main() fails { std.sys.IoError } {
 }
 ```
 
----
-
-## Live Terminal Experience
-
-### 1. Hardware Engineer Telemetry Table (`t`)
+### Live Hardware Engineer Telemetry Table (`t`)
 
 ```text
 === Hardware Live Telemetry Table View [ESP8266 @ 3.30V] ===
@@ -195,16 +302,12 @@ pub fn main() fails { std.sys.IoError } {
 | A0       | ADC0_VDD    | 304    | ADC      | 3.28V    | 1mA      | VDD 3.28V  | 32B      | demo/esp8266_wifi_scanner.blood:208 | OK     |
 ```
 
-### 2. Per-Line SRAM & Flash Deltas
+### Per-Line Memory Deltas & Pre-Flash Overflow Blocking
 
 ```text
 [#1 10ms][INFO][esp8266-wifi-scanner demo/esp8266_wifi_scanner.blood:222][RAM 28672/81920B (35%) +28672B | FLASH 327680/4194304B (7%) +327680B] ESP8266 WiFi STA mode ready
 [#2 16ms][DEBUG][esp8266-wifi-scanner demo/esp8266_wifi_scanner.blood:240][RAM 29056/81920B (35%) +384B | FLASH 327680/4194304B (7%) +0B] AP Lab-ESP-2.4G (A4:CF:12:8B:31:04) ch=6 rssi=-42dBm WPA2-PSK
-```
 
-### 3. Pre-Flash Overflow Blocked with Exact `file:line` Caret
-
-```text
 [Upload blocked: firmware exceeds device memory capacity]
 !!! FATAL: Flash Memory Overflow (firmware exceeds device capacity)
 Exact Fault Location: camera-fw -> model_weights.blood:54
@@ -214,9 +317,15 @@ Required / Device Limit: 20.00 MB / 4.00 MB | Overflow Excess: +16.00 MB
 WARNING: Flashing this image will exhaust device memory and fail on hardware; upload aborted
 ```
 
+| Monitor Hotkey | Action | Monitor Hotkey | Action |
+|---|---|---|---|
+| `r` | Hot Reload (incremental sync keeping log state) | `m` | Peak SRAM/Flash & heaviest-line hotspot summary |
+| `R` (`Shift+R`) | Hot Restart (full rebuild + clean reset) | `l` | Toggle Chinese (`zh`) / English (`en`) live |
+| `t` | Render live 10-column Hardware Engineer Table | `p` / `c` / `h` / `q` | Pause / Clear / Help / Quit |
+
 ---
 
-## 33 Ready-to-Run `/demo` Firmwares & Interactive Controls
+## 33 Built-in `/demo` Firmwares & 20 Supported Microcontrollers
 
 ```bash
 make demo-list
@@ -225,25 +334,10 @@ blood run tinyblood.demo.lilygo_tdeck_wifi_analyzer_ui.main
 blood run tinyblood.demo.esp8266_wifi_scanner.main
 ```
 
-| Key | Action |
-|---|---|
-| `r` | Hot Reload — incremental sync preserving log state |
-| `R` (`Shift+R`) | Hot Restart — full rebuild & re-upload with clean reset |
-| `t` | Live Hardware Engineer Table (Voltage / PIO / PID / Current / RAM) |
-| `m` | Peak RAM/Flash & Heaviest-Line Summary |
-| `l` | Toggle Chinese / English live |
-| `c` / `h` / `q` | Clear / Help / Quit |
-
----
-
-## 20 Supported Microcontrollers
-
-Built-in SRAM, Flash, logic-voltage, and pin-current safety profiles across **Arduino**, **ESP32 / ESP8266**, **Raspberry Pi Pico**, **STM32**, **Adafruit Feather**, **Teensy 4.1**, and **ATtiny85**.
-
 <details>
-<summary>Expand all 20 built-in board guard profiles</summary>
+<summary><strong>Expand all 20 built-in MCU safety profiles (<code>monitor/board.blood</code>)</strong></summary>
 
-| Target | Board | Arch | SRAM | Flash | Voltage | Pin Current |
+| Target | Board | Arch | SRAM | Flash | Logic Voltage | Max Pin Current |
 |---|---|---|---|---|---|---|
 | `.ArduinoUno` | Arduino Uno | `avr` | 2 KB | 31.5 KB | 5.00V | 40 mA |
 | `.ArduinoMega` | Arduino Mega 2560 | `avr` | 8 KB | 248 KB | 5.00V | 40 mA |
@@ -270,40 +364,87 @@ Built-in SRAM, Flash, logic-voltage, and pin-current safety profiles across **Ar
 
 ---
 
-## Verified Cross-Language Benchmarks (Blood vs. C11 vs. Python 3)
+## Verified Cross-Language Benchmarks
 
-All 8 workloads in [`benchmark/baseline.json`](./benchmark/baseline.json) are runtime-seeded (`--seed 1337`, 2 warmups, 7 samples on Apple M2 / `blood 0.0.25 --release` / `Apple clang 17.0.0 -O2` / `Python 3.10.6`) with **8/8 bit-for-bit identical 64-bit checksums**. Reproduce locally with `make bench`.
+Every number in [`benchmark/baseline.json`](./benchmark/baseline.json) is runtime-seeded (`--seed 1337`, 2 warmups, 7 samples on Apple M2 / Darwin arm64 / `blood 0.0.25 --release` / `Apple clang 17.0.0 -O2` / `Python 3.10.6`), guarded against constant folding, and verified for **8/8 exact 64-bit checksum parity**. Reproduce locally with `make bench`.
 
-| Workload | Blood (`--release`) | C11 (`-O2`) | Python 3 | Blood vs. Py | 64-bit Checksum |
-|---|---:|---:|---:|---:|---:|
-| `board_spec_lookup` | **5.88 ns** | 7.36 ns | 744.51 ns | 126.6× | `23029522999` |
-| `budget_guard_check` | **80.28 ns** | 161.28 ns | 946.97 ns | 11.8× | `78754008766` |
-| `logger_record_format` | **320.20 ns** | 402.20 ns | 1.67 µs | 5.2× | `1361570` |
-| `hardware_table_render` | 3.68 µs | **2.43 µs** | 38.49 µs | 10.5× | `2094000` |
-| `session_event_pipeline` | **407.89 ns** | 412.33 ns | 2.90 µs | 7.1× | `6463467` |
-| `ui_theme_dimmer_tick` | 12.15 ns | **6.00 ns** | 1.00 µs | 82.4× | `12773710500` |
-| `ui_strip_budget_guard` | **48.16 ns** | 91.22 ns | 922.53 ns | 19.2× | `3182410962` |
-| `pin_electrical_guard_scan` | **187.44 ns** | 241.78 ns | 1.34 µs | 7.2× | `33257817` |
+| Workload | Blood (`--release`) | C11 (`-O2`) | Python 3 | Blood vs. Py | Blood vs. C11 | 64-bit Checksum |
+|---|---:|---:|---:|---:|---:|---:|
+| `board_spec_lookup` | **5.88 ns** | 7.36 ns | 744.51 ns | **126.6×** | **1.25×** | `23029522999` |
+| `budget_guard_check` | **80.28 ns** | 161.28 ns | 946.97 ns | **11.8×** | **2.01×** | `78754008766` |
+| `logger_record_format` | **320.20 ns** | 402.20 ns | 1.67 µs | **5.2×** | **1.26×** | `1361570` |
+| `hardware_table_render` | 3.68 µs | **2.43 µs** | 38.49 µs | **10.5×** | 0.66× | `2094000` |
+| `session_event_pipeline` | **407.89 ns** | 412.33 ns | 2.90 µs | **7.1×** | **1.01×** | `6463467` |
+| `ui_theme_dimmer_tick` | 12.15 ns | **6.00 ns** | 1.00 µs | **82.4×** | 0.49× | `12773710500` |
+| `ui_strip_budget_guard` | **48.16 ns** | 91.22 ns | 922.53 ns | **19.2×** | **1.89×** | `3182410962` |
+| `pin_electrical_guard_scan` | **187.44 ns** | 241.78 ns | 1.34 µs | **7.2×** | **1.29×** | `33257817` |
+
+> **Honest measurement scope:** These benchmarks measure host-compiled core firmware logic (guard scans, telemetry formatting, strip-budget math, session pipelines)—not synthetic on-chip MCU clock cycles. C11 `-O2` leads on 2/8 workloads (`hardware_table_render`, `ui_theme_dimmer_tick`), while Blood `--release` leads or ties on 6/8 and beats Python 3 by `5.2×–126.6×` across all 8.
+
+---
+
+## AI Agent Skills (`skills/tinyblood`)
+
+Install our standards-compliant bilingual Agent Skill across **11 open-standard AI coding harnesses** (OpenCode, Trae, Antigravity, Kiro CLI, Hermes Agent, Cursor, Codex, Windsurf, Cline, GitHub Copilot) so your coding agent writes idiomatic, guard-compliant TinyBlood firmware:
+
+```bash
+npx skills add ctkqiang/tinyblood --skill tinyblood
+# or locally:
+./skills/install.sh
+```
 
 ---
 
 ## Developer & Electrical Engineer FAQ
 
-- **How do I code embedded systems or low-level hardware in Blood?**
-  Run `blood pkg add github:ctkqiang/tinyblood@v0.1.0 --allow-ffi` to get the host-verified Blood firmware core (`monitor/`, `logger/`, `ui/`, `i18n/`), built-in native USB flasher (`flasher/`), `.blood` → `TBB1` bytecode compiler (`vm/`), pure-Blood localhost profiler (`--studio`), 20 board profiles, and 33 `/demo` firmwares.
-- **Can TinyBlood's voltage/current guards replace physical PCB protection?**
-  No. Software guards catch config mistakes and telemetry faults early, but real hardware still requires 3.3V/5V level shifters, series current-limiting resistors, TVS diodes, and proper PMIC rail sequencing (such as AXP192 LDO2/LDO3 on M5StickC Plus).
-- **How does `tinyblood.ui` avoid exhausting ESP32 DMA SRAM and tearing on SPI displays?**
-  It renders in 15/16-line RGB565 strip buffers (`7.2 KB` on `240×135`, `10 KB` on `320×170`) using dual `MALLOC_CAP_DMA` buffers synchronized via an `on_color_trans_done` ISR semaphore (zero `malloc`, zero blocking inside ISRs), saving 88%–93% RAM compared to full framebuffers.
-- **Where is the full interactive FAQ, API Reference & WebSerial Flasher?**
-  Visit [https://tinyblood-docs.pages.dev/](https://tinyblood-docs.pages.dev/) for 30 deep technical FAQs (USB-C CC resistors, LILYGO T-Deck boot mode, NVS wear-leveling, hard real-time RTOS boundaries, FTLC rationale, and Studio CSWSH security).
+<details open>
+<summary><strong>Can TinyBlood's 3.3V/5V and current guards replace physical PCB protection?</strong></summary>
+
+No. Software guards catch pin misconfigurations, over-current estimates, and ADC-sampled rail faults early, but never replace physical 3.3V/5V level shifters (`TXS0108E`/`BSS138`), `220Ω–1kΩ` series resistors, TVS diodes, or proper PMIC rail sequencing (such as `AXP192` `LDO2`/`LDO3` on M5StickC Plus).
+
+</details>
+
+<details>
+<summary><strong>How does TinyBlood drive 240×135 / 320×240 RGB565 SPI displays without tearing or blowing DMA RAM?</strong></summary>
+
+Using dual `MALLOC_CAP_DMA` 15/16-line strip buffers (`7.2 KB` on `240×135`, `10 KB` on `320×170`, saving 88%–93% internal SRAM vs. full frames) synchronized via an `on_color_trans_done` ISR binary semaphore (`xSemaphoreGiveFromISR`, zero `malloc` and zero blocking inside interrupts).
+
+</details>
+
+<details>
+<summary><strong>Why isn't my LILYGO T-Deck or ESP32-S3 detected over USB?</strong></summary>
+
+Check three hardware items first: (1) some boards lack 5.1 kΩ USB-C CC pull-down resistors—use a **USB-A to USB-C data cable** instead of direct C-to-C; (2) on LILYGO T-Deck, confirm the side power switch is **ON** and hold the trackball button (`GPIO0`) while toggling power/reset to expose ESP32-S3 ROM download mode (`0x303A:0x1001`); (3) close any other serial monitor holding an exclusive lock on the UART port.
+
+</details>
+
+<details>
+<summary><strong>How is <code>tinyblood --studio</code> secured without Electron or Node.js?</strong></summary>
+
+`--studio` is a 100% pure-Blood HTTP + RFC 6455 WebSocket server compiled directly into the `tinyblood` binary. It binds strictly to `127.0.0.1` (never LAN/WAN), generates a per-session random authentication token, and validates HTTP `Origin` headers to prevent cross-site WebSocket hijacking (CSWSH).
+
+</details>
+
+<details>
+<summary><strong>Where can I read all 30 technical FAQs (including FTLC rationale, NVS wear, and hard real-time RTOS boundaries)?</strong></summary>
+
+Open the interactive documentation site at **[https://tinyblood-docs.pages.dev/#faq](https://tinyblood-docs.pages.dev/#faq)**.
+
+</details>
 
 ---
 
 ## Open-Source Repositories, License & Contributing
 
-- **GitHub (Primary Repository)**: [https://github.com/ctkqiang/tinyblood](https://github.com/ctkqiang/tinyblood)
+<p align="center">
+  <a href="https://github.com/ctkqiang/tinyblood"><img src="https://img.shields.io/badge/Primary%20Repo-GitHub%20%E2%86%92-181717?style=for-the-badge&logo=github" alt="GitHub Primary Repo" /></a>
+  &nbsp;
+  <a href="https://gitlab.com/ctkqiang/tinyblood"><img src="https://img.shields.io/badge/Synchronized%20Mirror-GitLab%20%E2%86%92-FC6D26?style=for-the-badge&logo=gitlab&logoColor=white" alt="GitLab Synchronized Mirror" /></a>
+  &nbsp;
+  <a href="https://tinyblood-docs.pages.dev/"><img src="https://img.shields.io/badge/Interactive%20Docs-tinyblood--docs.pages.dev-dc2626?style=for-the-badge" alt="Interactive Docs" /></a>
+</p>
+
+- **GitHub (Primary)**: [https://github.com/ctkqiang/tinyblood](https://github.com/ctkqiang/tinyblood)
 - **GitLab (Synchronized Mirror)**: [https://gitlab.com/ctkqiang/tinyblood](https://gitlab.com/ctkqiang/tinyblood)
-- **Interactive Docs & WebSerial Flasher**: [https://tinyblood-docs.pages.dev/](https://tinyblood-docs.pages.dev/)
-- **License**: `MITNC-1.1` (`LicenseRef-MITNC-1.1`) · Strictly zero telemetry · Offline-capable.
-- **Contributing**: Read [`CONTRIBUTING.md`](./CONTRIBUTING.md) before opening a pull request or merge request.
+- **License**: **MIT + No Capture License (`MITNC-1.1` / `LicenseRef-MITNC-1.1`)** — strictly zero telemetry, fully offline-capable, open-source community first.
+- **Contributing**: Pull requests and merge requests are welcome! Read [`CONTRIBUTING.md`](./CONTRIBUTING.md) and [`SECURITY.md`](./SECURITY.md) before submitting.
