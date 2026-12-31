@@ -667,7 +667,10 @@ export function WebSerialFlasher({ locale }: WebSerialFlasherProps) {
           : `Downloading native ESP-IDF merged firmware ${matchedReleaseAsset.name} (${sourceLabel})...`
       );
       try {
-        const res = await fetch(matchedReleaseAsset.downloadUrl);
+        const cacheTag = matchedReleaseAsset.sha256 ? matchedReleaseAsset.sha256.slice(0, 16) : String(Date.now());
+        const sep = matchedReleaseAsset.downloadUrl.includes("?") ? "&" : "?";
+        const fetchUrl = `${matchedReleaseAsset.downloadUrl}${sep}v=${encodeURIComponent(cacheTag)}`;
+        const res = await fetch(fetchUrl, { cache: "no-store" });
         if (!res.ok) {
           throw new Error(`HTTP ${res.status}`);
         }

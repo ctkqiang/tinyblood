@@ -4,22 +4,22 @@
 
 /firmware/*.bin
   Content-Type: application/octet-stream
-  Cache-Control: public, max-age=3600
+  Cache-Control: no-cache, must-revalidate
   Access-Control-Allow-Origin: *
 
 /firmware/*.uf2
   Content-Type: application/octet-stream
-  Cache-Control: public, max-age=3600
+  Cache-Control: no-cache, must-revalidate
   Access-Control-Allow-Origin: *
 
 /firmware/*.hex
   Content-Type: text/plain; charset=utf-8
-  Cache-Control: public, max-age=3600
+  Cache-Control: no-cache, must-revalidate
   Access-Control-Allow-Origin: *
 
 /firmware/firmware-manifest.json
   Content-Type: application/json; charset=utf-8
-  Cache-Control: public, max-age=300
+  Cache-Control: no-cache, must-revalidate
   Access-Control-Allow-Origin: *
 
 /llms.txt
