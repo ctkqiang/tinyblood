@@ -100,3 +100,51 @@ jobs:
               --generate-notes \
               "${EXTRA_FLAGS[@]}"
           fi
+          gh release view "${RELEASE_TAG}" --json body --jq .body > /tmp/gitee-release-notes.md || true
+
+      - name: Mirror Release & Assets to Gitee Releases
+        env:
+          GITEE_PUSH_TOKEN: ${{ secrets.GITEE_PUSH_TOKEN }}
+          GITEE_API_TOKEN: ${{ secrets.GITEE_API_TOKEN }}
+          GITEE_REPO_URL: ${{ vars.GITEE_REPO_URL || 'https://gitee.com/ctkqiang/tinyblood.git' }}
+          GITEE_USERNAME: ${{ vars.GITEE_USERNAME || 'ctkqiang' }}
+          GITEE_OWNER: ${{ vars.GITEE_OWNER || 'ctkqiang' }}
+          GITEE_REPO_NAME: ${{ vars.GITEE_REPO_NAME || 'tinyblood' }}
+          RELEASE_TAG: ${{ steps.assets.outputs.tag }}
+          IS_PRERELEASE: ${{ steps.assets.outputs.is_prerelease }}
+        run: |
+          set -euo pipefail
+          if [ -z "${GITEE_PUSH_TOKEN}" ] && [ -z "${GITEE_API_TOKEN}" ]; then
+            echo "Skipping Gitee Release publish: neither GITEE_PUSH_TOKEN nor GITEE_API_TOKEN is configured."
+            exit 0
+          fi
+          if [ -n "${GITEE_PUSH_TOKEN}" ]; then
+            askpass="$(mktemp)"
+            trap 'rm -f "${askpass}"' EXIT
+            chmod 700 "${askpass}"
+            cat > "${askpass}" <<'EOF'
+          #!/bin/sh
+          case "$1" in
+            *Username*) printf '%s\n' "${GITEE_USERNAME}" ;;
+            *) printf '%s\n' "${GITEE_PUSH_TOKEN}" ;;
+          esac
+          EOF
+            export GIT_ASKPASS="${askpass}"
+            export GIT_TERMINAL_PROMPT=0
+            git push "${GITEE_REPO_URL}" "refs/tags/${RELEASE_TAG}:refs/tags/${RELEASE_TAG}" || true
+          fi
+          if [ "${IS_PRERELEASE}" = "true" ]; then
+            TITLE="TinyBlood ${RELEASE_TAG} (Dev Beta)"
+          else
+            TITLE="TinyBlood ${RELEASE_TAG}"
+          fi
+          python3 ci/jobs/publish_gitee_release.py \
+            --owner "${GITEE_OWNER}" \
+            --repo "${GITEE_REPO_NAME}" \
+            --tag "${RELEASE_TAG}" \
+            --title "${TITLE}" \
+            --body-file /tmp/gitee-release-notes.md \
+            --prerelease "${IS_PRERELEASE}" \
+            --target-commitish "${GITHUB_SHA}" \
+            --assets-dir release-assets \
+            --overwrite-assets
