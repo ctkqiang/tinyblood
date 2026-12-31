@@ -718,27 +718,48 @@ export default function App() {
                 <CardTitle className="text-base">{t.localDemoTitle}</CardTitle>
                 <CardDescription>{t.localDemoDesc}</CardDescription>
               </CardHeader>
-              <CardContent className="grid gap-4 md:grid-cols-2">
-                <CodeBlock
-                  label={
-                    locale === "zh"
-                      ? "启动纯 Blood 本地门户与跨网分享 (127.0.0.1:4177)"
-                      : "Launch Pure-Blood Studio & Remote Tunnel (127.0.0.1:4177)"
-                  }
-                  code={`make build && ./tinyblood studio\n./tinyblood studio --share`}
-                  copyText={t.copy}
-                  copiedText={t.copied}
-                />
-                <CodeBlock
-                  label={
-                    locale === "zh"
-                      ? "免硬件试跑官方 /demo 示例"
-                      : "Run Built-in /demo Firmwares Locally"
-                  }
-                  code={`blood run tinyblood.demo.m5stack_c1_wifi_analyzer_ui.main\nblood run tinyblood.demo.esp8266_wifi_scanner.main`}
-                  copyText={t.copy}
-                  copiedText={t.copied}
-                />
+              <CardContent className="space-y-4">
+                <figure className="overflow-hidden rounded-xl border border-border/80 bg-muted/20">
+                  <img
+                    src="./images/studio-portal.png"
+                    alt={
+                      locale === "zh"
+                        ? "TinyBlood Studio 纯 Blood 本地硬件工作台实时 USB 遥测界面"
+                        : "TinyBlood Studio pure-Blood localhost hardware profiler streaming live USB telemetry"
+                    }
+                    width={1024}
+                    height={518}
+                    loading="lazy"
+                    className="h-auto w-full object-cover"
+                  />
+                  <figcaption className="border-t border-border/70 px-3 py-2 text-xs text-muted-foreground">
+                    {locale === "zh"
+                      ? "TinyBlood Studio 实机截图（127.0.0.1:4177）：自动连接 USB 串口并实时绘制 SRAM 时间线、引脚遥测与热点增量。"
+                      : "Live capture of TinyBlood Studio (127.0.0.1:4177) auto-connected over USB, plotting real-time SRAM timeline curves and hardware pin telemetry."}
+                  </figcaption>
+                </figure>
+                <div className="grid gap-4 md:grid-cols-2">
+                  <CodeBlock
+                    label={
+                      locale === "zh"
+                        ? "启动纯 Blood 本地门户与跨网分享 (127.0.0.1:4177)"
+                        : "Launch Pure-Blood Studio & Remote Tunnel (127.0.0.1:4177)"
+                    }
+                    code={`make build && ./tinyblood studio\n./tinyblood studio --share`}
+                    copyText={t.copy}
+                    copiedText={t.copied}
+                  />
+                  <CodeBlock
+                    label={
+                      locale === "zh"
+                        ? "免硬件试跑官方 /demo 示例"
+                        : "Run Built-in /demo Firmwares Locally"
+                    }
+                    code={`blood run tinyblood.demo.m5stack_c1_wifi_analyzer_ui.main\nblood run tinyblood.demo.esp8266_wifi_scanner.main`}
+                    copyText={t.copy}
+                    copiedText={t.copied}
+                  />
+                </div>
               </CardContent>
             </Card>
           </div>

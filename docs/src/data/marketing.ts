@@ -169,6 +169,33 @@ export const FEATURE_SPOTLIGHTS: FeatureSpotlight[] = [
     ctaZh: "一键烧录同款固件",
     ctaEn: "Flash This Demo Now",
   },
+  {
+    id: "pure-blood-studio",
+    eyebrowZh: "纯 BLOOD 本地硬件工作台 · TINYBLOOD STUDIO",
+    eyebrowEn: "PURE-BLOOD LOCALHOST WORKBENCH · TINYBLOOD STUDIO",
+    titleZh: "零 Electron 本地剖析门户：实时 USB 串口流、SRAM 曲线与原生烧录",
+    titleEn: "Pure-Blood Localhost Profiler: Live USB Telemetry, SRAM Curves & Direct Flashing",
+    descZh:
+      "运行 ./tinyblood studio 即可启动纯 Blood 编写的 RFC 6455 WebSocket + HTTP 本地工作台（127.0.0.1:4177，256-bit 令牌防护），自动识别 USB 串口并实时绘制芯片内存曲线、引脚遥测与串口日志，支持 --share 建立免安装 Cloudflare Quick Tunnel 跨网调试。",
+    descEn:
+      "Run ./tinyblood studio to launch a pure-Blood RFC 6455 WebSocket + HTTP workbench on 127.0.0.1:4177 protected by a 256-bit session token. It auto-detects connected USB boards, streams live SRAM timelines and hardware pin telemetry, flashes .blood or .bin images directly, and supports zero-install Cloudflare Quick Tunnels via --share.",
+    bulletsZh: [
+      "USB 插入自动连接并持续解析真实固件 SRAM/Flash 曲线与引脚遥测，拔出即自动断开且不伪造占位数据",
+      "内置全平台键盘快捷键（1-4、r/R、s、p、c、/、Ctrl/⌘+K、?）与带时间戳、HEX 视图及历史指令的串口台",
+      "单二进制编译交付，零 Node.js、零 Electron 依赖，支持深浅色主题与中英实时切换",
+    ],
+    bulletsEn: [
+      "Auto-detects USB serial boards on plug-in and plots live firmware SRAM/Flash curves and pin telemetry with zero fabricated data",
+      "Cross-platform keyboard shortcuts (1-4, r/R, s, p, c, /, Ctrl/⌘+K, ?) and a serial console with timestamps, HEX view, and history",
+      "Compiled into the single tinyblood binary with zero Node.js or Electron runtime overhead",
+    ],
+    image: "./images/studio-portal.png",
+    imageAltZh: "TinyBlood Studio 纯 Blood 本地硬件工作台实拍截图，展示实时 USB 串口连接与 ESP32 SRAM 曲线",
+    imageAltEn: "Live screenshot of TinyBlood Studio localhost workbench streaming real USB serial telemetry and SRAM timeline",
+    ctaHref: "#playground",
+    ctaZh: "查看启动命令",
+    ctaEn: "Launch Studio",
+  },
 ];
 
 export const COMPARISON_ROWS: ComparisonRow[] = [
