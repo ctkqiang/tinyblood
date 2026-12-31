@@ -14,10 +14,10 @@
       "snippet": "priv fn read_command_line() -> Option<str> needs { std.sys.Stdio } fails { std.sys.IoError, std.Malformed } {"
     },
     {
-      "fingerprint": "f4db0eeb769a41b2",
+      "fingerprint": "766caea0cd6d9624",
       "file": "main.blood",
       "rule": "blood_capability_needs",
-      "snippet": "priv fn run_session(cfg: CliConfig) -> () needs { std.sys.Stdio, std.sys.Clock, std.sys.Fs, tinyblood.monitor.Uploader, tinyblood.monitor.SerialPort } fails { std.sys.IoError, std.Malformed } {"
+      "snippet": "priv fn run_session(cfg: CliConfig) -> Option<tinyblood.i18n.Locale> needs { std.sys.Stdio, std.sys.Clock, std.sys.Fs, tinyblood.monitor.Uploader, tinyblood.monitor.SerialPort } fails { std.sys.IoError, std.Malformed } {"
     },
     {
       "fingerprint": "0a9dca9c13d103f7",
@@ -50,10 +50,10 @@
       "snippet": "provide { tinyblood.flasher.NativeByteLink, tinyblood.monitor.SimUploader, tinyblood.monitor.SimSerialPort } {"
     },
     {
-      "fingerprint": "97164e0ff64b465a",
+      "fingerprint": "b99627fb73b5dd12",
       "file": "main.blood",
       "rule": "blood_capability_provide",
-      "snippet": "provide { tinyblood.monitor.SimUploader, tinyblood.monitor.SimSerialPort } {"
+      "snippet": "let next_studio = provide { tinyblood.monitor.SimUploader, tinyblood.monitor.SimSerialPort } {"
     },
     {
       "fingerprint": "99915a28e02205ec",
@@ -1508,10 +1508,22 @@
       "snippet": "priv fn close_opt_fd(move opt: Option<std.os.Fd>) needs { std.sys.Net } {"
     },
     {
-      "fingerprint": "e8a8f6e663544701",
+      "fingerprint": "d4119f611b34644c",
       "file": "studio/server.blood",
       "rule": "blood_capability_needs",
-      "snippet": ") -> () needs { std.sys.Stdio, std.sys.Clock, std.sys.Fs, std.sys.Net, std.sys.Random, tinyblood.monitor.Uploader, tinyblood.monitor.SerialPort, tinyblood.flasher.ByteLink } fails { std.sys.IoError } {"
+      "snippet": "priv fn try_launch_browser_cmd(program: str, args: Vec<str>) -> bool needs { std.sys.Process } {"
+    },
+    {
+      "fingerprint": "24c557bfdce72dd7",
+      "file": "studio/server.blood",
+      "rule": "blood_capability_needs",
+      "snippet": "priv fn open_browser_url(url: str) -> bool needs { std.sys.Process, std.sys.Env } {"
+    },
+    {
+      "fingerprint": "caaf9cc9b9e18fb4",
+      "file": "studio/server.blood",
+      "rule": "blood_capability_needs",
+      "snippet": ") -> () needs { std.sys.Stdio, std.sys.Clock, std.sys.Fs, std.sys.Net, std.sys.Random, std.sys.Process, std.sys.Env, tinyblood.monitor.Uploader, tinyblood.monitor.SerialPort, tinyblood.flasher.ByteLink } fails { std.sys.IoError } {"
     },
     {
       "fingerprint": "b7fe8d13dd0a843d",

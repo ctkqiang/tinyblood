@@ -86,3 +86,22 @@ test "cli parser supports --studio and --studio-port flags" {
     assert cfg.studio_port == 4888u16
     assert cfg.board == tinyblood.monitor.BoardTarget.Esp32S3
 }
+
+test "cli supports modern blood-style verbs and monitor w studio key" {
+    let studio_cfg = parse_cli_args(["tinyblood", "studio", "--locale", "en", "--no-open"])
+    assert studio_cfg.studio_mode
+    assert studio_cfg.locale == tinyblood.i18n.Locale.En
+    assert !studio_cfg.auto_open_browser
+
+    let flash_cfg = parse_cli_args(["tinyblood", "flash", "app.bin", "--board", "esp32"])
+    assert flash_cfg.flash_path == "app.bin"
+    assert flash_cfg.hardware_mode
+    assert flash_cfg.board == tinyblood.monitor.BoardTarget.Esp32
+
+    let run_cfg = parse_cli_args(["tinyblood", "run", "demo/blink.blood", "--board", "esp32"])
+    assert run_cfg.run_blood_path == "demo/blink.blood"
+    assert run_cfg.hardware_mode
+
+    assert tinyblood.monitor.parse_key("w") == tinyblood.monitor.MonitorKey.OpenStudio
+    assert tinyblood.monitor.parse_key("studio") == tinyblood.monitor.MonitorKey.OpenStudio
+}

@@ -151,13 +151,41 @@ priv fn close_opt_fd(move opt: Option<std.os.Fd>) needs { std.sys.Net } {
     }
 }
 
+priv fn try_launch_browser_cmd(program: str, args: Vec<str>) -> bool needs { std.sys.Process } {
+    let cmd = std.sys.command(program)
+    cmd.args = args.clone()
+    cmd.timeout_ns = 3000000000u64
+    try {
+        let _ = std.sys.Process.run(cmd)?
+        true
+    } catch {
+        std.sys.IoError { .. } => false,
+        std.sys.Nonzero { .. } => false,
+    }
+}
+
+priv fn open_browser_url(url: str) -> bool needs { std.sys.Process, std.sys.Env } {
+    if std.sys.Env.var("CI") is .Some(_) {
+        return false
+    }
+    if try_launch_browser_cmd("open", [url.clone()]) {
+        return true
+    }
+    if try_launch_browser_cmd("xdg-open", [url.clone()]) {
+        return true
+    }
+    try_launch_browser_cmd("cmd", ["/c", "start", "", url.clone()])
+}
+
 pub fn run_studio_server(
     board: tinyblood.monitor.BoardTarget,
     port: str,
     baud: u32,
     locale: tinyblood.i18n.Locale,
     studio_port: u16,
-) -> () needs { std.sys.Stdio, std.sys.Clock, std.sys.Fs, std.sys.Net, std.sys.Random, tinyblood.monitor.Uploader, tinyblood.monitor.SerialPort, tinyblood.flasher.ByteLink } fails { std.sys.IoError } {
+    auto_open_browser: bool,
+) -> () needs { std.sys.Stdio, std.sys.Clock, std.sys.Fs, std.sys.Net, std.sys.Random, std.sys.Process, std.sys.Env, tinyblood.monitor.Uploader, tinyblood.monitor.SerialPort, tinyblood.flasher.ByteLink } fails { std.sys.IoError } {
+    let boot_start_ns = std.sys.Clock.now()
     let token = generate_session_token()
     let opts = std.sys.ListenOptions {
         reuse_addr: true,
@@ -173,20 +201,34 @@ pub fn run_studio_server(
 
     let st = StudioState.new(board, port, baud, locale, token, actual_port)
     let url = "http://127.0.0.1:${actual_port}/?token=${token}"
+    let spec = board.spec()
+    let opened = if auto_open_browser { open_browser_url(url) } else { false }
+    let boot_ms = (std.sys.Clock.now() - boot_start_ns) / 1000000
+    let esc = std.text.from_utf8_lossy([27u8])
+    let red = "${esc}[1;31m"
+    let bold = "${esc}[1;37m"
+    let dim = "${esc}[90m"
+    let cyan = "${esc}[36m"
+    let green = "${esc}[32m"
+    let amber = "${esc}[33m"
+    let rst = "${esc}[0m"
+    let bar = "${red}━━━━━━━━━━━━━━━━━${rst} ${dim}━━━${rst} ${cyan}━━━━━━━━━━━━━━━━━━━━━━━${rst} ${dim}━━━━━━━━━━━━━━━━━━━━━${rst} ${green}━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━${rst} ${dim}━${rst}"
+    let browser_tag = match locale {
+        .Zh => if opened { "${green}已自动打开浏览器${rst}" } else { "${amber}请手动打开上方链接${rst}" },
+        .En => if opened { "${green}browser opened${rst}" } else { "${amber}open URL manually${rst}" },
+    }
     match locale {
         .Zh => {
-            std.sys.Stdio.write_out("====================================================================\n")?
-            std.sys.Stdio.write_out("TinyBlood Studio 本地硬件分析与原生烧录门户（100% 纯 Blood 驱动）\n")?
-            std.sys.Stdio.write_out("本地安全访问地址: ${url}\n")?
-            std.sys.Stdio.write_out("监听范围: 仅 127.0.0.1 | WebSocket: ws://127.0.0.1:${actual_port}/ws | 按 Ctrl+C 停止\n")?
-            std.sys.Stdio.write_out("====================================================================\n")?
+            std.sys.Stdio.write_out("${red}studio${rst}  ${bold}tinyblood${rst}  ${cyan}127.0.0.1:${actual_port}${rst}  ${spec.name} ${dim}(${spec.arch})${rst}  ${green}ready${rst}  ${dim}${boot_ms} ms${rst}\n")?
+            std.sys.Stdio.write_out("${bar}\n")?
+            std.sys.Stdio.write_out("${dim}portal${rst}  ${bold}${url}${rst}\n")?
+            std.sys.Stdio.write_out("${dim}socket${rst}  ws://127.0.0.1:${actual_port}/ws    ${dim}scope${rst}  127.0.0.1    ${dim}ui${rst}  ${browser_tag}    ${dim}stop${rst}  Ctrl+C\n")?
         },
         .En => {
-            std.sys.Stdio.write_out("====================================================================\n")?
-            std.sys.Stdio.write_out("TinyBlood Studio Local Hardware Profiler & Native Flasher (100% Blood)\n")?
-            std.sys.Stdio.write_out("Open in browser: ${url}\n")?
-            std.sys.Stdio.write_out("Bound strictly to 127.0.0.1 | WebSocket: ws://127.0.0.1:${actual_port}/ws | Ctrl+C to stop\n")?
-            std.sys.Stdio.write_out("====================================================================\n")?
+            std.sys.Stdio.write_out("${red}studio${rst}  ${bold}tinyblood${rst}  ${cyan}127.0.0.1:${actual_port}${rst}  ${spec.name} ${dim}(${spec.arch})${rst}  ${green}ready${rst}  ${dim}${boot_ms} ms${rst}\n")?
+            std.sys.Stdio.write_out("${bar}\n")?
+            std.sys.Stdio.write_out("${dim}portal${rst}  ${bold}${url}${rst}\n")?
+            std.sys.Stdio.write_out("${dim}socket${rst}  ws://127.0.0.1:${actual_port}/ws    ${dim}scope${rst}  127.0.0.1    ${dim}ui${rst}  ${browser_tag}    ${dim}stop${rst}  Ctrl+C\n")?
         },
     }
 

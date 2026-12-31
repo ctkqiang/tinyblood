@@ -6,6 +6,7 @@ pub enum MonitorKey {
     HotRestart,
     ShowHardwareTable,
     ShowMemory,
+    OpenStudio,
     TogglePause,
     ExportReport { csv: bool },
     FilterLevel { level: tinyblood.logger.LogLevel },
@@ -27,6 +28,8 @@ pub fn parse_key(raw: str) -> MonitorKey {
         MonitorKey.ShowHardwareTable
     } else if trimmed == "m" || trimmed == "M" {
         MonitorKey.ShowMemory
+    } else if trimmed == "w" || trimmed == "W" || trimmed == "studio" || trimmed == "web" {
+        MonitorKey.OpenStudio
     } else if trimmed == "p" || trimmed == "P" {
         MonitorKey.TogglePause
     } else if trimmed == "e" {
@@ -73,6 +76,7 @@ pub enum MonitorEvent {
     UploadFailed { mode: UploadMode, revision: u64, reason: str },
     HardwareTableViewed,
     LocaleSwitched { locale: tinyblood.i18n.Locale },
+    StudioLaunched,
     MemorySummaryViewed,
     StreamPaused { paused: bool },
     ReportExported { format: str, rows: u64 },
@@ -324,14 +328,21 @@ pub fn MonitorSession.stage_image(
 pub fn MonitorSession.banner(session: MonitorSession) -> str {
     let loc = session.logger.locale
     let spec = session.board.spec()
-    let title = tinyblood.i18n.text(loc, .BannerTitle)
-    let board_label = tinyblood.i18n.text(loc, .BoardLabel)
-    let port_label = tinyblood.i18n.text(loc, .PortLabel)
-    let baud_label = tinyblood.i18n.text(loc, .BaudLabel)
-    let rev_label = tinyblood.i18n.text(loc, .RevisionLabel)
     let lang_tag = tinyblood.i18n.locale_code(loc)
     let help = session.help_text()
-    "============================================================\n${title} [${lang_tag}]\n${board_label}: ${spec.name} (${spec.arch}, ${tinyblood.logger.format_voltage_v(spec.logic_voltage_mv)}, ${spec.max_current_ma}mA/pin, ${tinyblood.logger.format_size_human(spec.flash_bytes)} Flash) | ${port_label}: ${session.port} | ${baud_label}: ${session.baud} | ${rev_label}: #${session.revision}\n------------------------------------------------------------\n${help}\n============================================================"
+    let esc = std.text.from_utf8_lossy([27u8])
+    let red = "${esc}[1;31m"
+    let bold = "${esc}[1;37m"
+    let dim = "${esc}[90m"
+    let cyan = "${esc}[36m"
+    let green = "${esc}[32m"
+    let rst = "${esc}[0m"
+    let bar = "${red}━━━━━━━━━━━━━━━━━${rst} ${dim}━━━${rst} ${cyan}━━━━━━━━━━━━━━━━━━━━━━━${rst} ${dim}━━━━━━━━━━━━━━━━━━━━━${rst} ${green}━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━${rst} ${dim}━${rst}"
+    let portal_footer = match loc {
+        .Zh => "${red}portal${rst}  按 ${bold}w${rst} 或运行 ${cyan}tinyblood studio${rst} ${dim}->${rst} http://127.0.0.1:4177 ${dim}(自动打开浏览器)${rst}",
+        .En => "${red}portal${rst}  press ${bold}w${rst} or run ${cyan}tinyblood studio${rst} ${dim}->${rst} http://127.0.0.1:4177 ${dim}(auto-opens browser)${rst}",
+    }
+    "${red}monitor${rst}  ${bold}tinyblood${rst}  ${dim}v0.1.0 [${lang_tag}]${rst}  ${cyan}${spec.name}${rst} ${dim}(${spec.arch} · ${tinyblood.logger.format_voltage_v(spec.logic_voltage_mv)} · ${spec.max_current_ma}mA · ${tinyblood.logger.format_size_human(spec.flash_bytes)})${rst}  ${session.port} ${dim}@ ${session.baud} · rev #${session.revision}${rst}\n${bar}\n${help}\n${bar}\n${portal_footer}"
 }
 
 pub fn MonitorSession.help_text(session: MonitorSession) -> str {
@@ -340,6 +351,7 @@ pub fn MonitorSession.help_text(session: MonitorSession) -> str {
     let shift_r_hint = tinyblood.i18n.text(loc, .HotRestartHint)
     let t_hint = tinyblood.i18n.text(loc, .TableHint)
     let m_hint = tinyblood.i18n.text(loc, .MemorySummaryHint)
+    let w_hint = tinyblood.i18n.text(loc, .StudioHint)
     let p_hint = tinyblood.i18n.text(loc, .PauseHint)
     let e_hint = tinyblood.i18n.text(loc, .ExportHint)
     let f_hint = tinyblood.i18n.text(loc, .FilterHint)
@@ -348,7 +360,11 @@ pub fn MonitorSession.help_text(session: MonitorSession) -> str {
     let c_hint = tinyblood.i18n.text(loc, .ClearHint)
     let h_hint = tinyblood.i18n.text(loc, .HelpHint)
     let q_hint = tinyblood.i18n.text(loc, .QuitHint)
-    "  r  ${r_hint}\n  R  ${shift_r_hint}\n  t  ${t_hint}\n  m  ${m_hint}\n  p  ${p_hint}\n  e  ${e_hint}\n  f  ${f_hint}\n  /  ${s_hint}\n  l  ${l_hint}\n  c  ${c_hint}\n  h  ${h_hint}\n  q  ${q_hint}"
+    let esc = std.text.from_utf8_lossy([27u8])
+    let key = "${esc}[1;31m"
+    let dim = "${esc}[90m"
+    let rst = "${esc}[0m"
+    "  ${key}r${rst}          ${r_hint}\n  ${key}R${rst}          ${shift_r_hint}\n  ${key}t${rst}          ${t_hint}\n  ${key}m${rst}          ${m_hint}\n  ${key}w${rst}          ${w_hint}\n  ${key}p${rst}          ${p_hint}\n  ${key}e / E${rst}      ${e_hint}\n  ${key}f <level>${rst}  ${f_hint}\n  ${key}/<query>${rst}   ${s_hint}\n  ${key}l${rst}          ${l_hint}\n  ${key}c${rst} ${dim}·${rst} ${key}h${rst} ${dim}·${rst} ${key}q${rst}  ${c_hint} ${dim}·${rst} ${h_hint} ${dim}·${rst} ${q_hint}"
 }
 
 pub fn MonitorSession.hardware_table(session: MonitorSession) -> str {
@@ -736,6 +752,14 @@ pub fn MonitorSession.handle_input(
             session.events.push(MonitorEvent.MemorySummaryViewed)
             MonitorStep {
                 output: session.logger.format_report(),
+                should_exit: false,
+                event_count: session.events.len(),
+            }
+        },
+        .OpenStudio => {
+            session.events.push(MonitorEvent.StudioLaunched)
+            MonitorStep {
+                output: tinyblood.i18n.text(session.logger.locale, .StudioLaunchingNotice),
                 should_exit: false,
                 event_count: session.events.len(),
             }

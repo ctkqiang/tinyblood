@@ -15,6 +15,7 @@ pub struct CliConfig {
     pub hardware_mode: bool,
     pub studio_mode: bool,
     pub studio_port: u16,
+    pub auto_open_browser: bool,
     pub show_help: bool,
     pub show_version: bool,
 }
@@ -73,6 +74,7 @@ pub fn parse_cli_args(args: Vec<str>) -> CliConfig {
     let hardware_mode = false
     let studio_mode = false
     let studio_port: u16 = 4177u16
+    let auto_open_browser = true
     let show_help = false
     let show_version = false
 
@@ -80,14 +82,26 @@ pub fn parse_cli_args(args: Vec<str>) -> CliConfig {
     let n = args.len()
     while i < n {
         let arg = args[i]
-        if arg == "--help" || arg == "-h" {
+        if arg == "--help" || arg == "-h" || arg == "help" {
             show_help = true
-        } else if arg == "--version" || arg == "-V" {
+        } else if arg == "--version" || arg == "-V" || arg == "version" {
             show_version = true
         } else if arg == "--hardware" {
             hardware_mode = true
-        } else if arg == "--studio" || arg == "--web" {
+        } else if arg == "--studio" || arg == "--web" || arg == "studio" || arg == "web" {
             studio_mode = true
+        } else if arg == "--no-open" {
+            auto_open_browser = false
+        } else if arg == "monitor" {
+            studio_mode = false
+        } else if arg == "flash" && (i + 1) < n {
+            i = i + 1
+            flash_path = args[i].clone()
+            hardware_mode = true
+        } else if arg == "run" && (i + 1) < n {
+            i = i + 1
+            run_blood_path = args[i].clone()
+            hardware_mode = true
         } else if arg == "--studio-port" && (i + 1) < n {
             i = i + 1
             studio_mode = true
@@ -165,15 +179,24 @@ pub fn parse_cli_args(args: Vec<str>) -> CliConfig {
         hardware_mode,
         studio_mode,
         studio_port,
+        auto_open_browser,
         show_help,
         show_version,
     }
 }
 
 priv fn cli_help_text(locale: tinyblood.i18n.Locale) -> str {
+    let esc = std.text.from_utf8_lossy([27u8])
+    let red = "${esc}[1;31m"
+    let bold = "${esc}[1;37m"
+    let dim = "${esc}[90m"
+    let cyan = "${esc}[36m"
+    let green = "${esc}[32m"
+    let rst = "${esc}[0m"
+    let bar = "${red}━━━━━━━━━━━━━━━━━${rst} ${dim}━━━${rst} ${cyan}━━━━━━━━━━━━━━━━━━━━━━━${rst} ${dim}━━━━━━━━━━━━━━━━━━━━━${rst} ${green}━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━${rst} ${dim}━${rst}"
     match locale {
-        .Zh => "TinyBlood 嵌入式原生烧录器、.blood 字节码编译器与硬件遥测监视器\n用法: tinyblood [选项]\n\n选项:\n  --board <slug>        目标开发板（如 esp32, esp32-s3, esp32-c3, esp8266, uno, pico, stm32f103, teensy41, attiny85）\n  --port <device>       串口设备路径或 UF2 挂载目录（默认 /dev/cu.usbmodem101）\n  --run <file.blood>    将 .blood 硬件指令编译为 TBB1 字节码并直传开发板 NVS 持久化运行\n                        支持片上原语: pin_mode / gpio_write / pwm_write / delay_ms / log / ui_draw\n  --runtime <file.bin>  首次引导：先用内置原生烧录器写入 TinyBlood VM 运行时，再推送 --run 字节码\n  --flash <bin|hex|uf2> 内置原生直刷（支持 ESP32/ESP8266 SLIP、Uno/Mega/Nano/ATtiny85 STK500、STM32 AN3155、Pico/Feather UF2）\n  --flash-only          仅执行烧录/推送，完成后直接退出而不进入监视器\n  --offset <addr>       自定义烧录起始地址（支持 0x10000 十六进制或十进制）\n  --firmware <name>     固件名称（默认 esp32-controller）\n  --image <elf|bin>     自动解析真实 ELF/BIN 固件的 Flash 与 SRAM 占用并载入容量守卫\n  --baud <rate>         自定义波特率（默认使用开发板标准波特率）\n  --locale <zh|en>      界面语言（默认 zh）\n  --hardware            使用内置原生 USB 串口与烧录层（默认使用安全模拟层）\n  --studio              启动 100% 纯 Blood 驱动的本地 127.0.0.1 硬件性能分析与直连烧录门户（中英双语）\n  --studio-port <port>  指定 TinyBlood Studio 本地监听端口（默认 4177）\n  -V, --version         显示版本号\n  -h, --help            显示此帮助信息",
-        .En => "TinyBlood Native Embedded Flasher, .blood Bytecode Compiler & Hardware Telemetry Monitor\nUsage: tinyblood [options]\n\nOptions:\n  --board <slug>        Target board (e.g. esp32, esp32-s3, esp32-c3, esp8266, uno, pico, stm32f103, teensy41, attiny85)\n  --port <device>       Serial port path or UF2 volume path (default: /dev/cu.usbmodem101)\n  --run <file.blood>    Compile .blood hardware ops to TBB1 bytecode and push over USB with NVS persistence\n                        Supported on-chip primitives: pin_mode / gpio_write / pwm_write / delay_ms / log / ui_draw\n  --runtime <file.bin>  Bootstrap: flash the TinyBlood VM runtime first with our built-in native flasher, then push --run bytecode\n  --flash <bin|hex|uf2> Built-in native flasher (ESP32/ESP8266 SLIP, Uno/Mega/Nano/ATtiny85 STK500, STM32 AN3155, Pico/Feather UF2)\n  --flash-only          Exit immediately after flashing/pushing instead of opening the serial monitor\n  --offset <addr>       Override flash offset address (hex 0x... or decimal)\n  --firmware <name>     Firmware name (default: esp32-controller)\n  --image <elf|bin>     Auto-inspect real ELF/BIN Flash & SRAM section sizes for pre-flash guards\n  --baud <rate>         Custom baud rate (default: board spec default_baud)\n  --locale <zh|en>      Display locale (default: zh)\n  --hardware            Use built-in native USB serial and flasher layers (default: simulator layers)\n  --studio              Launch the 100% pure-Blood 127.0.0.1 hardware profiler & direct flash portal (zh/en)\n  --studio-port <port>  Custom localhost port for TinyBlood Studio (default: 4177)\n  -V, --version         Show version\n  -h, --help            Show this help message",
+        .Zh => "${red}usage${rst}  ${bold}tinyblood${rst} ${dim}[options] <verb> [args]${rst}\n${bar}\n  ${red}studio${rst}      启动纯 Blood 本地硬件分析与直刷网页门户 ${dim}(自动打开浏览器 · 127.0.0.1:4177)${rst}\n  ${red}flash${rst}       内置原生 USB 烧录 .bin/.hex/.uf2 ${dim}(SLIP · STK500 · AN3155 · UF2)${rst}\n  ${red}run${rst}         编译 .blood -> TBB1 字节码并直传开发板 NVS 持久化运行\n  ${red}monitor${rst}     启动交互式串口监视器、10 列硬件表与热重载工具链\n\n${dim}flags:${rst} --board SLUG · --port DEV · --baud RATE · --image ELF|BIN · --offset ADDR\n       --runtime BIN · --flash-only · --hardware · --studio-port PORT · --no-open · --locale zh|en · -V · -h\n${dim}more:${rst}  监视器内按 ${bold}w${rst} 一键打开网页门户 · ${cyan}tinyblood studio --hardware${rst} · ${cyan}tinyblood flash app.bin --board esp32${rst}",
+        .En => "${red}usage${rst}  ${bold}tinyblood${rst} ${dim}[options] <verb> [args]${rst}\n${bar}\n  ${red}studio${rst}      launch pure-Blood localhost hardware profiler & flash portal ${dim}(auto-opens browser · 127.0.0.1:4177)${rst}\n  ${red}flash${rst}       flash .bin/.hex/.uf2 over native USB ${dim}(SLIP · STK500 · AN3155 · UF2)${rst}\n  ${red}run${rst}         compile .blood -> TBB1 bytecode & push to on-chip NVS VM\n  ${red}monitor${rst}     start interactive serial monitor, 10-col hardware table & hot reload\n\n${dim}flags:${rst} --board SLUG · --port DEV · --baud RATE · --image ELF|BIN · --offset ADDR\n       --runtime BIN · --flash-only · --hardware · --studio-port PORT · --no-open · --locale zh|en · -V · -h\n${dim}more:${rst}  press ${bold}w${rst} inside monitor to launch web portal · ${cyan}tinyblood studio --hardware${rst} · ${cyan}tinyblood flash app.bin --board esp32${rst}",
     }
 }
 
@@ -192,7 +215,8 @@ priv fn read_command_line() -> Option<str> needs { std.sys.Stdio } fails { std.s
     }
 }
 
-priv fn run_session(cfg: CliConfig) -> () needs { std.sys.Stdio, std.sys.Clock, std.sys.Fs, tinyblood.monitor.Uploader, tinyblood.monitor.SerialPort } fails { std.sys.IoError, std.Malformed } {
+priv fn run_session(cfg: CliConfig) -> Option<tinyblood.i18n.Locale> needs { std.sys.Stdio, std.sys.Clock, std.sys.Fs, tinyblood.monitor.Uploader, tinyblood.monitor.SerialPort } fails { std.sys.IoError, std.Malformed } {
+    let launch_studio_locale: Option<tinyblood.i18n.Locale> = .None
     let session = tinyblood.monitor.MonitorSession.new(
         cfg.firmware,
         cfg.board,
@@ -280,9 +304,13 @@ priv fn run_session(cfg: CliConfig) -> () needs { std.sys.Stdio, std.sys.Clock, 
                             let tx_cmd = trimmed.replace(">", "").trim()
                             write_line(session.send_serial(tx_cmd))?
                         } else {
+                            let key = tinyblood.monitor.parse_key(trimmed)
                             let step = session.handle_input(trimmed)
                             write_line(step.output)?
-                            if step.should_exit {
+                            if key == tinyblood.monitor.MonitorKey.OpenStudio {
+                                launch_studio_locale = .Some(session.locale())
+                                session.running = false
+                            } else if step.should_exit {
                                 session.running = false
                             }
                         }
@@ -291,6 +319,7 @@ priv fn run_session(cfg: CliConfig) -> () needs { std.sys.Stdio, std.sys.Clock, 
             },
         }
     }
+    launch_studio_locale
 }
 
 priv fn run_direct_flash(cfg: CliConfig) -> bool needs { std.sys.Stdio, std.sys.Clock, std.sys.Fs, tinyblood.flasher.ByteLink } fails { std.sys.IoError } {
@@ -399,11 +428,11 @@ pub fn main() fails { std.sys.IoError, std.Malformed } {
         if cfg.studio_mode {
             if cfg.hardware_mode {
                 provide { tinyblood.flasher.NativeByteLink, tinyblood.monitor.HostUploader, tinyblood.monitor.HostSerialPort } {
-                    tinyblood.studio.run_studio_server(cfg.board, cfg.port, cfg.baud, cfg.locale, cfg.studio_port)?
+                    tinyblood.studio.run_studio_server(cfg.board, cfg.port, cfg.baud, cfg.locale, cfg.studio_port, cfg.auto_open_browser)?
                 }
             } else {
                 provide { tinyblood.flasher.NativeByteLink, tinyblood.monitor.SimUploader, tinyblood.monitor.SimSerialPort } {
-                    tinyblood.studio.run_studio_server(cfg.board, cfg.port, cfg.baud, cfg.locale, cfg.studio_port)?
+                    tinyblood.studio.run_studio_server(cfg.board, cfg.port, cfg.baud, cfg.locale, cfg.studio_port, cfg.auto_open_browser)?
                 }
             }
             return
@@ -422,11 +451,19 @@ pub fn main() fails { std.sys.IoError, std.Malformed } {
                         return
                     }
                 }
-                run_session(cfg)?
+                let next_studio = run_session(cfg)?
+                if next_studio is .Some(loc) {
+                    tinyblood.studio.run_studio_server(cfg.board, cfg.port, cfg.baud, loc, cfg.studio_port, cfg.auto_open_browser)?
+                }
             }
         } else {
-            provide { tinyblood.monitor.SimUploader, tinyblood.monitor.SimSerialPort } {
+            let next_studio = provide { tinyblood.monitor.SimUploader, tinyblood.monitor.SimSerialPort } {
                 run_session(cfg)?
+            }
+            if next_studio is .Some(loc) {
+                provide { tinyblood.flasher.NativeByteLink, tinyblood.monitor.SimUploader, tinyblood.monitor.SimSerialPort } {
+                    tinyblood.studio.run_studio_server(cfg.board, cfg.port, cfg.baud, loc, cfg.studio_port, cfg.auto_open_browser)?
+                }
             }
         }
     }

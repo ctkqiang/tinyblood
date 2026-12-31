@@ -9,7 +9,7 @@ LOCALE ?= $(if $(findstring zh,$(LANG)$(LC_ALL)),zh,en)
 IS_ZH := $(if $(findstring zh,$(LOCALE)),1,0)
 
 .DEFAULT_GOAL := help
-.PHONY: help check test test-release lint verify build run demo demo-list bench bench-quick docs-install docs-dev docs-build docs-preview clean
+.PHONY: help check test test-release lint verify build run studio demo demo-list bench bench-quick docs-install docs-dev docs-build docs-preview clean
 
 ifeq ($(IS_ZH),1)
 help:
@@ -22,7 +22,8 @@ help:
 	@echo "  lint           运行健全性、风格与死代码检查"
 	@echo "  verify         依次执行 check、lint、test"
 	@echo "  build          将 tinyblood.main 编译为 ./tinyblood"
-	@echo "  run            交互式运行默认入口"
+	@echo "  run            交互式运行默认串口监视器（按 w 可启动网页门户）"
+	@echo "  studio         启动纯 Blood 本地硬件分析与直刷网页门户 (127.0.0.1:4177)"
 	@echo "  demo           运行指定开发板示例（默认 DEMO=$(DEMO)，可用 DEMO=<name> 切换）"
 	@echo "  demo-list      列出 demo/ 目录下全部开发板示例名称"
 	@echo "  bench          运行多语言性能基准套件"
@@ -49,7 +50,8 @@ help:
 	@echo "  lint           Run soundness, style, and dead-code lints"
 	@echo "  verify         Run check, lint, and test"
 	@echo "  build          Compile tinyblood.main to ./tinyblood"
-	@echo "  run            Run the default entry interactively"
+	@echo "  run            Run interactive serial monitor (press w for web portal)"
+	@echo "  studio         Launch pure-Blood localhost web portal (127.0.0.1:4177)"
 	@echo "  demo           Run a board demo (default DEMO=$(DEMO), override with DEMO=<name>)"
 	@echo "  demo-list      List all board demos under demo/"
 	@echo "  bench          Run the multi-language benchmark suite"
@@ -86,6 +88,9 @@ build:
 
 run:
 	$(BLOOD) run
+
+studio:
+	$(BLOOD) run -- studio --locale $(LOCALE)
 
 demo:
 	$(BLOOD) run tinyblood.demo.$(DEMO).main
