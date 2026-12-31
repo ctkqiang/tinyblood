@@ -27,6 +27,7 @@ for path in (
     "ci/jobs/triage_issue.py",
     "ci/jobs/verify_cross_platform.py",
     "ci/jobs/check_banned_agents.py",
+    "ci/jobs/check_blood_version.py",
     "ci/jobs/update_license_year.py",
     "ci/jobs/bin_to_uf2.py",
 ):
