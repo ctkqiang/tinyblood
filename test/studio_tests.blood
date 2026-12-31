@@ -198,6 +198,33 @@ test "studio portal html includes modern Blood segmented bar, svg gradient, and 
     assert html.contains("STUDIO · BLOOD")
     assert html.contains("blood-bar")
     assert html.contains("tbArea")
-    assert html.contains("LIVE · 127.0.0.1")
+    assert html.contains("LIVE · ")
+    assert html.contains("keysModal")
+    assert html.contains("btnExportCsv")
+    assert html.contains("wss://")
     assert html.contains("tok-modern-9")
+}
+
+test "studio generates 64-hex 256-bit token and parses cloudflare quick tunnel urls safely" {
+    provide { std.sys.Host } {
+        let tok = tinyblood.studio.generate_session_token()
+        assert tok.len() == 64
+    }
+
+    let sample_log = "2026-12-31T10:00:00Z INF +-------------------------------------------------------------------+\n2026-12-31T10:00:00Z INF |  Your quick Tunnel has been created! Visit it at:                 |\n2026-12-31T10:00:00Z INF |  https://copper-ridge-esp32.trycloudflare.com                     |\n"
+    assert tinyblood.studio.extract_trycloudflare_url(sample_log) == Option.Some("https://copper-ridge-esp32.trycloudflare.com")
+    assert tinyblood.studio.extract_trycloudflare_url("no tunnel url here") == Option.None
+
+    let good_cf = "GET /ws?token=tok64 HTTP/1.1\r\nHost: copper-ridge-esp32.trycloudflare.com\r\nOrigin: https://copper-ridge-esp32.trycloudflare.com\r\n\r\n"
+    let ok_req = tinyblood.studio.parse_http_request(std.bytes.of_str(good_cf))
+    assert ok_req is .Some(_)
+    if ok_req is .Some(req) {
+        assert tinyblood.studio.verify_request_auth_with_origin(req, "tok64", "https://copper-ridge-esp32.trycloudflare.com")
+        assert !tinyblood.studio.verify_request_auth_with_origin(req, "tok64", "https://other-host.trycloudflare.com")
+        assert !tinyblood.studio.verify_request_auth_with_origin(req, "tok64", "")
+    }
+
+    let share_cfg = parse_cli_args(["tinyblood", "studio", "--share"])
+    assert share_cfg.studio_mode
+    assert share_cfg.share_tunnel
 }
