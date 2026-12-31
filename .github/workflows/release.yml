@@ -76,12 +76,27 @@ jobs:
         env:
           GH_TOKEN: ${{ secrets.GITHUB_TOKEN }}
           RELEASE_TAG: ${{ steps.assets.outputs.tag }}
+          RELEASE_CHANNEL: ${{ steps.assets.outputs.channel }}
+          IS_PRERELEASE: ${{ steps.assets.outputs.is_prerelease }}
         run: |
           set -euo pipefail
+          if [ "${IS_PRERELEASE}" = "true" ]; then
+            TITLE="TinyBlood ${RELEASE_TAG} (Dev Beta)"
+            EXTRA_FLAGS=(--prerelease)
+          else
+            TITLE="TinyBlood ${RELEASE_TAG}"
+            EXTRA_FLAGS=(--latest)
+          fi
           if gh release view "${RELEASE_TAG}" >/dev/null 2>&1; then
             gh release upload "${RELEASE_TAG}" release-assets/* --clobber
+            if [ "${IS_PRERELEASE}" = "true" ]; then
+              gh release edit "${RELEASE_TAG}" --title "${TITLE}" --prerelease
+            else
+              gh release edit "${RELEASE_TAG}" --title "${TITLE}" --prerelease=false --latest
+            fi
           else
             gh release create "${RELEASE_TAG}" release-assets/* \
-              --title "TinyBlood ${RELEASE_TAG}" \
-              --generate-notes
+              --title "${TITLE}" \
+              --generate-notes \
+              "${EXTRA_FLAGS[@]}"
           fi

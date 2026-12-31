@@ -441,5 +441,69 @@ class TestUnifiedBenchmarkReports(unittest.TestCase):
             self.assertEqual(len(payload["results"]["c"]), 8)
 
 
+@unittest.skipIf(os.name == "nt" or shutil.which("bash") is None, "POSIX bash unavailable on this host")
+class TestReleaseChannelBranchPolicy(unittest.TestCase):
+    def test_main_allows_stable_only_and_dev_allows_beta_only(self) -> None:
+        with tempfile.TemporaryDirectory() as tmp:
+            tmp_path = Path(tmp)
+            repo = tmp_path / "repo"
+            repo.mkdir()
+            subprocess.run(["git", "init", "-b", "main"], cwd=repo, check=True, capture_output=True)
+            subprocess.run(["git", "config", "user.email", "test@example.com"], cwd=repo, check=True)
+            subprocess.run(["git", "config", "user.name", "Test User"], cwd=repo, check=True)
+            (repo / "README.md").write_text("main\n", encoding="utf-8")
+            subprocess.run(["git", "add", "."], cwd=repo, check=True)
+            subprocess.run(["git", "commit", "-m", "chore(init): seed main"], cwd=repo, check=True, capture_output=True)
+            main_sha = subprocess.run(["git", "rev-parse", "HEAD"], cwd=repo, check=True, capture_output=True, text=True).stdout.strip()
+
+            subprocess.run(["git", "checkout", "-b", "dev"], cwd=repo, check=True, capture_output=True)
+            (repo / "dev.txt").write_text("beta\n", encoding="utf-8")
+            subprocess.run(["git", "add", "."], cwd=repo, check=True)
+            subprocess.run(["git", "commit", "-m", "feat(dev): beta commit"], cwd=repo, check=True, capture_output=True)
+            dev_sha = subprocess.run(["git", "rev-parse", "HEAD"], cwd=repo, check=True, capture_output=True, text=True).stdout.strip()
+
+            docs_tar = tmp_path / "tinyblood-docs.tar.gz"
+            docs_tar.write_bytes(b"archive")
+
+            def run_pkg(tag: str, sha: str, branch: str = "") -> subprocess.CompletedProcess[str]:
+                out_dir = tmp_path / f"out-{tag}-{sha[:6]}"
+                env = {
+                    **dict(os.environ),
+                    "RELEASE_TAG": tag,
+                    "REPO_DIR": str(repo),
+                    "RELEASE_SHA": sha,
+                    "RELEASE_BRANCH": branch,
+                    "DOCS_ARCHIVE": str(docs_tar),
+                    "OUTPUT_DIR": str(out_dir),
+                }
+                return subprocess.run(
+                    [str(ROOT / "ci" / "jobs" / "package_release.sh")],
+                    cwd=ROOT,
+                    capture_output=True,
+                    text=True,
+                    env=env,
+                )
+
+            stable_on_main = run_pkg("v0.1.0", main_sha, "main")
+            self.assertEqual(stable_on_main.returncode, 0, stable_on_main.stderr)
+            self.assertIn("channel=stable prerelease=false", stable_on_main.stdout)
+
+            beta_on_main = run_pkg("v0.1.0-beta.1", main_sha, "main")
+            self.assertNotEqual(beta_on_main.returncode, 0)
+            self.assertIn("forbidden on main", beta_on_main.stderr)
+
+            stable_on_dev = run_pkg("v0.1.0", dev_sha, "dev")
+            self.assertNotEqual(stable_on_dev.returncode, 0)
+            self.assertIn("only allowed on main", stable_on_dev.stderr)
+
+            stable_tag_on_dev_commit = run_pkg("v0.1.0", dev_sha, "")
+            self.assertNotEqual(stable_tag_on_dev_commit.returncode, 0)
+            self.assertIn("must point to a commit on main", stable_tag_on_dev_commit.stderr)
+
+            beta_on_dev = run_pkg("v0.1.0-beta.1", dev_sha, "dev")
+            self.assertEqual(beta_on_dev.returncode, 0, beta_on_dev.stderr)
+            self.assertIn("channel=beta prerelease=true", beta_on_dev.stdout)
+
+
 if __name__ == "__main__":
     unittest.main()

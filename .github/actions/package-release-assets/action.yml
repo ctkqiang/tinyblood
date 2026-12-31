@@ -22,11 +22,17 @@ outputs:
   tag:
     description: "Validated semantic release tag"
     value: ${{ steps.resolve.outputs.tag }}
+  channel:
+    description: "Release channel (stable on main, beta on dev/develop)"
+    value: ${{ steps.resolve.outputs.channel }}
+  is_prerelease:
+    description: "Whether the release is a dev prerelease (true/false)"
+    value: ${{ steps.resolve.outputs.is_prerelease }}
 
 runs:
   using: "composite"
   steps:
-    - name: Resolve release tag and stage assets
+    - name: Resolve release tag, enforce branch channel policy, and stage assets
       id: resolve
       shell: bash
       env:
@@ -36,11 +42,25 @@ runs:
         OUTPUT_DIR: ${{ inputs.output-dir }}
       run: |
         set -euo pipefail
+        git fetch origin main --quiet || true
+        git fetch origin dev --quiet || true
+        git fetch origin develop --quiet || true
         if [ "${EVENT_NAME}" = "workflow_dispatch" ]; then
           RELEASE_TAG="${DISPATCH_VERSION}"
+          RELEASE_BRANCH="${GITHUB_REF_NAME}"
         else
           RELEASE_TAG="${GITHUB_REF_NAME}"
+          RELEASE_BRANCH=""
         fi
-        export RELEASE_TAG
+        export RELEASE_TAG RELEASE_BRANCH
         ./ci/jobs/package_release.sh
+        if [[ "${RELEASE_TAG}" =~ ^v[0-9]+\.[0-9]+\.[0-9]+$ ]]; then
+          CHANNEL="stable"
+          PRERELEASE="false"
+        else
+          CHANNEL="beta"
+          PRERELEASE="true"
+        fi
         echo "tag=${RELEASE_TAG}" >> "${GITHUB_OUTPUT}"
+        echo "channel=${CHANNEL}" >> "${GITHUB_OUTPUT}"
+        echo "is_prerelease=${PRERELEASE}" >> "${GITHUB_OUTPUT}"
