@@ -14,6 +14,7 @@
   <a href="https://github.com/ctkqiang/tinyblood"><img src="https://img.shields.io/badge/GitHub-ctkqiang%2Ftinyblood-181717?style=for-the-badge&logo=github&logoColor=white" alt="GitHub Repository" /></a>
   <a href="https://gitlab.com/ctkqiang/tinyblood"><img src="https://img.shields.io/badge/GitLab-ctkqiang%2Ftinyblood-FC6D26?style=for-the-badge&logo=gitlab&logoColor=white" alt="GitLab Mirror" /></a>
   <a href="https://gitee.com/ctkqiang/tinyblood"><img src="https://img.shields.io/badge/Gitee-ctkqiang%2Ftinyblood-C71D23?style=for-the-badge&logo=gitee&logoColor=white" alt="Gitee Mirror" /></a>
+  <a href="https://gitea.com/ctkqiang/tinyblood"><img src="https://img.shields.io/badge/Gitea-ctkqiang%2Ftinyblood-609926?style=for-the-badge&logo=gitea&logoColor=white" alt="Gitea Mirror" /></a>
   <a href="https://tinyblood-docs.pages.dev/"><img src="https://img.shields.io/badge/Interactive%20Docs-%26%20WebSerial%20Flasher-dc2626?style=for-the-badge&logo=googlechrome&logoColor=white" alt="Live Docs and WebSerial Flasher" /></a>
   <a href="https://github.com/ctkqiang/tinyblood/releases/latest"><img src="https://img.shields.io/github/v/release/ctkqiang/tinyblood?style=for-the-badge&label=Release&color=0f172a" alt="Latest Release" /></a>
 </p>
@@ -201,7 +202,7 @@ blood pkg lock
 
 ```bash
 git clone https://github.com/ctkqiang/tinyblood.git
-# Mirrors: https://gitlab.com/ctkqiang/tinyblood.git | https://gitee.com/ctkqiang/tinyblood.git
+# Mirrors: https://gitlab.com/ctkqiang/tinyblood.git | https://gitee.com/ctkqiang/tinyblood.git | https://gitea.com/ctkqiang/tinyblood.git
 cd tinyblood
 blood check && blood lint && blood test
 make build
@@ -473,11 +474,14 @@ Open the interactive documentation site at **[https://tinyblood-docs.pages.dev/#
   &nbsp;
   <a href="https://gitee.com/ctkqiang/tinyblood"><img src="https://img.shields.io/badge/China%20Mirror-Gitee%20%E2%86%92-C71D23?style=for-the-badge&logo=gitee&logoColor=white" alt="Gitee Mirror" /></a>
   &nbsp;
+  <a href="https://gitea.com/ctkqiang/tinyblood"><img src="https://img.shields.io/badge/Open%20Mirror-Gitea%20%E2%86%92-609926?style=for-the-badge&logo=gitea&logoColor=white" alt="Gitea Mirror" /></a>
+  &nbsp;
   <a href="https://tinyblood-docs.pages.dev/"><img src="https://img.shields.io/badge/Interactive%20Docs-tinyblood--docs.pages.dev-dc2626?style=for-the-badge" alt="Interactive Docs" /></a>
 </p>
 
 - **GitHub (Primary)**: [https://github.com/ctkqiang/tinyblood](https://github.com/ctkqiang/tinyblood)
 - **GitLab (Synchronized Mirror)**: [https://gitlab.com/ctkqiang/tinyblood](https://gitlab.com/ctkqiang/tinyblood)
 - **Gitee (Synchronized Mirror)**: [https://gitee.com/ctkqiang/tinyblood](https://gitee.com/ctkqiang/tinyblood)
+- **Gitea (Synchronized Mirror)**: [https://gitea.com/ctkqiang/tinyblood](https://gitea.com/ctkqiang/tinyblood)
 - **License**: **MIT + No Capture License (`MITNC-1.1` / `LicenseRef-MITNC-1.1`)** — strictly zero telemetry, fully offline-capable, open-source community first.
 - **Contributing**: Pull requests and merge requests are welcome! Read [`CONTRIBUTING.md`](./CONTRIBUTING.md) and [`SECURITY.md`](./SECURITY.md) before submitting.

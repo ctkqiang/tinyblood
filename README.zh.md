@@ -14,6 +14,7 @@
   <a href="https://github.com/ctkqiang/tinyblood"><img src="https://img.shields.io/badge/GitHub-ctkqiang%2Ftinyblood-181717?style=for-the-badge&logo=github&logoColor=white" alt="GitHub 主仓库" /></a>
   <a href="https://gitlab.com/ctkqiang/tinyblood"><img src="https://img.shields.io/badge/GitLab-ctkqiang%2Ftinyblood-FC6D26?style=for-the-badge&logo=gitlab&logoColor=white" alt="GitLab 同步镜像" /></a>
   <a href="https://gitee.com/ctkqiang/tinyblood"><img src="https://img.shields.io/badge/Gitee-ctkqiang%2Ftinyblood-C71D23?style=for-the-badge&logo=gitee&logoColor=white" alt="Gitee 同步镜像" /></a>
+  <a href="https://gitea.com/ctkqiang/tinyblood"><img src="https://img.shields.io/badge/Gitea-ctkqiang%2Ftinyblood-609926?style=for-the-badge&logo=gitea&logoColor=white" alt="Gitea 同步镜像" /></a>
   <a href="https://tinyblood-docs.pages.dev/?lang=zh"><img src="https://img.shields.io/badge/%E5%9C%A8%E7%BA%BF%E6%96%87%E6%A1%A3-%E4%B8%8E%20WebSerial%20%E7%83%A7%E5%BD%95%E5%99%A8-dc2626?style=for-the-badge&logo=googlechrome&logoColor=white" alt="在线文档与 WebSerial 烧录器" /></a>
   <a href="https://github.com/ctkqiang/tinyblood/releases/latest"><img src="https://img.shields.io/github/v/release/ctkqiang/tinyblood?style=for-the-badge&label=Release&color=0f172a" alt="最新正式版" /></a>
 </p>
@@ -201,7 +202,7 @@ blood pkg lock
 
 ```bash
 git clone https://github.com/ctkqiang/tinyblood.git
-# 同步镜像：https://gitlab.com/ctkqiang/tinyblood.git | https://gitee.com/ctkqiang/tinyblood.git
+# 同步镜像：https://gitlab.com/ctkqiang/tinyblood.git | https://gitee.com/ctkqiang/tinyblood.git | https://gitea.com/ctkqiang/tinyblood.git
 cd tinyblood
 blood check && blood lint && blood test
 make build
@@ -473,11 +474,14 @@ npx skills add ctkqiang/tinyblood --skill tinyblood
   &nbsp;
   <a href="https://gitee.com/ctkqiang/tinyblood"><img src="https://img.shields.io/badge/%E5%9B%BD%E5%86%85%E9%95%9C%E5%83%8F-Gitee%20%E2%86%92-C71D23?style=for-the-badge&logo=gitee&logoColor=white" alt="Gitee 同步镜像" /></a>
   &nbsp;
+  <a href="https://gitea.com/ctkqiang/tinyblood"><img src="https://img.shields.io/badge/%E5%BC%80%E6%BA%90%E9%95%9C%E5%83%8F-Gitea%20%E2%86%92-609926?style=for-the-badge&logo=gitea&logoColor=white" alt="Gitea 同步镜像" /></a>
+  &nbsp;
   <a href="https://tinyblood-docs.pages.dev/?lang=zh"><img src="https://img.shields.io/badge/%E5%9C%A8%E7%BA%BF%E6%96%87%E6%A1%A3-tinyblood--docs.pages.dev-dc2626?style=for-the-badge" alt="在线文档" /></a>
 </p>
 
 - **GitHub 主仓库**：[https://github.com/ctkqiang/tinyblood](https://github.com/ctkqiang/tinyblood)
 - **GitLab 同步镜像**：[https://gitlab.com/ctkqiang/tinyblood](https://gitlab.com/ctkqiang/tinyblood)
 - **Gitee 同步镜像**：[https://gitee.com/ctkqiang/tinyblood](https://gitee.com/ctkqiang/tinyblood)
+- **Gitea 同步镜像**：[https://gitea.com/ctkqiang/tinyblood](https://gitea.com/ctkqiang/tinyblood)
 - **许可协议**：**MIT + No Capture License（`MITNC-1.1` / `LicenseRef-MITNC-1.1`）** —— 严格零遥测、支持完全离线使用、坚定站在开源社区一边。
 - **参与贡献**：欢迎提交 Pull Request 或 Merge Request！提交前请先阅读 [`CONTRIBUTING.md`](./CONTRIBUTING.md) 与 [`SECURITY.md`](./SECURITY.md)。
