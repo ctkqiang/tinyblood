@@ -1,0 +1,66 @@
+name: Blood Compiler Version Tracker
+
+on:
+  schedule:
+    - cron: "15 2 * * *"
+  workflow_dispatch:
+    inputs:
+      latest_version:
+        description: "Optional upstream Blood version override (leave blank to query anomalyco/blood)"
+        required: false
+        type: string
+        default: ""
+      dry_run:
+        description: "Run in dry-run mode without creating or updating GitHub issues"
+        required: false
+        type: boolean
+        default: false
+
+permissions:
+  contents: read
+  issues: write
+
+concurrency:
+  group: check-blood-version
+  cancel-in-progress: false
+
+jobs:
+  check-blood-version:
+    name: Check Latest Blood Release & Track Issue
+    runs-on: ubuntu-latest
+    timeout-minutes: 10
+    steps:
+      - name: Checkout repository
+        uses: actions/checkout@v4
+        with:
+          ref: main
+
+      - name: Check upstream Blood compiler version and upsert tracking issue
+        env:
+          GITHUB_TOKEN: ${{ secrets.GITHUB_TOKEN }}
+          GITHUB_REPOSITORY: ${{ github.repository }}
+          INPUT_LATEST_VERSION: ${{ github.event_name == 'workflow_dispatch' && inputs.latest_version || '' }}
+          INPUT_DRY_RUN: ${{ github.event_name == 'workflow_dispatch' && inputs.dry_run || false }}
+        run: |
+          set -euo pipefail
+          extra_args=()
+          if [ -n "${INPUT_LATEST_VERSION}" ]; then
+            extra_args+=(--latest-version "${INPUT_LATEST_VERSION}")
+          fi
+          if [ "${INPUT_DRY_RUN}" = "true" ]; then
+            extra_args+=(--dry-run)
+          fi
+
+          python3 ci/jobs/check_blood_version.py \
+            --platform github \
+            --json-out blood-version-report.json \
+            "${extra_args[@]}"
+
+      - name: Upload Blood version check report
+        if: always()
+        uses: actions/upload-artifact@v4
+        with:
+          name: blood-version-report-${{ github.run_id }}
+          path: blood-version-report.json
+          if-no-files-found: warn
+          retention-days: 14
