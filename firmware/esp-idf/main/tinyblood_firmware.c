@@ -337,7 +337,8 @@ static void init_headless_webserver(void) {
 #endif
 
 static void vm_hal_gpio_mode(uint8_t pin, uint8_t mode) {
-    if (!GPIO_IS_VALID_GPIO((gpio_num_t)pin)) {
+    int gpio_num = (int)pin;
+    if (!GPIO_IS_VALID_GPIO(gpio_num)) {
         return;
     }
     gpio_config_t cfg;
@@ -353,17 +354,19 @@ static void vm_hal_gpio_mode(uint8_t pin, uint8_t mode) {
 }
 
 static void vm_hal_gpio_write(uint8_t pin, uint8_t level) {
-    if (!GPIO_IS_VALID_OUTPUT_GPIO((gpio_num_t)pin)) {
+    int gpio_num = (int)pin;
+    if (!GPIO_IS_VALID_OUTPUT_GPIO(gpio_num)) {
         return;
     }
-    gpio_set_level((gpio_num_t)pin, level ? 1 : 0);
+    gpio_set_level((gpio_num_t)gpio_num, level ? 1 : 0);
 }
 
 static void vm_hal_pwm_write(uint8_t pin, uint8_t duty_pct) {
-    if (!GPIO_IS_VALID_OUTPUT_GPIO((gpio_num_t)pin)) {
+    int gpio_num = (int)pin;
+    if (!GPIO_IS_VALID_OUTPUT_GPIO(gpio_num)) {
         return;
     }
-    gpio_set_level((gpio_num_t)pin, duty_pct >= 50U ? 1 : 0);
+    gpio_set_level((gpio_num_t)gpio_num, duty_pct >= 50U ? 1 : 0);
     char msg[96];
     snprintf(msg, sizeof(msg), "[TB-VM] PWM GPIO%u duty=%u%%", (unsigned)pin, (unsigned)duty_pct);
     emit_telemetry_line("INFO", 252, msg);

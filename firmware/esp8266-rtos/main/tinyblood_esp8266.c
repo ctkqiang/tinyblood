@@ -11,7 +11,12 @@
 #include "nvs_flash.h"
 #include "tcpip_adapter.h"
 
-#ifndef TINYBLOOD_DEMO_ID_STR
+#define TB_STR_INNER(x) #x
+#define TB_STR(x) TB_STR_INNER(x)
+
+#ifdef TINYBLOOD_DEMO_ID
+#define TINYBLOOD_DEMO_ID_STR TB_STR(TINYBLOOD_DEMO_ID)
+#elif !defined(TINYBLOOD_DEMO_ID_STR)
 #define TINYBLOOD_DEMO_ID_STR "esp8266_wifi_scanner"
 #endif
 

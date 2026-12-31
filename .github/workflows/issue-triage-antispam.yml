@@ -208,7 +208,7 @@ jobs:
       - name: Route valid issue to GitHub Project (v2)
         if: steps.execute.outputs.is_valid_issue == 'true' && vars.TINYBLOOD_PROJECT_URL != ''
         continue-on-error: true
-        uses: actions/add-to-project@v1
+        uses: actions/add-to-project@v2
         with:
           project-url: ${{ vars.TINYBLOOD_PROJECT_URL }}
           github-token: ${{ secrets.PROJECTS_TOKEN }}

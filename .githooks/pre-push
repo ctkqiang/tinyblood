@@ -1,13 +1,85 @@
 #!/usr/bin/env sh
 set -eu
 
-printf "[pre-push] Running check, lint, and unit tests via make verify...\n"
+ROOT_DIR="$(git rev-parse --show-toplevel)"
+cd "$ROOT_DIR"
+
+if [ -d "$HOME/.blood/bin" ]; then
+    PATH="$HOME/.blood/bin:$PATH"
+    export PATH
+fi
+
+TMP_DIR="$(mktemp -d "${TMPDIR:-/tmp}/tinyblood-pre-push.XXXXXX")"
+trap 'rm -rf "$TMP_DIR"' EXIT
+
+printf "\n[pre-push] Running full verification gate before push...\n"
+printf "[pre-push] 推送前执行完整测试、集成、基准与安全校验门禁...\n\n"
+
+printf "[pre-push 1/10] Blood check, lint, and unit tests (make verify)...\n"
 make verify
 
-printf "[pre-push] Running optimized test suite via make test-release...\n"
+printf "\n[pre-push 2/10] Blood optimized release tests (make test-release)...\n"
 make test-release
 
-printf "[pre-push] Running benchmark suite via make bench...\n"
-make bench
+printf "\n[pre-push 3/10] Native binary build and CLI integration smoke tests...\n"
+BIN_PATH="$TMP_DIR/tinyblood"
+blood build tinyblood.main -o "$BIN_PATH"
+"$BIN_PATH" --help --locale en >/dev/null
+"$BIN_PATH" --help --locale zh >/dev/null
+"$BIN_PATH" --version >/dev/null
+printf "t\nm\nr\nq\n" | "$BIN_PATH" --board esp32c3 --locale en >/dev/null
 
-printf "[pre-push] All pre-push checks passed.\n"
+printf "\n[pre-push 4/10] CI shell syntax, mirror parity, policy, and C11 VM/serial smoke...\n"
+for script in ci/jobs/*.sh; do
+    bash -n "$script"
+done
+./ci/jobs/verify_repo.sh
+
+printf "\n[pre-push 5/10] Lockfile integrity and full FFI/capability security gates...\n"
+AUDIT_MODE=full ./ci/jobs/security_gates.sh
+
+printf "\n[pre-push 6/10] Python CI/automation unit tests and compiler differential oracle...\n"
+./ci/jobs/unit_fast.sh
+
+printf "\n[pre-push 7/10] Differential fuzzing and sanitizers (50k rounds + 8 workloads)...\n"
+./ci/jobs/fuzz.sh
+
+printf "\n[pre-push 8/10] Multi-target embedded codegen baseline verification...\n"
+python3 test/codegen/verify_codegen.py \
+    --cc "${COMPILER_BIN:-clang}" \
+    --target x86_64-unknown-none-elf \
+    --target aarch64-unknown-none-elf \
+    --target thumbv7em-none-eabihf \
+    --capture-dir "$TMP_DIR/codegen-output"
+
+printf "\n[pre-push 9/10] Multi-language benchmark suite and baseline checksum verification...\n"
+python3 benchmark/run.py \
+    --locale en \
+    --seed 1337 \
+    --quick \
+    --json "$TMP_DIR/benchmark-report.json" \
+    --baseline benchmark/baseline.json \
+    --checksum-only
+
+printf "\n[pre-push 10/10] Docs site production build and SEO/manifest verification...\n"
+if [ ! -d "docs/node_modules" ]; then
+    npm --prefix docs ci
+fi
+npm --prefix docs run build
+for required in index.html robots.txt sitemap.xml llms.txt site.webmanifest images/og-card.png images/og-card.jpg; do
+    if [ ! -f "docs/dist/$required" ]; then
+        printf "[pre-push] Missing expected docs build artifact: docs/dist/%s\n" "$required" >&2
+        exit 1
+    fi
+done
+python3 - docs/dist <<'PY'
+import json, os, sys, xml.etree.ElementTree as ET
+dist = sys.argv[1]
+ET.parse(os.path.join(dist, "sitemap.xml"))
+with open(os.path.join(dist, "site.webmanifest"), encoding="utf-8") as fh:
+    json.load(fh)
+print("DOCS_MANIFESTS_OK")
+PY
+
+printf "\n[pre-push] All 10 pre-push gates passed. Push allowed.\n"
+printf "[pre-push] 全部 10 项校验门禁已通过，允许推送。\n"

@@ -7,6 +7,7 @@ OUTPUT_DIR="${OUTPUT_DIR:-${ROOT_DIR}/firmware/dist}"
 ESP_WORKDIR="${ESP_WORKDIR:-/tmp/tinyblood-esp8266-sdk}"
 
 mkdir -p "${OUTPUT_DIR}" "${ESP_WORKDIR}"
+OUTPUT_DIR="$(cd "${OUTPUT_DIR}" && pwd)"
 
 if [ ! -d "${ESP_WORKDIR}/xtensa-lx106-elf" ]; then
   curl -fsSL "https://dl.espressif.com/dl/xtensa-lx106-elf-gcc8_4_0-esp-2020r3-linux-amd64.tar.gz" \
@@ -21,18 +22,25 @@ fi
 export PATH="${ESP_WORKDIR}/xtensa-lx106-elf/bin:${PATH}"
 export IDF_PATH="${ESP_WORKDIR}/ESP8266_RTOS_SDK"
 
-python3 -m pip install --quiet pyserial cryptography pyparsing==2.3.1 esptool
+python3 -m pip install --quiet -r "${IDF_PATH}/requirements.txt" esptool
 
 build_esp8266_demo() {
   local demo_id="$1"
   echo "==> Building ESP8266 ${demo_id}.bin"
-  make -C "${PROJECT_DIR}" defconfig
-  make -C "${PROJECT_DIR}" -j"$(nproc)" EXTRA_CFLAGS="-DTINYBLOOD_DEMO_ID_STR=\\\"${demo_id}\\\""
+  rm -rf "${PROJECT_DIR}/build/main" "${PROJECT_DIR}/build/tinyblood_esp8266.bin" "${PROJECT_DIR}/build/tinyblood_esp8266.elf"
+  if [ ! -f "${PROJECT_DIR}/sdkconfig" ]; then
+    make -C "${PROJECT_DIR}" PYTHON=python3 defconfig
+  fi
+  make -C "${PROJECT_DIR}" PYTHON=python3 -j"$(nproc)" EXTRA_CFLAGS="-DTINYBLOOD_DEMO_ID=${demo_id}"
+  local part_bin="${PROJECT_DIR}/build/partitions_singleapp.bin"
+  if [ ! -f "${part_bin}" ]; then
+    part_bin="$(find "${PROJECT_DIR}/build" -maxdepth 2 -name '*partition*.bin' | head -n 1)"
+  fi
   python3 -m esptool --chip esp8266 merge_bin \
     -o "${OUTPUT_DIR}/${demo_id}.bin" \
     --flash_mode dio --flash_freq 40m --flash_size 4MB \
     0x0000 "${PROJECT_DIR}/build/bootloader/bootloader.bin" \
-    0x8000 "${PROJECT_DIR}/build/partitions_singleapp.bin" \
+    0x8000 "${part_bin}" \
     0x10000 "${PROJECT_DIR}/build/tinyblood_esp8266.bin"
   ls -lh "${OUTPUT_DIR}/${demo_id}.bin"
 }

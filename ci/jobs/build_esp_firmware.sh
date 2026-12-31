@@ -8,6 +8,7 @@ TARGET_CHIPS="${TARGET_CHIPS:-esp32,esp32s3,esp32c3,esp32c6}"
 MANIFEST_ONLY="${MANIFEST_ONLY:-false}"
 
 mkdir -p "${OUTPUT_DIR}"
+OUTPUT_DIR="$(cd "${OUTPUT_DIR}" && pwd)"
 
 if [ "${MANIFEST_ONLY}" != "true" ]; then
   if [ -n "${IDF_PATH:-}" ] && [ -f "${IDF_PATH}/export.sh" ]; then

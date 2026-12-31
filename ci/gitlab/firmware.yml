@@ -32,7 +32,7 @@ build-esp-firmware:
 
 build-esp8266-firmware:
   stage: heavy
-  image: python:3.9-bullseye
+  image: python:3.9-bookworm
   interruptible: true
   timeout: 20m
   rules:

@@ -193,12 +193,12 @@ def fuzz_differential_engines(cc: str, san_flags: list[str], seed: int, seed_cou
             )
             c_map = parse_checksums(c_out.stdout)
             py_map = parse_checksums(py_out.stdout)
-            if c_map != py_map or len(c_map) != 5:
+            if c_map != py_map or len(c_map) != 8:
                 raise RuntimeError(
                     f"Differential mismatch on fuzz seed {run_seed}: C={c_map} vs Python={py_map}"
                 )
         san_label = ",".join(san_flags) if san_flags else "none"
-        print(f"FUZZ_DIFF_OK seeds={seed_count} workloads=5 sanitizers={san_label} (C11 == Python3)")
+        print(f"FUZZ_DIFF_OK seeds={seed_count} workloads=8 sanitizers={san_label} (C11 == Python3)")
 
 
 def check_demo_invariants() -> None:
@@ -235,7 +235,7 @@ def main() -> int:
         with open(step_summary, "a", encoding="utf-8") as fh:
             fh.write("\n### Differential Fuzzing & Sanitizers (ASan + UBSan)\n\n")
             fh.write(f"- Sanitized C11 invariant rounds: `{args.rounds}` (seed `{args.seed}`)\n")
-            fh.write(f"- Randomized C11 vs Python 3 differential seeds: `{args.diff_seeds}` × 5 workloads (`0` mismatches)\n")
+            fh.write(f"- Randomized C11 vs Python 3 differential seeds: `{args.diff_seeds}` × 8 workloads (`0` mismatches)\n")
     return 0
 
 

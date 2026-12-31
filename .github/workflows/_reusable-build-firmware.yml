@@ -50,7 +50,7 @@ jobs:
     runs-on: ubuntu-latest
     timeout-minutes: 20
     container:
-      image: python:3.9-bullseye
+      image: python:3.9-bookworm
     steps:
       - name: Checkout repository
         uses: actions/checkout@v4
