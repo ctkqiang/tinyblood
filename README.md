@@ -20,8 +20,8 @@
 <p align="center">
   <img src="https://img.shields.io/badge/Targets-20%20MCUs-059669?style=flat-square" alt="20 MCUs" />
   <img src="https://img.shields.io/badge/Demos-33%20Firmwares-0284c7?style=flat-square" alt="33 Firmwares" />
-  <img src="https://img.shields.io/badge/Tests-51%20Blood%20Unit%20Tests-16a34a?style=flat-square" alt="51 Blood Unit Tests" />
-  <img src="https://img.shields.io/badge/Benchmarks-8%2F8%20Checksum%20Verified-7c3aed?style=flat-square" alt="8/8 Checksum Verified" />
+  <img src="https://img.shields.io/badge/Tests-70%20Blood%20Unit%20Tests-16a34a?style=flat-square" alt="70 Blood Unit Tests" />
+  <img src="https://img.shields.io/badge/Benchmarks-12%2F12%20Checksum%20Verified-7c3aed?style=flat-square" alt="12/12 Checksum Verified" />
   <img src="https://img.shields.io/badge/Host%20OS-macOS%20%7C%20Linux%20%7C%20Windows-2563eb?style=flat-square" alt="macOS Linux Windows" />
   <img src="https://img.shields.io/badge/License-MITNC--1.1-dc2626?style=flat-square" alt="MITNC-1.1" />
   <img src="https://img.shields.io/badge/Telemetry-Zero-18181b?style=flat-square" alt="Zero Telemetry" />
@@ -170,37 +170,76 @@ TinyBlood maintains a strict, auditable split between the **host-verified pure-B
 
 ---
 
-## Quick Start (30 Seconds)
+## Step-by-Step User Journey (From First Install to Remote Shared Bench)
 
-### Option A — Add TinyBlood to Your Blood Project
+Follow these 6 steps to go from a fresh machine to live hardware profiling, direct USB flashing, and cross-network bench sharing:
+
+### Step 1 — Add TinyBlood or Build the Native CLI
 
 ```bash
-blood new my-firmware
-cd my-firmware
+# Option A: Use TinyBlood inside your Blood firmware project
+blood new my-firmware && cd my-firmware
 blood pkg add github:ctkqiang/tinyblood@v0.1.0 --allow-ffi
 blood pkg lock
-blood check && blood test && blood lint
+
+# Option B: Build the standalone CLI + Studio binary from GitHub (or GitLab mirror)
+git clone https://github.com/ctkqiang/tinyblood.git
+# git clone https://gitlab.com/ctkqiang/tinyblood.git
+cd tinyblood && make build
 ```
 
-> Why `--allow-ffi`? `package.blood` compiles TinyBlood's audited 360-line C11 serial seam (`native/tb_serial.c`) automatically via `blood build` with zero external build tools. See [Releases](https://github.com/ctkqiang/tinyblood/releases/latest) for the latest stable tag.
+> Why `--allow-ffi`? `package.blood` compiles TinyBlood's audited 360-line C11 serial seam (`native/tb_serial.c`) automatically via `blood build` with zero external build tools.
 
-### Option B — Build the Standalone CLI, Native Flasher & Localhost Studio
+### Step 2 — Verify Offline with Zero Hardware Attached
 
 ```bash
-git clone https://github.com/ctkqiang/tinyblood.git
-# Synchronized GitLab mirror:
-# git clone https://gitlab.com/ctkqiang/tinyblood.git
-cd tinyblood
-make build
-
-./tinyblood --studio --locale en
-./tinyblood --board esp32 --port /dev/cu.usbserial-0001 --flash m5stack_c1_wifi_analyzer_ui.bin
-./tinyblood --board esp32 --port /dev/cu.usbserial-0001 --run demo/m5stack_c1_wifi_analyzer_ui.blood
+blood check && blood lint && blood test
 ```
 
-### Option C — Flash Real Hardware Directly from Chrome / Edge (Zero Install)
+Runs all **70 deterministic Blood unit tests** using `SimUploader` and `SimSerialPort` — verifying 20 board budgets, ELF32/64 sizing, electrical guards, SLIP/STK500/AN3155/UF2 protocols, `TBB1` CRC16 bytecode, and Studio WebSocket security before touching a physical USB cable.
 
-Open **[tinyblood-docs.pages.dev/#flasher](https://tinyblood-docs.pages.dev/#flasher)**, connect your ESP32 / ESP32-S3 / ESP8266 board (such as **M5StickC Plus 1.1** or **LILYGO T-Deck**), verify auto-detection, and click **Install & Flash**.
+### Step 3 — Launch the Blood-Style Terminal Monitor
+
+```bash
+./tinyblood --board esp32 --locale en
+```
+
+Inside the monitor (`tinyblood ›`), press single keys:
+- `t` — Live 10-column hardware table (`PIN · PIO · PID · V · mA · RAM · file:line`)
+- `m` — Peak SRAM/Flash & heaviest source line summary
+- `r` / `R` — Hot Reload / Hot Restart
+- `l` — Live Chinese / English toggle
+- **`w`** — Immediately hand off into the **Pure-Blood Studio Web Portal** (auto-opens your browser!)
+
+### Step 4 — Profile & Debug in the Pure-Blood Studio Web Portal
+
+```bash
+./tinyblood studio
+# Auto-opens http://127.0.0.1:4177/?token=<64-hex-256-bit-token>
+```
+
+- **Cross-Platform Keyboard Shortcuts (macOS · Linux · Windows)**: `1`–`4` switch tabs, `r` / `Shift+R` reload/restart, `s` sample +1, `p` pause/resume, `c` clear logs, `/` or `Ctrl/⌘+K` search serial logs, `Ctrl/⌘+Enter` compile TBB1 or send TX, `↑`/`↓` recall serial command history, `l` toggle locale, `d` toggle Dark/Light theme, `?` open shortcut cheat-sheet, `Esc` close.
+- **Developer Serial Console**: Includes quick-send hardware macro pills (`status`, `mem`, `wifi scan`, `help`, `reboot`), timestamps (`TS`), raw `HEX` dump toggle, `LF`/`CRLF`/`None` line endings, smart auto-scroll lock, 1-click Copy, and JSON/CSV export.
+
+### Step 5 — Flash Real Silicon Directly Over USB (or Browser WebSerial)
+
+```bash
+# Native direct-USB flasher (zero esptool / avrdude / Arduino IDE)
+./tinyblood flash m5stack_c1_wifi_analyzer_ui.bin --board esp32 --port /dev/cu.usbserial-0001
+
+# Compile .blood -> TBB1 bytecode & push to on-chip NVS VM
+./tinyblood run demo/m5stack_c1_wifi_analyzer_ui.blood --board esp32 --port /dev/cu.usbserial-0001
+```
+
+Or zero-install in Chrome/Edge: open **[tinyblood-docs.pages.dev/#flasher](https://tinyblood-docs.pages.dev/#flasher)**, plug in your ESP32 / ESP32-S3 / ESP8266 board, and click **Install & Flash**.
+
+### Step 6 — Share Your Live Bench Across Networks (Zero-Install Cloudflare Quick Tunnel)
+
+```bash
+./tinyblood studio --share
+```
+
+TinyBlood automatically checks for `cloudflared` (and if missing, downloads the official binary into `~/.tinyblood/bin/` without asking you to install anything), opens a temporary HTTPS/`wss://` **Cloudflare Quick Tunnel**, pins the server's `Origin` allowlist strictly to that exact session host, protects every HTTP and WebSocket frame with a **256-bit (64-hex-char) cryptographic token**, and shows a 1-click **Copy Tunnel Share URL** pill in the Studio header. Press `Ctrl+C` to terminate both Studio and the tunnel cleanly.
 
 ---
 
@@ -366,20 +405,24 @@ blood run tinyblood.demo.esp8266_wifi_scanner.main
 
 ## Verified Cross-Language Benchmarks
 
-Every number in [`benchmark/baseline.json`](./benchmark/baseline.json) is runtime-seeded (`--seed 1337`, 2 warmups, 7 samples on Apple M2 / Darwin arm64 / `blood 0.0.25 --release` / `Apple clang 17.0.0 -O2` / `Python 3.10.6`), guarded against constant folding, and verified for **8/8 exact 64-bit checksum parity**. Reproduce locally with `make bench`.
+Every number in [`benchmark/baseline.json`](./benchmark/baseline.json) is runtime-seeded (`--seed 1337`, 2 warmups, 7 samples on Apple M2 / Darwin arm64 / `blood 0.0.25 --release` / `Apple clang 17.0.0 -O2` / `Python 3.10.6`), guarded against constant folding, and verified for **12/12 exact 64-bit checksum parity**. Reproduce locally with `make bench`.
 
 | Workload | Blood (`--release`) | C11 (`-O2`) | Python 3 | Blood vs. Py | Blood vs. C11 | 64-bit Checksum |
 |---|---:|---:|---:|---:|---:|---:|
-| `board_spec_lookup` | **5.88 ns** | 7.36 ns | 744.51 ns | **126.6×** | **1.25×** | `23029522999` |
-| `budget_guard_check` | **80.28 ns** | 161.28 ns | 946.97 ns | **11.8×** | **2.01×** | `78754008766` |
-| `logger_record_format` | **320.20 ns** | 402.20 ns | 1.67 µs | **5.2×** | **1.26×** | `1361570` |
-| `hardware_table_render` | 3.68 µs | **2.43 µs** | 38.49 µs | **10.5×** | 0.66× | `2094000` |
-| `session_event_pipeline` | **407.89 ns** | 412.33 ns | 2.90 µs | **7.1×** | **1.01×** | `6463467` |
-| `ui_theme_dimmer_tick` | 12.15 ns | **6.00 ns** | 1.00 µs | **82.4×** | 0.49× | `12773710500` |
-| `ui_strip_budget_guard` | **48.16 ns** | 91.22 ns | 922.53 ns | **19.2×** | **1.89×** | `3182410962` |
-| `pin_electrical_guard_scan` | **187.44 ns** | 241.78 ns | 1.34 µs | **7.2×** | **1.29×** | `33257817` |
+| `board_spec_lookup` | **7.75 ns** | 10.29 ns | 810.26 ns | **104.6×** | **1.33×** | `23029522999` |
+| `budget_guard_check` | **73.56 ns** | 234.84 ns | 1.51 µs | **20.5×** | **3.19×** | `78754008766` |
+| `logger_record_format` | **335.76 ns** | 500.50 ns | 1.78 µs | **5.3×** | **1.49×** | `1361570` |
+| `hardware_table_render` | 3.86 µs | **2.80 µs** | 74.56 µs | **19.3×** | 0.73× | `2094000` |
+| `session_event_pipeline` | 508.58 ns | **468.00 ns** | 4.30 µs | **8.5×** | 0.92× | `6463467` |
+| `ui_theme_dimmer_tick` | 12.77 ns | **6.35 ns** | 1.28 µs | **100.3×** | 0.50× | `12773710500` |
+| `ui_strip_budget_guard` | **59.03 ns** | 102.68 ns | 1.02 µs | **17.3×** | **1.74×** | `3182410962` |
+| `pin_electrical_guard_scan` | **200.48 ns** | 310.78 ns | 1.43 µs | **7.1×** | **1.55×** | `33257817` |
+| `tbb1_crc16_verify` | **281.57 ns** | 289.80 ns | 31.09 µs | **110.4×** | **1.03×** | `1333525000` |
+| `slip_frame_codec` | 127.98 ns | **68.10 ns** | 8.03 µs | **62.7×** | 0.53× | `109863709` |
+| `uf2_block_pack` | 708.36 ns | **493.10 ns** | 50.84 µs | **71.8×** | 0.70× | `13809744` |
+| `elf_section_sizing` | 14.39 ns | **6.83 ns** | 4.36 µs | **303.0×** | 0.47× | `1264509664` |
 
-> **Honest measurement scope:** These benchmarks measure host-compiled core firmware logic (guard scans, telemetry formatting, strip-budget math, session pipelines)—not synthetic on-chip MCU clock cycles. C11 `-O2` leads on 2/8 workloads (`hardware_table_render`, `ui_theme_dimmer_tick`), while Blood `--release` leads or ties on 6/8 and beats Python 3 by `5.2×–126.6×` across all 8.
+> **Honest measurement scope:** These benchmarks measure host-compiled core firmware logic (guard scans, telemetry formatting, CRC16-CCITT, SLIP codec, UF2 packing, ELF32 parsing)—not synthetic on-chip MCU clock cycles. Blood `--release` beats C11 `-O2` on 6/12 workloads (C11 leads on 6/12) and beats Python 3 by `5.3×–303.0×` across all 12/12.
 
 ---
 
