@@ -142,6 +142,33 @@ export const FEATURE_SPOTLIGHTS: FeatureSpotlight[] = [
     ctaZh: "打开 WebSerial 烧录器",
     ctaEn: "Open WebSerial Flasher",
   },
+  {
+    id: "m5stickc-plus-verified",
+    eyebrowZh: "真机实测验证 · M5STICKC PLUS 1.1 (ST7789V2)",
+    eyebrowEn: "VERIFIED ON REAL HARDWARE · M5STICKC PLUS 1.1 (ST7789V2)",
+    titleZh: "真机满屏点亮：240×135 WiFi 频谱扫描器 UI 实拍",
+    titleEn: "Tested on Real Silicon: 240×135 WiFi Analyzer UI on M5StickC Plus 1.1",
+    descZh:
+      "这不是渲染概念图——这是通过本页 WebSerial 一键直刷到 M5StickC Plus 1.1（ESP32-PICO + 1.14 寸 ST7789V2 + AXP192）的真实运行画面。双 DMA 15 行条带缓冲与原厂 Gamma 校准在 7.2KB 显存内实现零撕裂实时扫描与信号强度条。",
+    descEn:
+      "Not a mockup—this is real hardware flashed straight from our browser WebSerial flasher onto an M5StickC Plus 1.1 (ESP32-PICO + 1.14-inch ST7789V2 + AXP192). Dual DMA 15-line strip buffers and calibrated ST7789V2 gamma deliver tear-free live WiFi scanning and RSSI meters in 7.2KB of strip SRAM.",
+    bulletsZh: [
+      "实时扫描 2.4GHz 热点并展示 SSID、信道、加密状态、RSSI (-dBm) 与可用堆内存",
+      "双 MALLOC_CAP_DMA 条带缓冲 + ISR 信号量同步，彻底消除 SPI 刷屏横纹",
+      "CI 每次构建自动生成内容哈希固件链接并附带 SHA-256 完整性校验",
+    ],
+    bulletsEn: [
+      "Live 2.4GHz AP scanning with mixed-case SSIDs, channel, security badge, RSSI (-dBm), and free heap",
+      "Dual MALLOC_CAP_DMA strip buffers with ISR semaphore sync eliminate SPI scanline tearing",
+      "Content-hashed CI firmware builds verified with SHA-256 before flashing",
+    ],
+    image: "./images/m5stickc-plus-live-demo.jpg",
+    imageAltZh: "M5StickC Plus 1.1 真机运行 TinyBlood 240x135 WiFi 分析器 UI 实拍照片",
+    imageAltEn: "Real M5StickC Plus 1.1 hardware running TinyBlood 240x135 WiFi Analyzer UI",
+    ctaHref: "#flasher",
+    ctaZh: "一键烧录同款固件",
+    ctaEn: "Flash This Demo Now",
+  },
 ];
 
 export const COMPARISON_ROWS: ComparisonRow[] = [
