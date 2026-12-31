@@ -1556,6 +1556,18 @@
       "snippet": "provide { std.sys.Host, tinyblood.vm.VmSimByteLink, tinyblood.monitor.SimUploader, tinyblood.monitor.SimSerialPort } {"
     },
     {
+      "fingerprint": "3dd8bd5dae543457",
+      "file": "test/studio_tests.blood",
+      "rule": "blood_capability_provide",
+      "snippet": "provide { std.sys.Host, tinyblood.monitor.SimUploader, tinyblood.monitor.SimSerialPort, tinyblood.flasher.EspSimByteLink } {"
+    },
+    {
+      "fingerprint": "1fe199b5b58eb716",
+      "file": "test/studio_tests.blood",
+      "rule": "blood_capability_provide",
+      "snippet": "provide { std.sys.Clock.Fixed, tinyblood.monitor.SimUploader } {"
+    },
+    {
       "fingerprint": "dd70bb8c4f0a101b",
       "file": "test/tinyblood_tests.blood",
       "rule": "blood_capability_provide",

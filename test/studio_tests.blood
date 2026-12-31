@@ -105,3 +105,99 @@ test "cli supports modern blood-style verbs and monitor w studio key" {
     assert tinyblood.monitor.parse_key("w") == tinyblood.monitor.MonitorKey.OpenStudio
     assert tinyblood.monitor.parse_key("studio") == tinyblood.monitor.MonitorKey.OpenStudio
 }
+
+test "studio websocket decoder handles close, pong, medium payloads, and rejects truncated frames" {
+    let close_raw = tinyblood.studio.ws_encode_close()
+    let close_dec = tinyblood.studio.ws_decode_frame(close_raw)
+    assert close_dec is .Some(_)
+    if close_dec is .Some(cf) {
+        assert cf.opcode == 8u8
+    }
+
+    let pong_raw = tinyblood.studio.ws_encode_pong(std.bytes.of_str("ping"))
+    let pong_dec = tinyblood.studio.ws_decode_frame(pong_raw)
+    assert pong_dec is .Some(_)
+    if pong_dec is .Some(pf) {
+        assert pf.opcode == 10u8
+        assert std.text.from_utf8_lossy(pf.payload) == "ping"
+    }
+
+    let long_buf = std.bytes.Bytes.with_capacity(200)
+    let i: u64 = 0
+    while i < 160 {
+        long_buf.push_byte(65u8)
+        i = i + 1
+    }
+    let long_txt = std.text.from_utf8_lossy(long_buf.view_of())
+    let long_frame = tinyblood.studio.ws_encode_text(long_txt)
+    let long_dec = tinyblood.studio.ws_decode_frame(long_frame)
+    assert long_dec is .Some(_)
+    if long_dec is .Some(lf) {
+        assert lf.payload.len() == 160
+    }
+
+    let trunc: Vec<u8> = [129u8, 10u8, 65u8, 66u8]
+    assert tinyblood.studio.ws_decode_frame(trunc) == Option.None
+}
+
+test "studio auth rejects spoofed localhost prefix origins and missing tokens" {
+    let spoof_raw = "GET /ws?token=tok1 HTTP/1.1\r\nHost: 127.0.0.1:4177\r\nOrigin: http://127.0.0.1.evil.example\r\n\r\n"
+    let spoof = tinyblood.studio.parse_http_request(std.bytes.of_str(spoof_raw))
+    assert spoof is .Some(_)
+    if spoof is .Some(req) {
+        assert !tinyblood.studio.verify_request_auth(req, "tok1")
+    }
+
+    let missing_tok = "GET /?foo=bar HTTP/1.1\r\nHost: 127.0.0.1:4177\r\n\r\n"
+    let mt = tinyblood.studio.parse_http_request(std.bytes.of_str(missing_tok))
+    assert mt is .Some(_)
+    if mt is .Some(req) {
+        assert !tinyblood.studio.verify_request_auth(req, "tok1")
+    }
+
+    let local_ok = "GET /ws?token=tok1 HTTP/1.1\r\nHost: localhost:4177\r\nOrigin: http://localhost:4177\r\n\r\n"
+    let ok_req = tinyblood.studio.parse_http_request(std.bytes.of_str(local_ok))
+    assert ok_req is .Some(_)
+    if ok_req is .Some(req) {
+        assert tinyblood.studio.verify_request_auth(req, "tok1")
+    }
+}
+
+test "studio websocket dispatcher handles reload, restart, poll, clear, and tx commands" {
+    provide { std.sys.Host, tinyblood.monitor.SimUploader, tinyblood.monitor.SimSerialPort, tinyblood.flasher.EspSimByteLink } {
+        let st = tinyblood.studio.StudioState.new(.Esp32C3, "/dev/cu.sim", 115200u32, .En, "t123", 4177u16)
+        let r1 = tinyblood.studio.dispatch_ws_command(mut st, "RELOAD\n")
+        assert r1.contains("\"board\"")
+        let r2 = tinyblood.studio.dispatch_ws_command(mut st, "RESTART\n")
+        assert r2.contains("\"points\"")
+        let r3 = tinyblood.studio.dispatch_ws_command(mut st, "POLL\n")
+        assert r3.contains("\"logs\"")
+        let r4 = tinyblood.studio.dispatch_ws_command(mut st, "TX\nstatus")
+        assert r4.contains("\"pins\"")
+        let r5 = tinyblood.studio.dispatch_ws_command(mut st, "CLEAR\n")
+        assert r5.contains("\"logs\"")
+    }
+}
+
+test "monitor w hotkey logs StudioLaunched event and modern blood banner shows portal hint" {
+    provide { std.sys.Clock.Fixed, tinyblood.monitor.SimUploader } {
+        let session = tinyblood.monitor.MonitorSession.new("fw", .Esp32C3, "/dev/cu.usbmodem101")
+        let b_zh = session.banner()
+        assert b_zh.contains("tinyblood studio")
+        assert b_zh.contains("127.0.0.1:4177")
+
+        let step = session.handle_input("w")
+        assert !step.should_exit
+        assert step.output.contains("TinyBlood Studio")
+        assert session.events.contains(tinyblood.monitor.MonitorEvent.StudioLaunched)
+    }
+}
+
+test "studio portal html includes modern Blood segmented bar, svg gradient, and command prompt" {
+    let html = tinyblood.studio.render_portal_html("tok-modern-9")
+    assert html.contains("STUDIO · BLOOD")
+    assert html.contains("blood-bar")
+    assert html.contains("tbArea")
+    assert html.contains("LIVE · 127.0.0.1")
+    assert html.contains("tok-modern-9")
+}

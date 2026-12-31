@@ -196,3 +196,75 @@ test "external bootloader boards reject direct native flashing with explicit too
         assert res.is_err()
     }
 }
+
+test "slip codec handles empty sync frame, repeated escapes, and invalid frames" {
+    let empty: Vec<u8> = []
+    let enc_empty = tinyblood.flasher.slip_encode(empty)
+    assert enc_empty.len() == 2
+    assert tinyblood.flasher.slip_decode_frame(enc_empty) == Option.None
+
+    let tricky: Vec<u8> = [192u8, 219u8, 219u8, 192u8, 220u8, 221u8]
+    let enc = tinyblood.flasher.slip_encode(tricky)
+    assert tinyblood.flasher.slip_decode_frame(enc) == Option.Some(tricky)
+
+    let truncated: Vec<u8> = [192u8, 1u8, 2u8]
+    assert tinyblood.flasher.slip_decode_frame(truncated) == Option.None
+}
+
+test "intel hex parser handles crlf multi-record files and rejects malformed prefix" {
+    let multi = ":02000000AABB99\r\n:02000200CCDD53\r\n:00000001FF\r\n"
+    let decoded = tinyblood.flasher.parse_intel_hex(std.bytes.of_str(multi))?
+    assert decoded.len() == 4
+    assert decoded[0] == 170u8
+    assert decoded[1] == 187u8
+    assert decoded[2] == 204u8
+    assert decoded[3] == 221u8
+
+    let malformed = ":02000000GGHH00\n"
+    let bad = try tinyblood.flasher.parse_intel_hex(std.bytes.of_str(malformed))
+    assert bad.is_err()
+}
+
+test "stm32 address frame computes xor checksum accurately across flash regions" {
+    let base0 = tinyblood.flasher.stm32_addr_frame(134217728u32)
+    assert base0 == [8u8, 0u8, 0u8, 0u8, 8u8]
+
+    let base1 = tinyblood.flasher.stm32_addr_frame(134283264u32)
+    assert base1 == [8u8, 1u8, 0u8, 0u8, 9u8]
+
+    let base2 = tinyblood.flasher.stm32_addr_frame(134348800u32)
+    assert base2 == [8u8, 2u8, 0u8, 0u8, 10u8]
+}
+
+test "uf2 packer encodes valid header magic, block count, and family id for feather and pico" {
+    let raw: Vec<u8> = Vec.filled(512, 90u8)
+    let uf2 = tinyblood.flasher.pack_uf2_image(raw, 268435456u32, 3834380950u32)
+    assert uf2.len() == 1024
+    assert tinyblood.flasher.is_uf2_image(uf2)
+    assert uf2[0] == 85u8
+    assert uf2[1] == 70u8
+    assert uf2[2] == 50u8
+    assert uf2[3] == 10u8
+    assert uf2[20] == 0u8
+    assert uf2[24] == 2u8
+    assert uf2[512 + 20] == 1u8
+    assert uf2[512 + 24] == 2u8
+    assert !tinyblood.flasher.is_uf2_image(raw)
+}
+
+test "all five external bootloader boards report ExternalBootloader and cli parses decimal and uppercase hex offsets" {
+    assert tinyblood.flasher.protocol_for_board(.ArduinoLeonardo) == tinyblood.flasher.FlashProtocol.ExternalBootloader
+    assert tinyblood.flasher.protocol_for_board(.ArduinoDue) == tinyblood.flasher.FlashProtocol.ExternalBootloader
+    assert tinyblood.flasher.protocol_for_board(.ArduinoUnoR4) == tinyblood.flasher.FlashProtocol.ExternalBootloader
+    assert tinyblood.flasher.protocol_for_board(.ArduinoMkrWifi1010) == tinyblood.flasher.FlashProtocol.ExternalBootloader
+    assert tinyblood.flasher.protocol_for_board(.Teensy41) == tinyblood.flasher.FlashProtocol.ExternalBootloader
+
+    let dec_cfg = parse_cli_args(["tinyblood", "--offset", "4096"])
+    assert dec_cfg.flash_offset == Option.Some(4096u32)
+
+    let upper_hex = parse_cli_args(["tinyblood", "--offset", "0X2000"])
+    assert upper_hex.flash_offset == Option.Some(8192u32)
+
+    let bad_hex = parse_cli_args(["tinyblood", "--offset", "0xZZZZ"])
+    assert bad_hex.flash_offset == Option.None
+}

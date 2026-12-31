@@ -63,3 +63,69 @@ test "cli parser supports --run blood file and --runtime bootstrap flags" {
     assert cfg.hardware_mode
     assert cfg.flash_only
 }
+
+test "tbb1 crc16_ccitt matches standard 0x29B1 check vector" {
+    let vec = std.bytes.of_str("123456789")
+    assert tinyblood.vm.crc16_ccitt(vec) == 10673u16
+    assert tinyblood.vm.crc16_ccitt(vec) == tinyblood.vm.crc16_ccitt(vec)
+}
+
+test "verify_tbb1 rejects truncated headers, wrong magic, wrong version, and length mismatch" {
+    let too_short: Vec<u8> = [84u8, 66u8, 66u8, 49u8, 1u8]
+    assert !tinyblood.vm.verify_tbb1(too_short)
+
+    let prog = tinyblood.vm.compile_blood_source("gpio.write(GPIO2, HIGH)\n", .Esp32)?
+    assert tinyblood.vm.verify_tbb1(prog.binary)
+
+    let bad_magic = prog.binary.clone()
+    bad_magic[3] = 48u8
+    assert !tinyblood.vm.verify_tbb1(bad_magic)
+
+    let bad_ver = prog.binary.clone()
+    bad_ver[4] = 2u8
+    assert !tinyblood.vm.verify_tbb1(bad_ver)
+
+    let extra_byte = prog.binary.clone()
+    extra_byte.push(0u8)
+    assert !tinyblood.vm.verify_tbb1(extra_byte)
+}
+
+test "tbb1 board_id assigns 20 distinct ids 0..19 covering all boards" {
+    let all: Vec<tinyblood.monitor.BoardTarget> = [
+        .ArduinoUno, .ArduinoMega, .ArduinoNano, .ArduinoLeonardo, .ArduinoDue,
+        .ArduinoUnoR4, .ArduinoMkrWifi1010, .Esp32, .Esp32C3, .Esp32S3,
+        .Esp32C6, .Esp8266, .RaspberryPiPico, .RaspberryPiPicoW, .Stm32F103,
+        .Stm32F411, .AdafruitFeather, .AdafruitFeatherNrf52840, .Teensy41, .Attiny85,
+    ]
+    assert all.len() == 20
+    let seen: Vec<u8> = []
+    for b in all {
+        let id = tinyblood.vm.board_id(b)
+        assert id < 20u8
+        assert !seen.contains(id)
+        seen.push(id)
+    }
+    assert seen.len() == 20
+}
+
+test "tbb1 compiler preserves header magic, version, board_id, and builds valid upload frame" {
+    let src = "gpio.mode(GPIO13, OUTPUT)\ngpio.toggle(GPIO13)\nsleep(250)\nui.clear(0xF800)\nui.text(4, 8, \"HI\")\n"
+    let prog = tinyblood.vm.compile_blood_source(src, .Esp32S3)?
+    assert prog.binary[0] == 84u8
+    assert prog.binary[1] == 66u8
+    assert prog.binary[2] == 66u8
+    assert prog.binary[3] == 49u8
+    assert prog.binary[4] == 1u8
+    assert prog.binary[5] == tinyblood.vm.board_id(.Esp32S3)
+    assert prog.instruction_count == 6
+
+    let frame = tinyblood.vm.build_vm_upload_frame(prog.binary)
+    assert frame.starts_with("@TBVM ")
+    assert frame.ends_with("\n")
+}
+
+test "tbb1 compiler emits minimal valid nop-halt program for whitespace-only source" {
+    let prog = tinyblood.vm.compile_blood_source("   \n\n   ", .Esp32)?
+    assert prog.instruction_count == 2
+    assert tinyblood.vm.verify_tbb1(prog.binary)
+}

@@ -468,3 +468,64 @@ test "artifact inspector parses real elf32 section sizes and raw bin fallback" {
     assert elf_sizes.flash_bytes == 1152
     assert elf_sizes.sram_bytes == 384
 }
+
+test "artifact inspector parses elf64 section sizes cleanly" {
+    let elf64: Vec<u8> = Vec.filled(256, 0)
+    elf64[0] = 127
+    elf64[1] = 69
+    elf64[2] = 76
+    elf64[3] = 70
+    elf64[4] = 2
+    elf64[5] = 1
+    elf64[40] = 64
+    elf64[58] = 64
+    elf64[60] = 3
+
+    elf64[64 + 4] = 1
+    elf64[64 + 8] = 6
+    elf64[64 + 32] = 0
+    elf64[64 + 33] = 8
+
+    elf64[128 + 4] = 1
+    elf64[128 + 8] = 3
+    elf64[128 + 32] = 64
+
+    elf64[192 + 4] = 8
+    elf64[192 + 8] = 3
+    elf64[192 + 32] = 0
+    elf64[192 + 33] = 2
+
+    let sizes = tinyblood.monitor.inspect_artifact_bytes(elf64)
+    assert sizes.format == "elf64"
+    assert sizes.flash_bytes == 2112
+    assert sizes.sram_bytes == 576
+}
+
+test "teensy41 strict 4mA pin current guard and esp8266 12mA guard trigger diagnostics" {
+    let src = tinyblood.logger.SourceLoc.new("fw", "io.blood", 12)
+    let t41 = tinyblood.monitor.BoardTarget.Teensy41.spec()
+    assert t41.max_current_ma == 4
+    let t_bad = tinyblood.logger.check_pin_current("D13", 6, t41.max_current_ma, src, "gpio.drive(D13)")
+    assert t_bad is .Some(_)
+    let t_ok = tinyblood.logger.check_pin_current("D13", 4, t41.max_current_ma, src, "gpio.drive(D13)")
+    assert t_ok == Option.None
+
+    let esp = tinyblood.monitor.BoardTarget.Esp8266.spec()
+    assert esp.max_current_ma == 12
+    let e_bad = tinyblood.logger.check_pin_current("GPIO2", 18, esp.max_current_ma, src, "gpio.drive(GPIO2)")
+    assert e_bad is .Some(_)
+}
+
+test "cli parser handles help, version, and monitor verbs cleanly" {
+    let h = parse_cli_args(["tinyblood", "help", "--locale", "en"])
+    assert h.show_help
+    assert h.locale == tinyblood.i18n.Locale.En
+
+    let v = parse_cli_args(["tinyblood", "version"])
+    assert v.show_version
+
+    let m = parse_cli_args(["tinyblood", "monitor", "--board", "pico", "--baud", "460800"])
+    assert !m.studio_mode
+    assert m.board == tinyblood.monitor.BoardTarget.RaspberryPiPico
+    assert m.baud == 460800u32
+}
