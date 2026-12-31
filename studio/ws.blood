@@ -224,9 +224,25 @@ pub fn is_localhost_origin(origin: str) -> bool {
         || o == "http://localhost"
 }
 
-pub fn verify_request_auth(req: HttpRequest, expected_token: str) -> bool {
+pub fn is_allowed_origin(origin: str, extra_origin: str) -> bool {
+    let o = origin.trim()
+    if is_localhost_origin(o) {
+        return true
+    }
+    let extra = extra_origin.trim()
+    if !extra.is_empty() && extra.starts_with("https://") && o == extra {
+        return true
+    }
+    false
+}
+
+pub fn verify_request_auth_with_origin(
+    req: HttpRequest,
+    expected_token: str,
+    extra_origin: str,
+) -> bool {
     if header_value(req, "origin") is .Some(origin) {
-        if !origin.is_empty() && !is_localhost_origin(origin) {
+        if !origin.is_empty() && !is_allowed_origin(origin, extra_origin) {
             return false
         }
     }
@@ -241,6 +257,42 @@ pub fn verify_request_auth(req: HttpRequest, expected_token: str) -> bool {
         }
     }
     false
+}
+
+pub fn verify_request_auth(req: HttpRequest, expected_token: str) -> bool {
+    verify_request_auth_with_origin(req, expected_token, "")
+}
+
+pub fn extract_trycloudflare_url(text: str) -> Option<str> {
+    let bytes = std.bytes.of_str(text)
+    let marker = std.bytes.of_str("https://")
+    let suffix = ".trycloudflare.com"
+    let pos: u64 = 0
+    while pos < bytes.len() {
+        let found = std.bytes.find(bytes, pos, bytes.len(), marker)
+        if found >= bytes.len() {
+            return .None
+        }
+        let end = found + 8
+        while end < bytes.len() {
+            let b = bytes[end]
+            let ok = (b >= 97u8 && b <= 122u8)
+                || (b >= 65u8 && b <= 90u8)
+                || (b >= 48u8 && b <= 57u8)
+                || b == 45u8
+                || b == 46u8
+            if !ok {
+                break
+            }
+            end = end + 1
+        }
+        let candidate = std.text.from_utf8_lossy(bytes[found..end])
+        if candidate.ends_with(suffix) && candidate.len() > 26 {
+            return .Some(candidate)
+        }
+        pos = found + 8
+    }
+    .None
 }
 
 pub fn build_http_response(status: str, content_type: str, body: str) -> Vec<u8> {
