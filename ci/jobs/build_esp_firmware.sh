@@ -58,12 +58,14 @@ if [ "${MANIFEST_ONLY}" != "true" ]; then
     case "${chip}" in
       esp32)
         build_demo "esp32" "m5stack_c1_wifi_analyzer_ui" "1" "1" "M5StickC Plus" "demo/m5stack_c1_wifi_analyzer_ui.blood" "ST7789V2_240x135"
+        build_demo "esp32" "m5stack_c1_ussr_anthem_ui" "3" "1" "M5StickC Plus" "demo/m5stack_c1_ussr_anthem_ui.blood" "ST7789V2_240x135+BUZZER"
         build_demo "esp32" "m5stack_c1_webserver_log" "2" "0" "M5StickC Plus" "demo/m5stack_c1_webserver_log.blood" "disabled"
         build_demo "esp32" "esp32_ble_beacon_scanner" "0" "0" "ESP32" "demo/esp32_ble_beacon_scanner.blood" "none"
         build_demo "esp32" "esp32_lora_mesh_node" "0" "0" "ESP32" "demo/esp32_lora_mesh_node.blood" "none"
         ;;
       esp32s3)
         build_demo "esp32s3" "lilygo_tdeck_wifi_analyzer_ui" "1" "2" "LILYGO T-Deck" "demo/lilygo_tdeck_wifi_analyzer_ui.blood" "ST7789_320x240"
+        build_demo "esp32s3" "lilygo_tdeck_rickroll_meme_ui" "4" "2" "LILYGO T-Deck" "demo/lilygo_tdeck_rickroll_meme_ui.blood" "ST7789_320x240+MEME"
         build_demo "esp32s3" "lilygo_tdeck_webserver_log" "2" "0" "LILYGO T-Deck" "demo/lilygo_tdeck_webserver_log.blood" "disabled"
         build_demo "esp32s3" "esp32_s3_material_hud" "0" "2" "ESP32-S3 HUD" "demo/esp32_s3_material_hud.blood" "ST7789_320x170"
         build_demo "esp32s3" "esp32_s3_camera_edge_infer" "0" "0" "ESP32-S3" "demo/esp32_s3_camera_edge_infer.blood" "none"
@@ -104,10 +106,12 @@ def sha256_file(path: pathlib.Path) -> str:
 
 META = {
     "m5stack_c1_wifi_analyzer_ui": ("esp32", "Esp32", "0x0", "merged", "esptool-js", "esptool.py --chip esp32 write_flash 0x0 m5stack_c1_wifi_analyzer_ui.bin"),
+    "m5stack_c1_ussr_anthem_ui": ("esp32", "Esp32", "0x0", "merged", "esptool-js", "esptool.py --chip esp32 write_flash 0x0 m5stack_c1_ussr_anthem_ui.bin"),
     "m5stack_c1_webserver_log": ("esp32", "Esp32", "0x0", "merged", "esptool-js", "esptool.py --chip esp32 write_flash 0x0 m5stack_c1_webserver_log.bin"),
     "esp32_ble_beacon_scanner": ("esp32", "Esp32", "0x0", "merged", "esptool-js", "esptool.py --chip esp32 write_flash 0x0 esp32_ble_beacon_scanner.bin"),
     "esp32_lora_mesh_node": ("esp32", "Esp32", "0x0", "merged", "esptool-js", "esptool.py --chip esp32 write_flash 0x0 esp32_lora_mesh_node.bin"),
     "lilygo_tdeck_wifi_analyzer_ui": ("esp32s3", "Esp32S3", "0x0", "merged", "esptool-js", "esptool.py --chip esp32s3 write_flash 0x0 lilygo_tdeck_wifi_analyzer_ui.bin"),
+    "lilygo_tdeck_rickroll_meme_ui": ("esp32s3", "Esp32S3", "0x0", "merged", "esptool-js", "esptool.py --chip esp32s3 write_flash 0x0 lilygo_tdeck_rickroll_meme_ui.bin"),
     "lilygo_tdeck_webserver_log": ("esp32s3", "Esp32S3", "0x0", "merged", "esptool-js", "esptool.py --chip esp32s3 write_flash 0x0 lilygo_tdeck_webserver_log.bin"),
     "esp32_s3_material_hud": ("esp32s3", "Esp32S3", "0x0", "merged", "esptool-js", "esptool.py --chip esp32s3 write_flash 0x0 esp32_s3_material_hud.bin"),
     "esp32_s3_camera_edge_infer": ("esp32s3", "Esp32S3", "0x0", "merged", "esptool-js", "esptool.py --chip esp32s3 write_flash 0x0 esp32_s3_camera_edge_infer.bin"),

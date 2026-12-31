@@ -212,3 +212,35 @@ test "lilygo tdeck and m5stack c1 headless webserver demos log requests without 
         assert sm5.check_staged_budget().is_none()
     }
 }
+
+test "m5stack c1 ussr anthem buzzer and lilygo tdeck rickroll meme ui demos pass budgets and emit telemetry" {
+    provide {
+        std.sys.Clock.Fixed,
+        tinyblood.monitor.SimUploader,
+        tinyblood.demo.m5stack_c1_ussr_anthem_ui.SimM5BuzzerSynth,
+        tinyblood.ui.SimM5StackC1DisplayDriver,
+        tinyblood.ui.SimInputDriver,
+        tinyblood.ui.SimDarkAmbientSensor,
+    } {
+        let sm5 = tinyblood.monitor.MonitorSession.new("m5c1-ussr", .Esp32, "/dev/m5c1")
+        let om5 = tinyblood.demo.m5stack_c1_ussr_anthem_ui.run_ussr_anthem_ui(mut sm5)
+        assert om5.contains("LEDC_CH0_BUZZER")
+        assert om5.contains("USSR_FLAG RED+GOLD")
+        assert sm5.check_staged_budget().is_none()
+    }
+
+    provide {
+        std.sys.Clock.Fixed,
+        tinyblood.monitor.SimUploader,
+        tinyblood.demo.lilygo_tdeck_rickroll_meme_ui.SimS3MemeAudio,
+        tinyblood.ui.SimLilygoTDeckDisplayDriver,
+        tinyblood.ui.SimInputDriver,
+        tinyblood.ui.SimDarkAmbientSensor,
+    } {
+        let stdeck = tinyblood.monitor.MonitorSession.new("tdeck-meme", .Esp32S3, "/dev/tdeck")
+        let otdeck = tinyblood.demo.lilygo_tdeck_rickroll_meme_ui.run_rickroll_meme_ui(mut stdeck)
+        assert otdeck.contains("LEDC_CH0_SPK")
+        assert otdeck.contains("RAINBOW+SHADES")
+        assert stdeck.check_staged_budget().is_none()
+    }
+}

@@ -1,0 +1,224 @@
+namespace tinyblood.demo.lilygo_tdeck_rickroll_meme_ui
+
+@derive(Eq, Show)
+pub struct MemeBeat {
+    pub lyric: str,
+    pub note_label: str,
+    pub freq_hz: u32,
+    pub duration_ms: u32,
+    pub eq_pct: u32,
+}
+
+@derive(Copy, Eq, Show)
+pub struct RickrollConfig {
+    pub beat_index: u32,
+    pub rainbow_phase: u32,
+    pub doge_banner: bool,
+}
+
+pub service S3MemeAudio {
+    fn chorus_beats() -> Vec<MemeBeat>;
+    fn play_note(pin: str, freq_hz: u32, duration_ms: u32) -> bool;
+}
+
+pub layer SimS3MemeAudio: S3MemeAudio {
+    fn chorus_beats() -> Vec<MemeBeat> {
+        let beats: Vec<MemeBeat> = []
+        beats.push(MemeBeat { lyric: "NEVER GONNA GIVE YOU UP", note_label: "D4", freq_hz: 294, duration_ms: 180, eq_pct: 64 })
+        beats.push(MemeBeat { lyric: "NEVER GONNA GIVE YOU UP", note_label: "E4", freq_hz: 330, duration_ms: 180, eq_pct: 78 })
+        beats.push(MemeBeat { lyric: "NEVER GONNA GIVE YOU UP", note_label: "G4", freq_hz: 392, duration_ms: 180, eq_pct: 92 })
+        beats.push(MemeBeat { lyric: "NEVER GONNA GIVE YOU UP", note_label: "E4", freq_hz: 330, duration_ms: 180, eq_pct: 74 })
+        beats.push(MemeBeat { lyric: "NEVER GONNA GIVE YOU UP", note_label: "B4", freq_hz: 494, duration_ms: 360, eq_pct: 98 })
+        beats.push(MemeBeat { lyric: "NEVER GONNA GIVE YOU UP", note_label: "B4", freq_hz: 494, duration_ms: 360, eq_pct: 94 })
+        beats.push(MemeBeat { lyric: "NEVER GONNA GIVE YOU UP", note_label: "A4", freq_hz: 440, duration_ms: 520, eq_pct: 88 })
+        beats.push(MemeBeat { lyric: "NEVER GONNA LET YOU DOWN", note_label: "D4", freq_hz: 294, duration_ms: 180, eq_pct: 66 })
+        beats.push(MemeBeat { lyric: "NEVER GONNA LET YOU DOWN", note_label: "E4", freq_hz: 330, duration_ms: 180, eq_pct: 76 })
+        beats.push(MemeBeat { lyric: "NEVER GONNA LET YOU DOWN", note_label: "G4", freq_hz: 392, duration_ms: 180, eq_pct: 90 })
+        beats.push(MemeBeat { lyric: "NEVER GONNA LET YOU DOWN", note_label: "E4", freq_hz: 330, duration_ms: 180, eq_pct: 72 })
+        beats.push(MemeBeat { lyric: "NEVER GONNA LET YOU DOWN", note_label: "A4", freq_hz: 440, duration_ms: 360, eq_pct: 96 })
+        beats.push(MemeBeat { lyric: "NEVER GONNA LET YOU DOWN", note_label: "A4", freq_hz: 440, duration_ms: 360, eq_pct: 91 })
+        beats.push(MemeBeat { lyric: "MUCH BLOOD · VERY SRAM · WOW", note_label: "G4", freq_hz: 392, duration_ms: 420, eq_pct: 85 })
+        beats.push(MemeBeat { lyric: "MUCH BLOOD · VERY SRAM · WOW", note_label: "F#4", freq_hz: 370, duration_ms: 180, eq_pct: 80 })
+        beats.push(MemeBeat { lyric: "CERTIFIED RICKROLL 114BPM", note_label: "E4", freq_hz: 330, duration_ms: 380, eq_pct: 84 })
+        beats
+    }
+
+    fn play_note(_pin: str, freq_hz: u32, duration_ms: u32) -> bool {
+        freq_hz >= 100 && duration_ms > 0
+    }
+}
+
+pub fn build_rickroll_meme_scaffold(
+    beats: Vec<MemeBeat>,
+    cfg: RickrollConfig,
+) -> tinyblood.ui.Scaffold {
+    let tabs: Vec<tinyblood.ui.NavItem> = []
+    tabs.push(tinyblood.ui.NavItem.new("Rickroll", .Bolt, 10))
+    tabs.push(tinyblood.ui.NavItem.new("Doge", .Cpu, 11))
+    tabs.push(tinyblood.ui.NavItem.new("Rainbow", .Settings, 12))
+
+    let active_idx = if beats.len() > 0 {
+        (cfg.beat_index.to_u64() % beats.len())
+    } else {
+        0
+    }
+    let cur_lyric = if beats.len() > 0 { beats[active_idx].lyric.clone() } else { "NEVER GONNA GIVE YOU UP" }
+    let cur_note = if beats.len() > 0 { beats[active_idx].note_label.clone() } else { "B4" }
+    let cur_hz = if beats.len() > 0 { beats[active_idx].freq_hz } else { 494 }
+    let cur_eq = if beats.len() > 0 { beats[active_idx].eq_pct } else { 90 }
+
+    let body: Vec<tinyblood.ui.UiNode> = []
+    body.push(tinyblood.ui.UiNode.BadgeNode(tinyblood.ui.Badge {
+        label: if cfg.doge_banner { "MUCH BLOOD · VERY SRAM · WOW" } else { "PARTY MODE 114 BPM" },
+        tone: .Primary,
+        visible: true,
+    }))
+    body.push(tinyblood.ui.UiNode.ListTileNode(tinyblood.ui.ListTile {
+        title: cur_lyric,
+        subtitle: .Some("NOTE ${cur_note} (${cur_hz}Hz) · PHASE #${cfg.rainbow_phase}"),
+        leading_icon: .Bolt,
+        trailing_text: .Some("114 BPM"),
+        dense: false,
+        selected: true,
+        enabled: true,
+        action_id: 31,
+    }))
+    body.push(tinyblood.ui.UiNode.ProgressNode(tinyblood.ui.LinearProgressIndicator {
+        value_pct: cur_eq,
+        width: 280,
+        height: 10,
+        color: .None,
+        track_color: .None,
+        animate_ms: 140,
+        show_label: true,
+    }))
+
+    let snack = tinyblood.ui.SnackBar {
+        message: "CERTIFIED RICKROLL · 100% PURE BLOOD",
+        duration_ms: 2800,
+        tone: .Success,
+        visible: true,
+    }
+
+    tinyblood.ui.Scaffold {
+        app_bar: .Some(tinyblood.ui.AppBar {
+            title: "T-Deck Meme Mode",
+            height: 28,
+            center_title: false,
+            show_back: false,
+            show_battery: true,
+            show_sram_badge: true,
+            bg_color: .None,
+            elevation: 2,
+        }),
+        body,
+        bottom_nav: .Some(tinyblood.ui.BottomNavigationBar {
+            items: tabs,
+            selected_index: 0,
+            height: 28,
+            show_labels: true,
+            indicator_color: .None,
+            animate_ms: 140,
+        }),
+        fab: .None,
+        dialog: .None,
+        snack_bar: .Some(snack),
+        safe_area: true,
+    }
+}
+
+pub fn run_rickroll_meme_ui(
+    mut session: tinyblood.monitor.MonitorSession,
+) -> str needs { S3MemeAudio, tinyblood.ui.DisplayDriver, tinyblood.ui.InputDriver, tinyblood.ui.AmbientLightSensor, std.sys.Clock } {
+    let spec = tinyblood.ui.DisplayDriver.spec()
+    let beats = S3MemeAudio.chorus_beats()
+    let sc = build_rickroll_meme_scaffold(
+        beats,
+        RickrollConfig { beat_index: 4, rainbow_phase: 2, doge_banner: true },
+    )
+
+    let nodes = tinyblood.ui.count_scaffold_nodes(sc)
+    let ui_sram = tinyblood.ui.estimate_ui_sram_bytes(spec, nodes)
+    session.stage_image(
+        53248 + ui_sram,
+        327680,
+        "lilygo_tdeck_rickroll_meme_ui.blood",
+        134,
+        "tdeck.rickroll.synth_ui()",
+    )
+
+    let played: u32 = 0
+    for b in beats {
+        if S3MemeAudio.play_note("GPIO7", b.freq_hz, b.duration_ms) {
+            played = played + 1
+        }
+    }
+
+    let _ = session.record_pin_telemetry(
+        "GPIO7",
+        "LEDC_CH0_SPK",
+        601,
+        "PWM_TONE",
+        3300,
+        16,
+        "RICKROLL 494Hz 114BPM",
+        1024,
+        "lilygo_tdeck_rickroll_meme_ui.blood",
+        146,
+        "ledc.tone(GPIO7, 494, 360)",
+    )
+    let _ = session.record_pin_telemetry(
+        "GPIO41",
+        "SPI2_ST7789_MEME",
+        602,
+        "SPI_UI",
+        3300,
+        28,
+        "RAINBOW+SHADES 320x240",
+        ui_sram,
+        "lilygo_tdeck_rickroll_meme_ui.blood",
+        160,
+        "st7789.flush_meme(RICKROLL)",
+    )
+
+    let rt = tinyblood.ui.UiRuntime.new(.Auto, true, 1000)
+    let frame = rt.step(sc, 1000, .Some(31))
+    let l1 = session.ingest_line(
+        .Info,
+        "lilygo_tdeck_rickroll_meme_ui.blood",
+        180,
+        53248 + ui_sram,
+        327680,
+        "T-Deck Rickroll Meme UI active beats=${played} lyric=NEVER_GONNA_GIVE_YOU_UP cmds=${frame.command_count} ui_sram=${ui_sram}B",
+    )
+    let l2 = session.ingest_line(
+        .Warn,
+        "lilygo_tdeck_rickroll_meme_ui.blood",
+        190,
+        53248 + ui_sram,
+        327680,
+        "CERTIFIED RICKROLL | MUCH BLOOD · VERY SRAM · WOW",
+    )
+    "${l1}\n${l2}\n\n${session.hardware_table()}"
+}
+
+priv fn write_line(text: str) -> () needs { std.sys.Stdio } fails { std.sys.IoError } {
+    std.sys.Stdio.write_out("${text}\n")?
+}
+
+pub fn main() fails { std.sys.IoError } {
+    provide {
+        std.sys.Host,
+        SimS3MemeAudio,
+        tinyblood.ui.SimLilygoTDeckDisplayDriver,
+        tinyblood.ui.SimInputDriver,
+        tinyblood.ui.SimDarkAmbientSensor,
+    } {
+        let session = tinyblood.monitor.MonitorSession.new(
+            "lilygo-tdeck-rickroll-meme-ui",
+            .Esp32S3,
+            "/dev/cu.usbmodem101",
+        )
+        write_line(run_rickroll_meme_ui(mut session))?
+    }
+}

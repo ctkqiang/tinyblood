@@ -503,6 +503,178 @@ static void tb_lcd_render_wifi_screen(const char *title, const tb_lcd_ap_t *aps,
     tb_lcd_wait_dma();
 }
 
+static const uint16_t TB_USSR_EMBLEM_16X16[16] = {
+    0x0180,
+    0x0180,
+    0x07E0,
+    0x03C0,
+    0x0660,
+    0x0000,
+    0x01E0,
+    0x07F0,
+    0x1C38,
+    0x381C,
+    0x3038,
+    0x1C70,
+    0x0FE0,
+    0x1DE0,
+    0x38F0,
+    0x7038,
+};
+
+static const uint16_t TB_SHADES_16X8[8] = {
+    0xFFFF,
+    0xFFFF,
+    0xFFFF,
+    0x7E7E,
+    0x7E7E,
+    0x3C3C,
+    0x0000,
+    0x0000,
+};
+
+static void tb_strip_draw_bitmap16(
+    uint16_t *buf,
+    int strip_y0,
+    int strip_h,
+    int ox,
+    int oy,
+    const uint16_t *rows,
+    int row_count,
+    int scale,
+    uint16_t color
+) {
+    for (int r = 0; r < row_count; r++) {
+        uint16_t bits = rows[r];
+        for (int c = 0; c < 16; c++) {
+            if ((bits >> (15 - c)) & 1U) {
+                tb_strip_fill_rect(
+                    buf,
+                    strip_y0,
+                    strip_h,
+                    ox + (c * scale),
+                    oy + (r * scale),
+                    scale,
+                    scale,
+                    color
+                );
+            }
+        }
+    }
+}
+
+static void tb_lcd_render_ussr_flag(uint32_t frame, uint32_t note_hz, const char *note_label, uint32_t pct) {
+    if (!g_tb_panel || !g_strip_bufs[0] || !g_strip_bufs[1]) return;
+
+    const uint16_t c_red = 0xC800;
+    const uint16_t c_red_hi = 0xE000;
+    const uint16_t c_red_lo = 0x9800;
+    const uint16_t c_gold = 0xFFE0;
+    const uint16_t c_gold_dim = 0xDE60;
+    const uint16_t c_dark = 0x4800;
+
+    const int scale = (TB_LCD_H >= 200) ? 5 : 3;
+    const int emblem_x = (TB_LCD_H >= 200) ? 20 : 12;
+    const int emblem_y = (TB_LCD_H >= 200) ? 20 : 10;
+    const int text_x = emblem_x + (16 * scale) + 14;
+    const int bar_y = TB_LCD_H - ((TB_LCD_H >= 200) ? 46 : 28);
+    const int bar_w = TB_LCD_W - 24;
+
+    char note_buf[40];
+    snprintf(note_buf, sizeof(note_buf), "ANTHEM: %s (%uHz)", note_label ? note_label : "C5", (unsigned)note_hz);
+
+    int buf_idx = 0;
+    for (int sy = 0; sy < TB_LCD_H; sy += TB_STRIP_H) {
+        int sh = ((sy + TB_STRIP_H) <= TB_LCD_H) ? TB_STRIP_H : (TB_LCD_H - sy);
+        uint16_t *buf = g_strip_bufs[buf_idx];
+
+        tb_strip_fill_rect(buf, sy, sh, 0, sy, TB_LCD_W, sh, c_red);
+        for (int fx = 0; fx < TB_LCD_W; fx += 24) {
+            int phase = (int)(((uint32_t)(fx / 24) + frame) % 4U);
+            uint16_t fold = (phase == 0) ? c_red_hi : (phase == 2 ? c_red_lo : c_red);
+            if (fold != c_red) {
+                tb_strip_fill_rect(buf, sy, sh, fx, sy, 10, sh, fold);
+            }
+        }
+
+        tb_strip_draw_rect_outline(buf, sy, sh, 3, 3, TB_LCD_W - 6, TB_LCD_H - 6, c_gold);
+        tb_strip_draw_bitmap16(buf, sy, sh, emblem_x, emblem_y, TB_USSR_EMBLEM_16X16, 16, scale, c_gold);
+
+        tb_strip_draw_text(buf, sy, sh, text_x, emblem_y + 6, "OUR FIRMWARE", c_gold, true);
+        tb_strip_draw_text(buf, sy, sh, text_x, emblem_y + 22, "COMRADE OS", c_gold_dim, true);
+        tb_strip_draw_text(buf, sy, sh, text_x, emblem_y + 40, note_buf, 0xFFFF, false);
+        tb_strip_draw_text(buf, sy, sh, text_x, emblem_y + 54, "GPIO2 BUZZER ON", c_gold, false);
+
+        int fill_w = (int)(((uint32_t)bar_w * (pct > 100U ? 100U : pct)) / 100U);
+        tb_strip_fill_rect(buf, sy, sh, 12, bar_y, bar_w, 8, c_dark);
+        tb_strip_fill_rect(buf, sy, sh, 12, bar_y, fill_w, 8, c_gold);
+        tb_strip_draw_text(buf, sy, sh, 12, bar_y + 12, "OUR SRAM: 100% SHARED * TINYBLOOD", c_gold, true);
+
+        tb_lcd_flush_strip(sy, sh, buf);
+        buf_idx ^= 1;
+    }
+    tb_lcd_wait_dma();
+}
+
+static void tb_lcd_render_rickroll_meme(uint32_t frame, uint32_t note_hz, const char *lyric, uint32_t pct) {
+    if (!g_tb_panel || !g_strip_bufs[0] || !g_strip_bufs[1]) return;
+
+    const uint16_t rainbow[6] = {0xF800, 0xFD20, 0xFFE0, 0x07E0, 0x07FF, 0xF81F};
+    const uint16_t c_card = 0x0841;
+    const uint16_t c_fg = 0xFFFF;
+    const uint16_t c_cyan = 0x07FF;
+    const uint16_t c_gold = 0xFFE0;
+
+    const int card_x = 12;
+    const int card_y = (TB_LCD_H >= 200) ? 24 : 12;
+    const int card_w = TB_LCD_W - 24;
+    const int card_h = TB_LCD_H - (card_y * 2);
+    const int eq_y = card_y + card_h - ((TB_LCD_H >= 200) ? 54 : 34);
+    const int eq_max_h = (TB_LCD_H >= 200) ? 34 : 20;
+    const int bounce = (int)((frame % 2U) * 3U);
+
+    char freq_txt[40];
+    snprintf(freq_txt, sizeof(freq_txt), "114 BPM | %uHz | %u%%", (unsigned)note_hz, (unsigned)pct);
+
+    int buf_idx = 0;
+    for (int sy = 0; sy < TB_LCD_H; sy += TB_STRIP_H) {
+        int sh = ((sy + TB_STRIP_H) <= TB_LCD_H) ? TB_STRIP_H : (TB_LCD_H - sy);
+        uint16_t *buf = g_strip_bufs[buf_idx];
+
+        int stripe_h = TB_LCD_H / 6;
+        if (stripe_h < 16) stripe_h = 16;
+        for (int s = 0; s < 6; s++) {
+            uint16_t col = rainbow[(s + (int)frame) % 6];
+            tb_strip_fill_rect(buf, sy, sh, 0, s * stripe_h, TB_LCD_W, stripe_h + 2, col);
+        }
+
+        tb_strip_fill_rect(buf, sy, sh, card_x, card_y, card_w, card_h, c_card);
+        tb_strip_draw_rect_outline(buf, sy, sh, card_x, card_y, card_w, card_h, rainbow[frame % 6U]);
+
+        tb_strip_draw_bitmap16(buf, sy, sh, card_x + 12, card_y + 10 + bounce, TB_SHADES_16X8, 8, (TB_LCD_H >= 200) ? 3 : 2, c_fg);
+        tb_strip_draw_text(buf, sy, sh, card_x + 70, card_y + 12, "CERTIFIED RICKROLL", c_gold, true);
+        tb_strip_draw_text(buf, sy, sh, card_x + 70, card_y + 26, "MUCH BLOOD VERY SRAM", c_cyan, false);
+
+        tb_strip_draw_text(buf, sy, sh, card_x + 12, card_y + ((TB_LCD_H >= 200) ? 56 : 42), lyric ? lyric : "NEVER GONNA GIVE YOU UP", c_fg, true);
+        tb_strip_draw_text(buf, sy, sh, card_x + 12, card_y + ((TB_LCD_H >= 200) ? 74 : 56), freq_txt, rainbow[(frame + 3U) % 6U], false);
+
+        int bars = 10;
+        int bar_gap = 4;
+        int bw = (card_w - 24 - (bar_gap * (bars - 1))) / bars;
+        for (int b = 0; b < bars; b++) {
+            int bh = 5 + (int)((((uint32_t)(b * 7) + frame * 5U + note_hz / 31U) % (uint32_t)eq_max_h));
+            if (bh > eq_max_h) bh = eq_max_h;
+            int bx = card_x + 12 + b * (bw + bar_gap);
+            int by = eq_y + (eq_max_h - bh);
+            tb_strip_fill_rect(buf, sy, sh, bx, by, bw, bh, rainbow[(b + (int)frame) % 6]);
+        }
+
+        tb_lcd_flush_strip(sy, sh, buf);
+        buf_idx ^= 1;
+    }
+    tb_lcd_wait_dma();
+}
+
 #else
 static inline void tb_lcd_init(void) {}
 static inline void tb_lcd_render_wifi_screen(const char *title, const tb_lcd_ap_t *aps, int ap_count, uint32_t free_kb) {
@@ -510,6 +682,18 @@ static inline void tb_lcd_render_wifi_screen(const char *title, const tb_lcd_ap_
     (void)aps;
     (void)ap_count;
     (void)free_kb;
+}
+static inline void tb_lcd_render_ussr_flag(uint32_t frame, uint32_t note_hz, const char *note_label, uint32_t pct) {
+    (void)frame;
+    (void)note_hz;
+    (void)note_label;
+    (void)pct;
+}
+static inline void tb_lcd_render_rickroll_meme(uint32_t frame, uint32_t note_hz, const char *lyric, uint32_t pct) {
+    (void)frame;
+    (void)note_hz;
+    (void)lyric;
+    (void)pct;
 }
 #endif
 

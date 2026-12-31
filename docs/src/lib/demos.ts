@@ -261,6 +261,20 @@ const DEMO_META_MAP: Record<string, DemoMetaCopy> = {
     descEn: "Compact tinyblood.ui WiFi analyzer tailored to M5Stack C1's 160x80 ST7735S screen (5KB strip buffer) with button-driven AP/channel views and open-AP SnackBar alerts.",
     deviceTag: "M5Stack C1",
   },
+  "m5stack_c1_ussr_anthem_ui.blood": {
+    titleZh: "M5Stack C1 红旗整活与蜂鸣器国歌（带屏幕 UI + GPIO2 蜂鸣器）",
+    titleEn: "M5Stack C1 USSR Flag & Buzzer Anthem Meme (UI + GPIO2 Buzzer)",
+    descZh: "全屏高饱和红金国旗条带渲染（五星与镰刀锤子像素徽章 + 飘动波纹），同步驱动 M5StickC Plus 板载 GPIO2 无源蜂鸣器 LEDC PWM 演奏完整主题旋律，串口按 m 静音 / r 重播。",
+    descEn: "Full-screen crimson & gold waving USSR flag pixel-art strip UI synced with real M5StickC Plus onboard GPIO2 LEDC PWM passive buzzer playing the anthem melody; press m to mute or r to replay.",
+    deviceTag: "M5Stack C1 · Meme",
+  },
+  "lilygo_tdeck_rickroll_meme_ui.blood": {
+    titleZh: "LILYGO T-Deck 彩虹 Rickroll / Doge 整活模式（带屏幕 UI + 音序器）",
+    titleEn: "LILYGO T-Deck Rainbow Rickroll & Doge Meme Mode (UI + Synth)",
+    descZh: "在 320×240 ST7789 屏幕上渲染 6 色滚动霓虹彩虹条纹、像素墨镜与 10 柱跳动频谱，配合 114 BPM 经典副歌 PWM 合成旋律与同步滚动歌词。",
+    descEn: "Renders scrolling 6-band neon rainbow stripes, bouncing Deal-With-It pixel shades, live 10-bar equalizer, and synced chorus lyrics at 114 BPM with LEDC PWM synth audio on LILYGO T-Deck.",
+    deviceTag: "LILYGO T-Deck · Meme",
+  },
 };
 
 function detectBoardKey(source: string): SandboxBoardKey {

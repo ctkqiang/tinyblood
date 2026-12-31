@@ -32,6 +32,18 @@
       "snippet": "priv fn run_blood_push(cfg: CliConfig) -> bool needs { std.sys.Stdio, std.sys.Clock, std.sys.Fs, tinyblood.flasher.ByteLink } fails { std.sys.IoError } {"
     },
     {
+      "fingerprint": "f07d54686ae2a1fb",
+      "file": "main.blood",
+      "rule": "blood_capability_provide",
+      "snippet": "provide { tinyblood.interop.SimNativeBridge } {"
+    },
+    {
+      "fingerprint": "6a078d3526adea92",
+      "file": "main.blood",
+      "rule": "blood_capability_needs",
+      "snippet": "priv fn run_header_bind(cfg: CliConfig) -> () needs { std.sys.Stdio, std.sys.Fs } fails { std.sys.IoError } {"
+    },
+    {
       "fingerprint": "f1f8bd7b8ed14579",
       "file": "main.blood",
       "rule": "blood_capability_provide",
@@ -866,6 +878,30 @@
       "snippet": "provide { std.sys.Host, tinyblood.monitor.SimUploader, SimEsp8266Radio } {"
     },
     {
+      "fingerprint": "5d224abe9a498c7c",
+      "file": "demo/lilygo_tdeck_rickroll_meme_ui.blood",
+      "rule": "blood_service_decl",
+      "snippet": "pub service S3MemeAudio {"
+    },
+    {
+      "fingerprint": "576229b91e1321be",
+      "file": "demo/lilygo_tdeck_rickroll_meme_ui.blood",
+      "rule": "blood_layer_decl",
+      "snippet": "pub layer SimS3MemeAudio: S3MemeAudio {"
+    },
+    {
+      "fingerprint": "d12e502923c83653",
+      "file": "demo/lilygo_tdeck_rickroll_meme_ui.blood",
+      "rule": "blood_capability_needs",
+      "snippet": ") -> str needs { S3MemeAudio, tinyblood.ui.DisplayDriver, tinyblood.ui.InputDriver, tinyblood.ui.AmbientLightSensor, std.sys.Clock } {"
+    },
+    {
+      "fingerprint": "7d562f2fe63a120d",
+      "file": "demo/lilygo_tdeck_rickroll_meme_ui.blood",
+      "rule": "blood_capability_needs",
+      "snippet": "priv fn write_line(text: str) -> () needs { std.sys.Stdio } fails { std.sys.IoError } {"
+    },
+    {
       "fingerprint": "40d16d6e0a19aa32",
       "file": "demo/lilygo_tdeck_webserver_log.blood",
       "rule": "blood_service_decl",
@@ -924,6 +960,30 @@
       "file": "demo/lilygo_tdeck_wifi_analyzer_ui.blood",
       "rule": "blood_capability_needs",
       "snippet": "priv fn read_command_line() -> Option<str> needs { std.sys.Stdio } fails { std.sys.IoError, std.Malformed } {"
+    },
+    {
+      "fingerprint": "af6d68819fcc12eb",
+      "file": "demo/m5stack_c1_ussr_anthem_ui.blood",
+      "rule": "blood_service_decl",
+      "snippet": "pub service M5BuzzerSynth {"
+    },
+    {
+      "fingerprint": "ba2be99f3a45584c",
+      "file": "demo/m5stack_c1_ussr_anthem_ui.blood",
+      "rule": "blood_layer_decl",
+      "snippet": "pub layer SimM5BuzzerSynth: M5BuzzerSynth {"
+    },
+    {
+      "fingerprint": "79555cdeb72d09c5",
+      "file": "demo/m5stack_c1_ussr_anthem_ui.blood",
+      "rule": "blood_capability_needs",
+      "snippet": ") -> str needs { M5BuzzerSynth, tinyblood.ui.DisplayDriver, tinyblood.ui.InputDriver, tinyblood.ui.AmbientLightSensor, std.sys.Clock } {"
+    },
+    {
+      "fingerprint": "c9772ddfc5872949",
+      "file": "demo/m5stack_c1_ussr_anthem_ui.blood",
+      "rule": "blood_capability_needs",
+      "snippet": "priv fn write_line(text: str) -> () needs { std.sys.Stdio } fails { std.sys.IoError } {"
     },
     {
       "fingerprint": "93ca2062bc675fde",
@@ -1238,6 +1298,12 @@
       "snippet": "provide { std.sys.Host, tinyblood.monitor.SimUploader, SimTeensyFft } {"
     },
     {
+      "fingerprint": "2ebac0939bb91b04",
+      "file": "flasher/protocol.blood",
+      "rule": "blood_capability_needs",
+      "snippet": "pub fn detect_host_os() -> HostOs needs { std.sys.Env, std.sys.Fs } {"
+    },
+    {
       "fingerprint": "e068e045ddbc876d",
       "file": "flasher/protocol.blood",
       "rule": "blood_capability_needs",
@@ -1292,6 +1358,12 @@
       "snippet": "pub extern service NativeSerialSys {"
     },
     {
+      "fingerprint": "10cf7dee8c5e5568",
+      "file": "flasher/transport.blood",
+      "rule": "blood_capability_needs",
+      "snippet": "pub fn native_list_windows_com_ports() -> Vec<str> needs { NativeSerialSys } {"
+    },
+    {
       "fingerprint": "df51508ac7e7c828",
       "file": "flasher/transport.blood",
       "rule": "blood_service_decl",
@@ -1326,6 +1398,72 @@
       "file": "flasher/transport.blood",
       "rule": "blood_layer_decl",
       "snippet": "pub layer Stm32SimByteLink: ByteLink {"
+    },
+    {
+      "fingerprint": "c5c584b215124f71",
+      "file": "interop/channel.blood",
+      "rule": "blood_ffi_boundary",
+      "snippet": ".CString => \"std.ffi.CStr\","
+    },
+    {
+      "fingerprint": "5c7457f0ef0b113a",
+      "file": "interop/channel.blood",
+      "rule": "blood_service_decl",
+      "snippet": "pub service NativeBridge {"
+    },
+    {
+      "fingerprint": "3ec9d9d1812a5256",
+      "file": "interop/channel.blood",
+      "rule": "blood_layer_decl",
+      "snippet": "pub layer SimNativeBridge: NativeBridge {"
+    },
+    {
+      "fingerprint": "12e9169c3d6ee5df",
+      "file": "interop/channel.blood",
+      "rule": "blood_capability_needs",
+      "snippet": ") -> ChannelValue needs { NativeBridge } fails { InteropError } {"
+    },
+    {
+      "fingerprint": "fdfe500e98ad1fec",
+      "file": "interop/channel.blood",
+      "rule": "blood_capability_needs",
+      "snippet": ") -> i64 needs { NativeBridge } fails { InteropError } {"
+    },
+    {
+      "fingerprint": "d9ae56f925e62e20",
+      "file": "interop/channel.blood",
+      "rule": "blood_capability_needs",
+      "snippet": ") -> u64 needs { NativeBridge } fails { InteropError } {"
+    },
+    {
+      "fingerprint": "29e806944421d3ef",
+      "file": "interop/channel.blood",
+      "rule": "blood_capability_needs",
+      "snippet": ") -> bool needs { NativeBridge } fails { InteropError } {"
+    },
+    {
+      "fingerprint": "e6780cd194936b09",
+      "file": "interop/channel.blood",
+      "rule": "blood_capability_needs",
+      "snippet": ") -> Vec<u8> needs { NativeBridge } fails { InteropError } {"
+    },
+    {
+      "fingerprint": "884d71414f7cc102",
+      "file": "interop/channel.blood",
+      "rule": "blood_capability_needs",
+      "snippet": ") -> () needs { NativeBridge } fails { InteropError } {"
+    },
+    {
+      "fingerprint": "ba5a5defe12d759c",
+      "file": "interop/header.blood",
+      "rule": "blood_capability_needs",
+      "snippet": "out.push_str(\"pub layer ${layer_name}: tinyblood.interop.NativeBridge needs { ${sys_name} } {\\n\")"
+    },
+    {
+      "fingerprint": "a15a1049ff71573e",
+      "file": "interop/header.blood",
+      "rule": "blood_ffi_boundary",
+      "snippet": "out.push_str(\"ffi: Ffi {\\n symbols: [\")"
     },
     {
       "fingerprint": "5840266d9c7ef003",
@@ -1376,16 +1514,16 @@
       "snippet": "pub layer HostUploader: Uploader needs { std.sys.Fs, std.sys.Clock, tinyblood.flasher.ByteLink } {"
     },
     {
-      "fingerprint": "6945f41076b5121a",
+      "fingerprint": "4d3927d9cf14d52d",
       "file": "monitor/serial.blood",
       "rule": "blood_capability_needs",
-      "snippet": "pub layer HostSerialPort: SerialPort needs { std.sys.Env, tinyblood.flasher.ByteLink } {"
+      "snippet": "pub layer HostSerialPort: SerialPort needs { std.sys.Env, std.sys.Fs, tinyblood.flasher.ByteLink } {"
     },
     {
-      "fingerprint": "66fd736e4207103e",
+      "fingerprint": "cd2d929ca2f3f6bc",
       "file": "monitor/serial.blood",
       "rule": "blood_layer_decl",
-      "snippet": "pub layer HostSerialPort: SerialPort needs { std.sys.Env, tinyblood.flasher.ByteLink } {"
+      "snippet": "pub layer HostSerialPort: SerialPort needs { std.sys.Env, std.sys.Fs, tinyblood.flasher.ByteLink } {"
     },
     {
       "fingerprint": "17f0190abb33b196",
@@ -1424,10 +1562,10 @@
       "snippet": ") -> MonitorStep needs { Uploader, std.sys.Clock } {"
     },
     {
-      "fingerprint": "e1d04e80736a03c6",
+      "fingerprint": "8818f45fd247454f",
       "file": "studio/api.blood",
       "rule": "blood_capability_needs",
-      "snippet": "pub fn scan_serial_ports() -> Vec<str> needs { std.sys.Fs } {"
+      "snippet": "pub fn scan_serial_ports() -> Vec<str> needs { std.sys.Fs, std.sys.Env } {"
     },
     {
       "fingerprint": "d45aa06fb53a4861",
@@ -1454,10 +1592,10 @@
       "snippet": "pub fn StudioState.connect_serial(mut st: StudioState) -> bool needs { std.sys.Clock, tinyblood.flasher.ByteLink } {"
     },
     {
-      "fingerprint": "22bfab5728e5ac73",
+      "fingerprint": "970db21832d594c2",
       "file": "studio/api.blood",
       "rule": "blood_capability_needs",
-      "snippet": "pub fn StudioState.auto_connect_if_needed(mut st: StudioState) -> bool needs { std.sys.Clock, std.sys.Fs, tinyblood.flasher.ByteLink } {"
+      "snippet": "pub fn StudioState.auto_connect_if_needed(mut st: StudioState) -> bool needs { std.sys.Clock, std.sys.Fs, std.sys.Env, tinyblood.flasher.ByteLink } {"
     },
     {
       "fingerprint": "0bc525f9e4f83dd1",
@@ -1496,10 +1634,10 @@
       "snippet": ") -> str needs { std.sys.Clock, std.sys.Fs, tinyblood.flasher.ByteLink } {"
     },
     {
-      "fingerprint": "84263cbcf41a5be7",
+      "fingerprint": "2b08571735a3e0c2",
       "file": "studio/api.blood",
       "rule": "blood_capability_needs",
-      "snippet": "pub fn StudioState.snapshot_json(st: StudioState) -> str needs { std.sys.Fs } {"
+      "snippet": "pub fn StudioState.snapshot_json(st: StudioState) -> str needs { std.sys.Fs, std.sys.Env } {"
     },
     {
       "fingerprint": "ebdfa216846e904a",
@@ -1508,10 +1646,10 @@
       "snippet": "pub fn generate_session_token() -> str needs { std.sys.Random } {"
     },
     {
-      "fingerprint": "cd530461fe6f8503",
+      "fingerprint": "0a9d3b8d129d0777",
       "file": "studio/server.blood",
       "rule": "blood_capability_needs",
-      "snippet": ") -> str needs { std.sys.Clock, std.sys.Fs, tinyblood.flasher.ByteLink } {"
+      "snippet": ") -> str needs { std.sys.Clock, std.sys.Fs, std.sys.Env, tinyblood.flasher.ByteLink } {"
     },
     {
       "fingerprint": "1c9b57c73c981616",
@@ -1608,6 +1746,36 @@
       "file": "test/flasher_tests.blood",
       "rule": "blood_capability_provide",
       "snippet": "provide { std.sys.Host, tinyblood.flasher.Stm32SimByteLink } {"
+    },
+    {
+      "fingerprint": "676d7a31a6374cd9",
+      "file": "test/interop_tests.blood",
+      "rule": "blood_ffi_boundary",
+      "snippet": "test \"emit_blood_bridge generates extern service, channel helper, and package ffi snippet\" {"
+    },
+    {
+      "fingerprint": "ea121f872efe76b5",
+      "file": "test/interop_tests.blood",
+      "rule": "blood_service_decl",
+      "snippet": "assert code.contains(\"pub extern service Bme280Sys {\")"
+    },
+    {
+      "fingerprint": "64f5059a49a9b6b0",
+      "file": "test/interop_tests.blood",
+      "rule": "blood_capability_needs",
+      "snippet": "assert code.contains(\"pub layer Bme280Channel: tinyblood.interop.NativeBridge needs { Bme280Sys }\")"
+    },
+    {
+      "fingerprint": "a3951c77e837f2aa",
+      "file": "test/interop_tests.blood",
+      "rule": "blood_layer_decl",
+      "snippet": "assert code.contains(\"pub layer Bme280Channel: tinyblood.interop.NativeBridge needs { Bme280Sys }\")"
+    },
+    {
+      "fingerprint": "1c69d20edec3ce4f",
+      "file": "test/interop_tests.blood",
+      "rule": "blood_capability_provide",
+      "snippet": "provide { tinyblood.interop.SimNativeBridge } {"
     },
     {
       "fingerprint": "f76ef85775c79510",

@@ -1,7 +1,7 @@
 idf_component_register(
     SRCS "tinyblood_firmware.c"
     INCLUDE_DIRS "."
-    REQUIRES esp_wifi esp_netif esp_event esp_http_server nvs_flash esp_driver_gpio esp_driver_spi esp_driver_i2c esp_lcd esp_timer spi_flash
+    REQUIRES esp_wifi esp_netif esp_event esp_http_server nvs_flash esp_driver_gpio esp_driver_ledc esp_driver_spi esp_driver_i2c esp_lcd esp_timer spi_flash
 )
 
 if(DEFINED TINYBLOOD_DEMO_ID)

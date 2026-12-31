@@ -1,0 +1,231 @@
+namespace tinyblood.demo.m5stack_c1_ussr_anthem_ui
+
+@derive(Eq, Show)
+pub struct AnthemNote {
+    pub label: str,
+    pub freq_hz: u32,
+    pub duration_ms: u32,
+}
+
+@derive(Copy, Eq, Show)
+pub struct UssrMemeConfig {
+    pub note_index: u32,
+    pub buzzer_enabled: bool,
+    pub anthem_loop: u32,
+}
+
+pub service M5BuzzerSynth {
+    fn anthem_score() -> Vec<AnthemNote>;
+    fn play_tone(pin: str, freq_hz: u32, duration_ms: u32) -> bool;
+}
+
+pub layer SimM5BuzzerSynth: M5BuzzerSynth {
+    fn anthem_score() -> Vec<AnthemNote> {
+        let notes: Vec<AnthemNote> = []
+        notes.push(AnthemNote { label: "G4", freq_hz: 392, duration_ms: 280 })
+        notes.push(AnthemNote { label: "C5", freq_hz: 523, duration_ms: 560 })
+        notes.push(AnthemNote { label: "G4", freq_hz: 392, duration_ms: 420 })
+        notes.push(AnthemNote { label: "A4", freq_hz: 440, duration_ms: 140 })
+        notes.push(AnthemNote { label: "B4", freq_hz: 494, duration_ms: 560 })
+        notes.push(AnthemNote { label: "E4", freq_hz: 330, duration_ms: 280 })
+        notes.push(AnthemNote { label: "E4", freq_hz: 330, duration_ms: 280 })
+        notes.push(AnthemNote { label: "A4", freq_hz: 440, duration_ms: 560 })
+        notes.push(AnthemNote { label: "G4", freq_hz: 392, duration_ms: 420 })
+        notes.push(AnthemNote { label: "F4", freq_hz: 349, duration_ms: 140 })
+        notes.push(AnthemNote { label: "G4", freq_hz: 392, duration_ms: 560 })
+        notes.push(AnthemNote { label: "C4", freq_hz: 262, duration_ms: 280 })
+        notes.push(AnthemNote { label: "C4", freq_hz: 262, duration_ms: 280 })
+        notes.push(AnthemNote { label: "D4", freq_hz: 294, duration_ms: 560 })
+        notes.push(AnthemNote { label: "D4", freq_hz: 294, duration_ms: 280 })
+        notes.push(AnthemNote { label: "E4", freq_hz: 330, duration_ms: 280 })
+        notes.push(AnthemNote { label: "F4", freq_hz: 349, duration_ms: 560 })
+        notes.push(AnthemNote { label: "F4", freq_hz: 349, duration_ms: 280 })
+        notes.push(AnthemNote { label: "G4", freq_hz: 392, duration_ms: 280 })
+        notes.push(AnthemNote { label: "A4", freq_hz: 440, duration_ms: 560 })
+        notes.push(AnthemNote { label: "B4", freq_hz: 494, duration_ms: 280 })
+        notes.push(AnthemNote { label: "C5", freq_hz: 523, duration_ms: 280 })
+        notes.push(AnthemNote { label: "D5", freq_hz: 587, duration_ms: 720 })
+        notes
+    }
+
+    fn play_tone(_pin: str, freq_hz: u32, duration_ms: u32) -> bool {
+        freq_hz >= 100 && duration_ms > 0
+    }
+}
+
+pub fn build_ussr_flag_scaffold(
+    notes: Vec<AnthemNote>,
+    cfg: UssrMemeConfig,
+) -> tinyblood.ui.Scaffold {
+    let tabs: Vec<tinyblood.ui.NavItem> = []
+    tabs.push(tinyblood.ui.NavItem.new("Flag", .Cpu, 10))
+    tabs.push(tinyblood.ui.NavItem.new("Buzz", .Bolt, 11))
+
+    let active_idx = if notes.len() > 0 {
+        (cfg.note_index.to_u64() % notes.len())
+    } else {
+        0
+    }
+    let active_label = if notes.len() > 0 { notes[active_idx].label.clone() } else { "C5" }
+    let active_hz = if notes.len() > 0 { notes[active_idx].freq_hz } else { 523 }
+    let pct: u32 = if notes.len() > 0 {
+        (((active_idx + 1) * 100) / notes.len()).to_u32()
+    } else {
+        100
+    }
+
+    let body: Vec<tinyblood.ui.UiNode> = []
+    body.push(tinyblood.ui.UiNode.BadgeNode(tinyblood.ui.Badge {
+        label: "OUR FIRMWARE · COMRADE OS",
+        tone: .Error,
+        visible: true,
+    }))
+    body.push(tinyblood.ui.UiNode.ListTileNode(tinyblood.ui.ListTile {
+        title: "USSR ANTHEM GPIO2 PWM",
+        subtitle: .Some("NOTE ${active_label} (${active_hz}Hz) LOOP #${cfg.anthem_loop}"),
+        leading_icon: .Bolt,
+        trailing_text: .Some(if cfg.buzzer_enabled { "LOUD" } else { "MUTE" }),
+        dense: true,
+        selected: true,
+        enabled: true,
+        action_id: 21,
+    }))
+    body.push(tinyblood.ui.UiNode.ProgressNode(tinyblood.ui.LinearProgressIndicator {
+        value_pct: pct,
+        width: 148,
+        height: 6,
+        color: .None,
+        track_color: .None,
+        animate_ms: 120,
+        show_label: false,
+    }))
+
+    let snack = tinyblood.ui.SnackBar {
+        message: "OUR SRAM: 100% SHARED",
+        duration_ms: 2500,
+        tone: .Warning,
+        visible: true,
+    }
+
+    tinyblood.ui.Scaffold {
+        app_bar: .Some(tinyblood.ui.AppBar {
+            title: "* USSR FLAG",
+            height: 20,
+            center_title: false,
+            show_back: false,
+            show_battery: true,
+            show_sram_badge: false,
+            bg_color: .None,
+            elevation: 1,
+        }),
+        body,
+        bottom_nav: .Some(tinyblood.ui.BottomNavigationBar {
+            items: tabs,
+            selected_index: 0,
+            height: 20,
+            show_labels: true,
+            indicator_color: .None,
+            animate_ms: 100,
+        }),
+        fab: .None,
+        dialog: .None,
+        snack_bar: .Some(snack),
+        safe_area: false,
+    }
+}
+
+pub fn run_ussr_anthem_ui(
+    mut session: tinyblood.monitor.MonitorSession,
+) -> str needs { M5BuzzerSynth, tinyblood.ui.DisplayDriver, tinyblood.ui.InputDriver, tinyblood.ui.AmbientLightSensor, std.sys.Clock } {
+    let spec = tinyblood.ui.DisplayDriver.spec()
+    let score = M5BuzzerSynth.anthem_score()
+    let sc = build_ussr_flag_scaffold(
+        score,
+        UssrMemeConfig { note_index: 1, buzzer_enabled: true, anthem_loop: 1 },
+    )
+
+    let nodes = tinyblood.ui.count_scaffold_nodes(sc)
+    let ui_sram = tinyblood.ui.estimate_ui_sram_bytes(spec, nodes)
+    session.stage_image(
+        48640 + ui_sram,
+        294912,
+        "m5stack_c1_ussr_anthem_ui.blood",
+        139,
+        "m5c1.ussr.anthem_buzzer(GPIO2)",
+    )
+
+    let played_count: u32 = 0
+    for note in score {
+        if M5BuzzerSynth.play_tone("GPIO2", note.freq_hz, note.duration_ms) {
+            played_count = played_count + 1
+        }
+    }
+
+    let _ = session.record_pin_telemetry(
+        "GPIO2",
+        "LEDC_CH0_BUZZER",
+        501,
+        "PWM_TONE",
+        3300,
+        12,
+        "ANTHEM 523Hz 50%",
+        512,
+        "m5stack_c1_ussr_anthem_ui.blood",
+        151,
+        "ledc.tone(GPIO2, 523, 560)",
+    )
+    let _ = session.record_pin_telemetry(
+        "GPIO15",
+        "SPI2_ST7789_FLAG",
+        502,
+        "SPI_UI",
+        3300,
+        22,
+        "USSR_FLAG RED+GOLD",
+        ui_sram,
+        "m5stack_c1_ussr_anthem_ui.blood",
+        165,
+        "st7789.flush_flag(USSR)",
+    )
+
+    let rt = tinyblood.ui.UiRuntime.new(.Auto, true, 1000)
+    let frame = rt.step(sc, 1000, .Some(21))
+    let l1 = session.ingest_line(
+        .Info,
+        "m5stack_c1_ussr_anthem_ui.blood",
+        186,
+        48640 + ui_sram,
+        294912,
+        "USSR Flag UI active notes=${played_count} pin=GPIO2_BUZZER cmds=${frame.command_count} ui_sram=${ui_sram}B",
+    )
+    let l2 = session.ingest_line(
+        .Warn,
+        "m5stack_c1_ussr_anthem_ui.blood",
+        196,
+        48640 + ui_sram,
+        294912,
+        "OUR SRAM: 100% SHARED | Anthem playing on M5StickC Plus GPIO2 buzzer",
+    )
+    "${l1}\n${l2}\n\n${session.hardware_table()}"
+}
+
+priv fn write_line(text: str) -> () needs { std.sys.Stdio } fails { std.sys.IoError } {
+    std.sys.Stdio.write_out("${text}\n")?
+}
+
+pub fn main() fails { std.sys.IoError } {
+    provide {
+        std.sys.Host,
+        SimM5BuzzerSynth,
+        tinyblood.ui.SimM5StackC1DisplayDriver,
+        tinyblood.ui.SimInputDriver,
+        tinyblood.ui.SimDarkAmbientSensor,
+    } {
+        let session = tinyblood.monitor.MonitorSession.new(
+            "m5stack-c1-ussr-anthem-ui",
+            .Esp32,
+            "/dev/cu.usbserial-m5c1",
+        )
+        write_line(run_ussr_anthem_ui(mut session))?
+    }
+}

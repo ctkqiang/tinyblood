@@ -8,6 +8,7 @@
 #include <unistd.h>
 
 #include "driver/gpio.h"
+#include "driver/ledc.h"
 #include "esp_chip_info.h"
 #include "esp_err.h"
 #include "esp_event.h"
@@ -133,6 +134,12 @@ static void print_hardware_table(void) {
 #elif TINYBLOOD_DEMO_MODE == 2
     printf("| LCD_BL   | DISPLAY_OFF      | HEADLESS | 0.00V  | OK     |\n");
     printf("| WIFI_AP  | HTTPD_PORT_80    | SOFTAP   | 3.30V  | OK     |\n");
+#elif TINYBLOOD_DEMO_MODE == 3
+    printf("| GPIO2    | LEDC_CH0_BUZZER  | PWM_TONE | 3.30V  | OK     |\n");
+    printf("| SPI_LCD  | USSR_FLAG_STRIP  | SPI_UI   | 3.30V  | OK     |\n");
+#elif TINYBLOOD_DEMO_MODE == 4
+    printf("| GPIO7    | LEDC_CH0_MEME    | PWM_TONE | 3.30V  | OK     |\n");
+    printf("| SPI_LCD  | RICKROLL_STRIP   | SPI_UI   | 3.30V  | OK     |\n");
 #else
     printf("| GPIO_SYS | SYSTEM_TELEMETRY | ACTIVE   | 3.30V  | OK     |\n");
     printf("| UART0    | SERIAL_115200    | MONITOR  | 3.30V  | OK     |\n");
@@ -336,6 +343,128 @@ static void init_headless_webserver(void) {
 }
 #endif
 
+#if TINYBLOOD_DEMO_MODE == 3 || TINYBLOOD_DEMO_MODE == 4
+typedef struct {
+    uint32_t hz;
+    uint32_t ms;
+    const char *label;
+} tb_melody_step_t;
+
+#if TINYBLOOD_UI_PANEL == 1
+#define TB_BUZZER_GPIO 2
+#else
+#define TB_BUZZER_GPIO 7
+#endif
+
+static bool g_buzzer_ready = false;
+static bool g_buzzer_muted = false;
+static size_t g_melody_idx = 0;
+static uint32_t g_meme_frame = 0;
+static int64_t g_next_note_us = 0;
+
+#if TINYBLOOD_DEMO_MODE == 3
+static const tb_melody_step_t TB_MELODY[] = {
+    {392U, 280U, "G4"}, {523U, 560U, "C5"}, {392U, 420U, "G4"}, {440U, 140U, "A4"},
+    {494U, 560U, "B4"}, {330U, 280U, "E4"}, {330U, 280U, "E4"}, {440U, 560U, "A4"},
+    {392U, 420U, "G4"}, {349U, 140U, "F4"}, {392U, 560U, "G4"}, {262U, 280U, "C4"},
+    {262U, 280U, "C4"}, {294U, 560U, "D4"}, {294U, 280U, "D4"}, {330U, 280U, "E4"},
+    {349U, 560U, "F4"}, {349U, 280U, "F4"}, {392U, 280U, "G4"}, {440U, 560U, "A4"},
+    {494U, 280U, "B4"}, {523U, 280U, "C5"}, {587U, 720U, "D5"}, {0U, 420U, "REST"},
+};
+#else
+static const tb_melody_step_t TB_MELODY[] = {
+    {294U, 180U, "NEVER GONNA GIVE YOU UP"},
+    {330U, 180U, "NEVER GONNA GIVE YOU UP"},
+    {392U, 180U, "NEVER GONNA GIVE YOU UP"},
+    {330U, 180U, "NEVER GONNA GIVE YOU UP"},
+    {494U, 360U, "NEVER GONNA GIVE YOU UP"},
+    {494U, 360U, "NEVER GONNA GIVE YOU UP"},
+    {440U, 520U, "NEVER GONNA GIVE YOU UP"},
+    {294U, 180U, "NEVER GONNA LET YOU DOWN"},
+    {330U, 180U, "NEVER GONNA LET YOU DOWN"},
+    {392U, 180U, "NEVER GONNA LET YOU DOWN"},
+    {330U, 180U, "NEVER GONNA LET YOU DOWN"},
+    {440U, 360U, "NEVER GONNA LET YOU DOWN"},
+    {440U, 360U, "NEVER GONNA LET YOU DOWN"},
+    {392U, 420U, "MUCH BLOOD VERY SRAM WOW"},
+    {370U, 180U, "MUCH BLOOD VERY SRAM WOW"},
+    {330U, 380U, "CERTIFIED RICKROLL 114BPM"},
+    {0U, 360U, "NEVER GONNA RUN AROUND"},
+};
+#endif
+
+static void tb_buzzer_init(void) {
+    ledc_timer_config_t timer_cfg = {
+        .speed_mode = LEDC_LOW_SPEED_MODE,
+        .duty_resolution = LEDC_TIMER_10_BIT,
+        .timer_num = LEDC_TIMER_0,
+        .freq_hz = 440,
+        .clk_cfg = LEDC_AUTO_CLK,
+    };
+    if (ledc_timer_config(&timer_cfg) != ESP_OK) {
+        return;
+    }
+    ledc_channel_config_t ch_cfg = {
+        .gpio_num = TB_BUZZER_GPIO,
+        .speed_mode = LEDC_LOW_SPEED_MODE,
+        .channel = LEDC_CHANNEL_0,
+        .intr_type = LEDC_INTR_DISABLE,
+        .timer_sel = LEDC_TIMER_0,
+        .duty = 0,
+        .hpoint = 0,
+    };
+    if (ledc_channel_config(&ch_cfg) == ESP_OK) {
+        g_buzzer_ready = true;
+    }
+}
+
+static void tb_buzzer_set_tone(uint32_t hz) {
+    if (!g_buzzer_ready) return;
+    if (g_buzzer_muted || hz < 100U) {
+        ledc_set_duty(LEDC_LOW_SPEED_MODE, LEDC_CHANNEL_0, 0);
+        ledc_update_duty(LEDC_LOW_SPEED_MODE, LEDC_CHANNEL_0);
+        return;
+    }
+    ledc_set_freq(LEDC_LOW_SPEED_MODE, LEDC_TIMER_0, hz);
+    ledc_set_duty(LEDC_LOW_SPEED_MODE, LEDC_CHANNEL_0, 512);
+    ledc_update_duty(LEDC_LOW_SPEED_MODE, LEDC_CHANNEL_0);
+}
+
+static void tb_meme_step_tick(void) {
+    int64_t now = esp_timer_get_time();
+    if (now < g_next_note_us) {
+        return;
+    }
+    const size_t count = sizeof(TB_MELODY) / sizeof(TB_MELODY[0]);
+    const tb_melody_step_t step = TB_MELODY[g_melody_idx];
+    uint32_t pct = (uint32_t)(((g_melody_idx + 1U) * 100U) / count);
+
+    tb_buzzer_set_tone(0U);
+    vTaskDelay(pdMS_TO_TICKS(20));
+    tb_buzzer_set_tone(step.hz);
+
+#if TINYBLOOD_DEMO_MODE == 3
+    tb_lcd_render_ussr_flag(g_meme_frame, step.hz, step.label, pct);
+    if ((g_melody_idx % 4U) == 0U) {
+        char msg[160];
+        snprintf(msg, sizeof(msg), "USSR Flag UI active note=%s hz=%u gpio=%d OUR_SRAM=100%%", step.label, (unsigned)step.hz, TB_BUZZER_GPIO);
+        emit_telemetry_line("INFO", 248, msg);
+    }
+#else
+    tb_lcd_render_rickroll_meme(g_meme_frame, step.hz, step.label, pct);
+    if ((g_melody_idx % 4U) == 0U) {
+        char msg[160];
+        snprintf(msg, sizeof(msg), "Rickroll Meme UI active hz=%u lyric=%s", (unsigned)step.hz, step.label);
+        emit_telemetry_line("INFO", 248, msg);
+    }
+#endif
+
+    g_next_note_us = esp_timer_get_time() + ((int64_t)step.ms * 1000LL);
+    g_melody_idx = (g_melody_idx + 1U) % count;
+    g_meme_frame++;
+}
+#endif
+
 static void vm_hal_gpio_mode(uint8_t pin, uint8_t mode) {
     int gpio_num = (int)pin;
     if (!GPIO_IS_VALID_GPIO(gpio_num)) {
@@ -483,6 +612,10 @@ static void handle_serial_command(int ch) {
         emit_telemetry_line("INFO", 260, "Hot Reload / refresh triggered from serial console");
 #if TINYBLOOD_DEMO_MODE == 1
         run_wifi_scan_once();
+#elif TINYBLOOD_DEMO_MODE == 3 || TINYBLOOD_DEMO_MODE == 4
+        g_melody_idx = 0;
+        g_next_note_us = 0;
+        tb_meme_step_tick();
 #else
         print_memory_report();
 #endif
@@ -493,6 +626,10 @@ static void handle_serial_command(int ch) {
     } else if (ch == 't') {
         print_hardware_table();
     } else if (ch == 'm') {
+#if TINYBLOOD_DEMO_MODE == 3 || TINYBLOOD_DEMO_MODE == 4
+        g_buzzer_muted = !g_buzzer_muted;
+        if (g_buzzer_muted) tb_buzzer_set_tone(0U);
+#endif
         print_memory_report();
     } else if (ch == 'l') {
         g_locale_zh = !g_locale_zh;
@@ -530,6 +667,9 @@ void app_main(void) {
     run_wifi_scan_once();
 #elif TINYBLOOD_DEMO_MODE == 2
     init_headless_webserver();
+#elif TINYBLOOD_DEMO_MODE == 3 || TINYBLOOD_DEMO_MODE == 4
+    tb_buzzer_init();
+    tb_meme_step_tick();
 #else
     emit_telemetry_line("INFO", 308, "TinyBlood native ESP-IDF firmware booted and streaming live telemetry");
 #endif
@@ -558,6 +698,11 @@ void app_main(void) {
         if (g_vm.loaded && !g_vm.halted) {
             tb_vm_step(&g_vm, &g_vm_hal);
         } else {
+#if TINYBLOOD_DEMO_MODE == 3 || TINYBLOOD_DEMO_MODE == 4
+            (void)tick_counter;
+            tb_meme_step_tick();
+            vTaskDelay(pdMS_TO_TICKS(25));
+#else
             vTaskDelay(pdMS_TO_TICKS(100));
             tick_counter++;
             if (tick_counter >= 60U) {
@@ -574,6 +719,7 @@ void app_main(void) {
                 emit_telemetry_line("INFO", 332, "Telemetry heartbeat ok");
 #endif
             }
+#endif
         }
     }
 }
