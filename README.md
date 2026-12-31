@@ -13,6 +13,7 @@
 <p align="center">
   <a href="https://github.com/ctkqiang/tinyblood"><img src="https://img.shields.io/badge/GitHub-ctkqiang%2Ftinyblood-181717?style=for-the-badge&logo=github&logoColor=white" alt="GitHub Repository" /></a>
   <a href="https://gitlab.com/ctkqiang/tinyblood"><img src="https://img.shields.io/badge/GitLab-ctkqiang%2Ftinyblood-FC6D26?style=for-the-badge&logo=gitlab&logoColor=white" alt="GitLab Mirror" /></a>
+  <a href="https://gitee.com/ctkqiang/tinyblood"><img src="https://img.shields.io/badge/Gitee-ctkqiang%2Ftinyblood-C71D23?style=for-the-badge&logo=gitee&logoColor=white" alt="Gitee Mirror" /></a>
   <a href="https://tinyblood-docs.pages.dev/"><img src="https://img.shields.io/badge/Interactive%20Docs-%26%20WebSerial%20Flasher-dc2626?style=for-the-badge&logo=googlechrome&logoColor=white" alt="Live Docs and WebSerial Flasher" /></a>
   <a href="https://github.com/ctkqiang/tinyblood/releases/latest"><img src="https://img.shields.io/github/v/release/ctkqiang/tinyblood?style=for-the-badge&label=Release&color=0f172a" alt="Latest Release" /></a>
 </p>
@@ -20,7 +21,7 @@
 <p align="center">
   <img src="https://img.shields.io/badge/Targets-20%20MCUs-059669?style=flat-square" alt="20 MCUs" />
   <img src="https://img.shields.io/badge/Demos-33%20Firmwares-0284c7?style=flat-square" alt="33 Firmwares" />
-  <img src="https://img.shields.io/badge/Tests-70%20Blood%20Unit%20Tests-16a34a?style=flat-square" alt="70 Blood Unit Tests" />
+  <img src="https://img.shields.io/badge/Tests-71%20Blood%20Unit%20Tests-16a34a?style=flat-square" alt="71 Blood Unit Tests" />
   <img src="https://img.shields.io/badge/Benchmarks-12%2F12%20Checksum%20Verified-7c3aed?style=flat-square" alt="12/12 Checksum Verified" />
   <img src="https://img.shields.io/badge/Host%20OS-macOS%20%7C%20Linux%20%7C%20Windows-2563eb?style=flat-square" alt="macOS Linux Windows" />
   <img src="https://img.shields.io/badge/License-MITNC--1.1-dc2626?style=flat-square" alt="MITNC-1.1" />
@@ -38,7 +39,7 @@
   &nbsp;·&nbsp;
   <a href="#architecture--module-map">Architecture</a>
   &nbsp;·&nbsp;
-  <a href="#quick-start-30-seconds">Quick Start</a>
+  <a href="#quick-start">Quick Start</a>
   &nbsp;·&nbsp;
   <a href="#electrical--hardware-engineering-reference">EE Reference</a>
   &nbsp;·&nbsp;
@@ -150,8 +151,8 @@ TinyBlood maintains a strict, auditable split between the **host-verified pure-B
 | `firmware/` | `esp-idf/` (`tinyblood_lcd.h`, `tinyblood_vm.h`, `tinyblood_firmware.c`), `esp8266-rtos/`, `baremetal/` | On-Chip C11 / HAL | Hard real-time ISRs, dual-DMA ST7789V2 driver, AXP192 PMIC init, zero-malloc `TBB1` VM, AVR/ARM targets |
 | `i18n/` | `i18n.blood` | Pure Blood | Live Chinese (`zh`) / English (`en`) diagnostics and monitor UI toggled with `l` |
 | `demo/` | 33 runnable `.blood` firmwares | Pure Blood + On-Chip | M5StickC Plus / C1 & LILYGO T-Deck WebServer + WiFi UI, BLE, LoRa, CAN, PID, Audio FFT, BMS |
-| `benchmark/` | `run.py`, `baseline.json`, Blood/C11/Python suites | Host Verification | 8 runtime-seeded workloads with strict 64-bit cross-language checksum parity |
-| `test/` | 51 Blood unit tests + C11 VM smoke + fuzz harness | Host Verification | Deterministic hardware-free verification via `SimUploader` and `SimSerialPort` |
+| `benchmark/` | `run.py`, `baseline.json`, Blood/C11/Python suites | Host Verification | 12 runtime-seeded workloads with strict 64-bit cross-language checksum parity |
+| `test/` | 71 Blood unit tests + C11 VM smoke + fuzz harness | Host Verification | Deterministic hardware-free verification via `SimUploader` and `SimSerialPort` |
 
 ---
 
@@ -170,76 +171,48 @@ TinyBlood maintains a strict, auditable split between the **host-verified pure-B
 
 ---
 
-## Step-by-Step User Journey (From First Install to Remote Shared Bench)
+## Quick Start
 
-Follow these 6 steps to go from a fresh machine to live hardware profiling, direct USB flashing, and cross-network bench sharing:
-
-### Step 1 — Add TinyBlood or Build the Native CLI
+### Install as a Blood Package
 
 ```bash
-# Option A: Use TinyBlood inside your Blood firmware project
 blood new my-firmware && cd my-firmware
 blood pkg add github:ctkqiang/tinyblood@v0.1.0 --allow-ffi
 blood pkg lock
+```
 
-# Option B: Build the standalone CLI + Studio binary from GitHub (or GitLab mirror)
+`--allow-ffi` lets `blood build` compile the 360-line C11 serial seam (`native/tb_serial.c`) with no external build tools.
+
+### Build & Verify Locally
+
+```bash
 git clone https://github.com/ctkqiang/tinyblood.git
-# git clone https://gitlab.com/ctkqiang/tinyblood.git
-cd tinyblood && make build
-```
-
-> Why `--allow-ffi`? `package.blood` compiles TinyBlood's audited 360-line C11 serial seam (`native/tb_serial.c`) automatically via `blood build` with zero external build tools.
-
-### Step 2 — Verify Offline with Zero Hardware Attached
-
-```bash
+# Mirrors: https://gitlab.com/ctkqiang/tinyblood.git | https://gitee.com/ctkqiang/tinyblood.git
+cd tinyblood
 blood check && blood lint && blood test
+make build
 ```
 
-Runs all **70 deterministic Blood unit tests** using `SimUploader` and `SimSerialPort` — verifying 20 board budgets, ELF32/64 sizing, electrical guards, SLIP/STK500/AN3155/UF2 protocols, `TBB1` CRC16 bytecode, and Studio WebSocket security before touching a physical USB cable.
-
-### Step 3 — Launch the Blood-Style Terminal Monitor
+### Monitor, Studio & Direct USB Flashing
 
 ```bash
+# Interactive serial monitor (t = hardware table, m = memory report, r/R = reload/restart, w = Studio)
 ./tinyblood --board esp32 --locale en
-```
 
-Inside the monitor (`tinyblood ›`), press single keys:
-- `t` — Live 10-column hardware table (`PIN · PIO · PID · V · mA · RAM · file:line`)
-- `m` — Peak SRAM/Flash & heaviest source line summary
-- `r` / `R` — Hot Reload / Hot Restart
-- `l` — Live Chinese / English toggle
-- **`w`** — Immediately hand off into the **Pure-Blood Studio Web Portal** (auto-opens your browser!)
-
-### Step 4 — Profile & Debug in the Pure-Blood Studio Web Portal
-
-```bash
+# Localhost hardware profiler & flasher portal (127.0.0.1:4177, 256-bit token, live USB auto-detect)
 ./tinyblood studio
-# Auto-opens http://127.0.0.1:4177/?token=<64-hex-256-bit-token>
-```
 
-- **Cross-Platform Keyboard Shortcuts (macOS · Linux · Windows)**: `1`–`4` switch tabs, `r` / `Shift+R` reload/restart, `s` sample +1, `p` pause/resume, `c` clear logs, `/` or `Ctrl/⌘+K` search serial logs, `Ctrl/⌘+Enter` compile TBB1 or send TX, `↑`/`↓` recall serial command history, `l` toggle locale, `d` toggle Dark/Light theme, `?` open shortcut cheat-sheet, `Esc` close.
-- **Developer Serial Console**: Includes quick-send hardware macro pills (`status`, `mem`, `wifi scan`, `help`, `reboot`), timestamps (`TS`), raw `HEX` dump toggle, `LF`/`CRLF`/`None` line endings, smart auto-scroll lock, 1-click Copy, and JSON/CSV export.
+# Optional: expose the local Studio session over an authenticated Cloudflare Quick Tunnel
+./tinyblood studio --share
 
-### Step 5 — Flash Real Silicon Directly Over USB (or Browser WebSerial)
-
-```bash
-# Native direct-USB flasher (zero esptool / avrdude / Arduino IDE)
+# Native USB binary flasher (SLIP / STK500 / AN3155 / UF2)
 ./tinyblood flash m5stack_c1_wifi_analyzer_ui.bin --board esp32 --port /dev/cu.usbserial-0001
 
 # Compile .blood -> TBB1 bytecode & push to on-chip NVS VM
 ./tinyblood run demo/m5stack_c1_wifi_analyzer_ui.blood --board esp32 --port /dev/cu.usbserial-0001
 ```
 
-Or zero-install in Chrome/Edge: open **[tinyblood-docs.pages.dev/#flasher](https://tinyblood-docs.pages.dev/#flasher)**, plug in your ESP32 / ESP32-S3 / ESP8266 board, and click **Install & Flash**.
-
-### Step 6 — Share Your Live Bench Across Networks (Zero-Install Cloudflare Quick Tunnel)
-
-```bash
-./tinyblood studio --share
-```
-
-TinyBlood automatically checks for `cloudflared` (and if missing, downloads the official binary into `~/.tinyblood/bin/` without asking you to install anything), opens a temporary HTTPS/`wss://` **Cloudflare Quick Tunnel**, pins the server's `Origin` allowlist strictly to that exact session host, protects every HTTP and WebSocket frame with a **256-bit (64-hex-char) cryptographic token**, and shows a 1-click **Copy Tunnel Share URL** pill in the Studio header. Press `Ctrl+C` to terminate both Studio and the tunnel cleanly.
+For browser-based flashing in Chrome/Edge, open **[tinyblood-docs.pages.dev/#flasher](https://tinyblood-docs.pages.dev/#flasher)**.
 
 ---
 
@@ -484,10 +457,13 @@ Open the interactive documentation site at **[https://tinyblood-docs.pages.dev/#
   &nbsp;
   <a href="https://gitlab.com/ctkqiang/tinyblood"><img src="https://img.shields.io/badge/Synchronized%20Mirror-GitLab%20%E2%86%92-FC6D26?style=for-the-badge&logo=gitlab&logoColor=white" alt="GitLab Synchronized Mirror" /></a>
   &nbsp;
+  <a href="https://gitee.com/ctkqiang/tinyblood"><img src="https://img.shields.io/badge/China%20Mirror-Gitee%20%E2%86%92-C71D23?style=for-the-badge&logo=gitee&logoColor=white" alt="Gitee Mirror" /></a>
+  &nbsp;
   <a href="https://tinyblood-docs.pages.dev/"><img src="https://img.shields.io/badge/Interactive%20Docs-tinyblood--docs.pages.dev-dc2626?style=for-the-badge" alt="Interactive Docs" /></a>
 </p>
 
 - **GitHub (Primary)**: [https://github.com/ctkqiang/tinyblood](https://github.com/ctkqiang/tinyblood)
 - **GitLab (Synchronized Mirror)**: [https://gitlab.com/ctkqiang/tinyblood](https://gitlab.com/ctkqiang/tinyblood)
+- **Gitee (Synchronized Mirror)**: [https://gitee.com/ctkqiang/tinyblood](https://gitee.com/ctkqiang/tinyblood)
 - **License**: **MIT + No Capture License (`MITNC-1.1` / `LicenseRef-MITNC-1.1`)** — strictly zero telemetry, fully offline-capable, open-source community first.
 - **Contributing**: Pull requests and merge requests are welcome! Read [`CONTRIBUTING.md`](./CONTRIBUTING.md) and [`SECURITY.md`](./SECURITY.md) before submitting.
