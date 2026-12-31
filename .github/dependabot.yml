@@ -25,42 +25,4 @@ updates:
     target-branch: "dev"
     schedule:
       interval: "monthly"
-      day: "monday"
-      time: "06:00"
-      timezone: "Asia/Shanghai"
-    open-pull-requests-limit: 1
-    commit-message:
-      prefix: "chore"
-      include: "scope"
-    labels:
-      - "docs"
-    ignore:
-      - dependency-name: "*"
-        update-types:
-          - "version-update:semver-major"
-    groups:
-      docs-dependencies:
-        patterns:
-          - "*"
-        update-types:
-          - "minor"
-          - "patch"
-
-  - package-ecosystem: "docker"
-    directory: "/ci/docker"
-    target-branch: "dev"
-    schedule:
-      interval: "monthly"
-      day: "monday"
-      time: "06:00"
-      timezone: "Asia/Shanghai"
-    open-pull-requests-limit: 1
-    commit-message:
-      prefix: "ci"
-      include: "scope"
-    labels:
-      - "ci-cd"
-    groups:
-      docker-ci:
-        patterns:
-          - "*"
+    open-pull-requests-limit: 0
