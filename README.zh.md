@@ -13,6 +13,7 @@
 <p align="center">
   <a href="https://github.com/ctkqiang/tinyblood"><img src="https://img.shields.io/badge/GitHub-ctkqiang%2Ftinyblood-181717?style=for-the-badge&logo=github&logoColor=white" alt="GitHub 主仓库" /></a>
   <a href="https://gitlab.com/ctkqiang/tinyblood"><img src="https://img.shields.io/badge/GitLab-ctkqiang%2Ftinyblood-FC6D26?style=for-the-badge&logo=gitlab&logoColor=white" alt="GitLab 同步镜像" /></a>
+  <a href="https://gitee.com/ctkqiang/tinyblood"><img src="https://img.shields.io/badge/Gitee-ctkqiang%2Ftinyblood-C71D23?style=for-the-badge&logo=gitee&logoColor=white" alt="Gitee 同步镜像" /></a>
   <a href="https://tinyblood-docs.pages.dev/?lang=zh"><img src="https://img.shields.io/badge/%E5%9C%A8%E7%BA%BF%E6%96%87%E6%A1%A3-%E4%B8%8E%20WebSerial%20%E7%83%A7%E5%BD%95%E5%99%A8-dc2626?style=for-the-badge&logo=googlechrome&logoColor=white" alt="在线文档与 WebSerial 烧录器" /></a>
   <a href="https://github.com/ctkqiang/tinyblood/releases/latest"><img src="https://img.shields.io/github/v/release/ctkqiang/tinyblood?style=for-the-badge&label=Release&color=0f172a" alt="最新正式版" /></a>
 </p>
@@ -20,7 +21,7 @@
 <p align="center">
   <img src="https://img.shields.io/badge/%E6%94%AF%E6%8C%81%E8%8A%AF%E7%89%87-20%20MCUs-059669?style=flat-square" alt="20 款开发板" />
   <img src="https://img.shields.io/badge/%E5%9B%BA%E4%BB%B6%E7%A4%BA%E4%BE%8B-33%20%E4%B8%AA-0284c7?style=flat-square" alt="33 个示例固件" />
-  <img src="https://img.shields.io/badge/%E5%8D%95%E5%85%83%E6%B5%8B%E8%AF%95-70%20%E9%A1%B9%E9%80%9A%E8%BF%87-16a34a?style=flat-square" alt="70 项 Blood 单元测试" />
+  <img src="https://img.shields.io/badge/%E5%8D%95%E5%85%83%E6%B5%8B%E8%AF%95-71%20%E9%A1%B9%E9%80%9A%E8%BF%87-16a34a?style=flat-square" alt="71 项 Blood 单元测试" />
   <img src="https://img.shields.io/badge/%E5%9F%BA%E5%87%86%E6%A0%A1%E9%AA%8C-12%2F12%20Checksum%20%E4%B8%80%E8%87%B4-7c3aed?style=flat-square" alt="12/12 校验和一致" />
   <img src="https://img.shields.io/badge/%E5%AE%BF%E4%B8%BB%E7%B3%BB%E7%BB%9F-macOS%20%7C%20Linux%20%7C%20Windows-2563eb?style=flat-square" alt="跨平台支持" />
   <img src="https://img.shields.io/badge/License-MITNC--1.1-dc2626?style=flat-square" alt="MITNC-1.1" />
@@ -38,7 +39,7 @@
   &nbsp;·&nbsp;
   <a href="#系统架构与模块边界">系统架构</a>
   &nbsp;·&nbsp;
-  <a href="#30-秒快速上手">快速上手</a>
+  <a href="#快速上手">快速上手</a>
   &nbsp;·&nbsp;
   <a href="#硬件与电气工程参考手册">电气参考</a>
   &nbsp;·&nbsp;
@@ -150,8 +151,8 @@ TinyBlood 严格贯彻**主机可验证的纯 Blood 核心层**与**极薄 C11 /
 | `firmware/` | `esp-idf/`（`tinyblood_lcd.h`、`tinyblood_vm.h`、`tinyblood_firmware.c`）、`esp8266-rtos/`、`baremetal/` | 片上 C11 / HAL | 硬实时 ISR、双 DMA ST7789V2 驱动、AXP192 上电时序、零堆分配 `TBB1` 虚拟机、AVR/ARM 固件目标 |
 | `i18n/` | `i18n.blood` | 纯 Blood | 简体中文（`zh`）/ 英文（`en`）实时切换（按 `l`） |
 | `demo/` | 33 个可运行 `.blood` 固件示例 | 纯 Blood + 片上固件 | M5StickC Plus / C1 与 LILYGO T-Deck WebServer + WiFi UI、BLE、LoRa、CAN、PID、音频 FFT、BMS |
-| `benchmark/` | `run.py`、`baseline.json`、Blood/C11/Python 套件 | 主机基准校验 | 8 项运行时播种嵌入式负载，强制 64 位跨语言校验和逐位一致 |
-| `test/` | 51 项 Blood 单元测试 + C11 VM 冒烟 + 模糊测试 | 主机确定性验证 | 借助 `SimUploader` 与 `SimSerialPort` 实现免硬件确定性回归测试 |
+| `benchmark/` | `run.py`、`baseline.json`、Blood/C11/Python 套件 | 主机基准校验 | 12 项运行时播种嵌入式负载，强制 64 位跨语言校验和逐位一致 |
+| `test/` | 71 项 Blood 单元测试 + C11 VM 冒烟 + 模糊测试 | 主机确定性验证 | 借助 `SimUploader` 与 `SimSerialPort` 实现免硬件确定性回归测试 |
 
 ---
 
@@ -170,76 +171,48 @@ TinyBlood 严格贯彻**主机可验证的纯 Blood 核心层**与**极薄 C11 /
 
 ---
 
-## 分步上手指南（从零安装到真机调试与跨网分享）
+## 快速上手
 
-按以下 6 个步骤，即可从全新环境完成离线验证、本地可视化调试、原生 USB 烧录与跨网络实时分享实验台：
-
-### 第 1 步 — 引入 TinyBlood 包或编译独立 CLI
+### 作为 Blood 依赖包引入
 
 ```bash
-# 方式 A：在你的 Blood 固件项目中引入 TinyBlood
 blood new my-firmware && cd my-firmware
 blood pkg add github:ctkqiang/tinyblood@v0.1.0 --allow-ffi
 blood pkg lock
+```
 
-# 方式 B：从 GitHub（或 GitLab 镜像）编译独立 CLI 与 Studio
+`--allow-ffi` 用于允许 `blood build` 直接编译 360 行跨平台 C11 串口层（`native/tb_serial.c`），无需额外构建工具。
+
+### 本地编译与测试
+
+```bash
 git clone https://github.com/ctkqiang/tinyblood.git
-# git clone https://gitlab.com/ctkqiang/tinyblood.git
-cd tinyblood && make build
-```
-
-> 为什么需要 `--allow-ffi`？`package.blood` 仅通过 `blood build` 自动编译经审计的 360 行跨平台 C11 串口层（`native/tb_serial.c`），无需任何外部构建工具。
-
-### 第 2 步 — 免硬件跑通全部离线测试
-
-```bash
+# 同步镜像：https://gitlab.com/ctkqiang/tinyblood.git | https://gitee.com/ctkqiang/tinyblood.git
+cd tinyblood
 blood check && blood lint && blood test
+make build
 ```
 
-自动运行全部 **70 项确定性 Blood 单元测试**（通过 `SimUploader` 与 `SimSerialPort`），在插上 USB 线前完成 20 款开发板容量预算、ELF32/64 解析、电气过压/过流守卫、SLIP/STK500/AN3155/UF2 协议、`TBB1` CRC16 字节码与 Studio WebSocket 安全校验。
-
-### 第 3 步 — 启动 Blood 风格交互式终端监视器
+### 监视器、Studio 与原生 USB 烧录
 
 ```bash
+# 交互式串口监视器（t 硬件表 / m 内存报告 / r/R 热重载重启 / w 打开 Studio）
 ./tinyblood --board esp32 --locale zh
-```
 
-在 `tinyblood ›` 提示符下直接单键操控：
-- `t` — 展开实时 10 列硬件表（`PIN · PIO · PID · V · mA · RAM · file:line`）
-- `m` — 峰值 SRAM/Flash 与最耗内存代码行汇总
-- `r` / `R` — 热重载 / 热重启
-- `l` — 实时切换中文 / English
-- **`w`** — 一键无缝切入 **纯 Blood Studio 网页门户**（自动打开浏览器！）
-
-### 第 4 步 — 在纯 Blood Studio 网页工作台中调试
-
-```bash
+# 本地硬件剖析与直连烧录门户（127.0.0.1:4177，256-bit 令牌，USB 实时自动识别）
 ./tinyblood studio
-# 自动在浏览器打开 http://127.0.0.1:4177/?token=<64位十六进制256-bit令牌>
-```
 
-- **全平台统一键盘快捷键（macOS · Linux · Windows）**：`1`–`4` 切换工作区、`r` / `Shift+R` 热重载/热重启、`s` 采样 +1、`p` 暂停/恢复、`c` 清屏、`/` 或 `Ctrl/⌘+K` 聚焦串口检索、`Ctrl/⌘+Enter` 编译 TBB1 或发送串口指令、`↑`/`↓` 翻阅历史指令、`l` 切换中英文、`d` 切换深浅色、`?` 打开快捷键面板、`Esc` 关闭。
-- **开发者友好串口控制台**：内置一键快捷宏指令（`status`、`mem`、`wifi scan`、`help`、`reboot`）、时间戳开关（`TS`）、原始 `HEX` 十六进制视图、`LF`/`CRLF`/`None` 换行选择、智能自动滚动锁、一键复制与 JSON/CSV 导出。
+# 可选：通过 Cloudflare Quick Tunnel 分享当前本地 Studio 会话
+./tinyblood studio --share
 
-### 第 5 步 — 原生 USB 直刷真机（或浏览器 WebSerial 免安装烧录）
-
-```bash
-# 原生 USB 直刷（无需 esptool / avrdude / Arduino IDE）
+# 原生 USB 二进制烧录（SLIP / STK500 / AN3155 / UF2）
 ./tinyblood flash m5stack_c1_wifi_analyzer_ui.bin --board esp32 --port /dev/cu.usbserial-0001
 
 # 编译 .blood -> TBB1 字节码并写入片上 NVS 虚拟机
 ./tinyblood run demo/m5stack_c1_wifi_analyzer_ui.blood --board esp32 --port /dev/cu.usbserial-0001
 ```
 
-或在 Chrome/Edge 免安装打开 **[tinyblood-docs.pages.dev/#flasher](https://tinyblood-docs.pages.dev/?lang=zh#flasher)**，插上 ESP32 / ESP32-S3 / ESP8266 开发板点击 **安装并烧录固件**。
-
-### 第 6 步 — 跨网络实时分享你的硬件工作台（免安装 Cloudflare Quick Tunnel）
-
-```bash
-./tinyblood studio --share
-```
-
-TinyBlood 会自动检测本机 `cloudflared`（若未安装则自动下载官方可执行文件到 `~/.tinyblood/bin/`，无需用户手动安装），建立临时 HTTPS/`wss://` **Cloudflare Quick Tunnel**，将服务端 `Origin` 白名单严格锁定为该会话精确域名，并用 **256-bit（64 位十六进制）加密随机令牌**保护每一次 HTTP 与 WebSocket 访问，同时在网页顶部显示一键 **复制隧道分享链接** 按钮；按 `Ctrl+C` 即自动安全清理服务与隧道进程。
+在 Chrome/Edge 浏览器免安装烧录，请访问 **[tinyblood-docs.pages.dev/#flasher](https://tinyblood-docs.pages.dev/?lang=zh#flasher)**。
 
 ---
 
@@ -484,10 +457,13 @@ npx skills add ctkqiang/tinyblood --skill tinyblood
   &nbsp;
   <a href="https://gitlab.com/ctkqiang/tinyblood"><img src="https://img.shields.io/badge/%E5%90%8C%E6%AD%A5%E9%95%9C%E5%83%8F-GitLab%20%E2%86%92-FC6D26?style=for-the-badge&logo=gitlab&logoColor=white" alt="GitLab 同步镜像" /></a>
   &nbsp;
+  <a href="https://gitee.com/ctkqiang/tinyblood"><img src="https://img.shields.io/badge/%E5%9B%BD%E5%86%85%E9%95%9C%E5%83%8F-Gitee%20%E2%86%92-C71D23?style=for-the-badge&logo=gitee&logoColor=white" alt="Gitee 同步镜像" /></a>
+  &nbsp;
   <a href="https://tinyblood-docs.pages.dev/?lang=zh"><img src="https://img.shields.io/badge/%E5%9C%A8%E7%BA%BF%E6%96%87%E6%A1%A3-tinyblood--docs.pages.dev-dc2626?style=for-the-badge" alt="在线文档" /></a>
 </p>
 
 - **GitHub 主仓库**：[https://github.com/ctkqiang/tinyblood](https://github.com/ctkqiang/tinyblood)
 - **GitLab 同步镜像**：[https://gitlab.com/ctkqiang/tinyblood](https://gitlab.com/ctkqiang/tinyblood)
+- **Gitee 同步镜像**：[https://gitee.com/ctkqiang/tinyblood](https://gitee.com/ctkqiang/tinyblood)
 - **许可协议**：**MIT + No Capture License（`MITNC-1.1` / `LicenseRef-MITNC-1.1`）** —— 严格零遥测、支持完全离线使用、坚定站在开源社区一边。
 - **参与贡献**：欢迎提交 Pull Request 或 Merge Request！提交前请先阅读 [`CONTRIBUTING.md`](./CONTRIBUTING.md) 与 [`SECURITY.md`](./SECURITY.md)。
