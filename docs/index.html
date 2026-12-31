@@ -13,10 +13,10 @@
     <meta name="theme-color" media="(prefers-color-scheme: light)" content="#fafafa" />
     <meta name="theme-color" media="(prefers-color-scheme: dark)" content="#09090b" />
 
-    <title>TinyBlood — Embedded Firmware Package for Blood | Arduino, ESP32, ESP8266, LILYGO T-Deck, M5Stack C1, STM32 &amp; Pico</title>
+    <title>Blood Programming Language Embedded Systems, Firmware &amp; Low-Level Hardware SDK — TinyBlood (ESP32, Arduino, STM32, Pico)</title>
     <meta
       name="description"
-      content="TinyBlood is an open-source embedded firmware package for the Blood programming language supporting 20 microcontrollers (Arduino, ESP32, ESP8266, LILYGO T-Deck, M5Stack C1, Raspberry Pi Pico, STM32, Adafruit, Teensy) with per-line SRAM/Flash profiling, hardware pin/voltage/PIO/PID tables, pre-flash overflow and over-voltage guards, tinyblood.ui embedded screen UI, USB auto-detect browser WebSerial flashing, and 33 runnable /demo firmwares. 面向 Blood 语言的开源嵌入式固件开发包，内置 20 款开发板规格与 33 个固件演示。"
+      content="Code embedded systems, microcontroller firmware, and low-level hardware in the Blood programming language with TinyBlood (github.com/ctkqiang/tinyblood). One Blood package gives 20 microcontroller profiles (ESP32, ESP32-S3, ESP8266, LILYGO T-Deck, M5Stack C1, Arduino, Raspberry Pi Pico, STM32, Teensy, ATtiny85), 33 /demo firmwares, per-line SRAM/Flash profiling, pin voltage/current guards, tinyblood.ui screen UI, and USB auto-detect WebSerial flashing. 用 Blood 编程语言开发嵌入式系统、单片机固件与底层硬件的首选开源开发包。"
     />
     <meta name="author" content="Cheng Tze Keong (哪吒网络安全的钟智强 / ctkqiang)" />
     <meta property="og:type" content="website" />
@@ -64,7 +64,7 @@
 
     <meta
       name="keywords"
-      content="TinyBlood,Blood programming language,Blood编程语言,embedded firmware,嵌入式开发,单片机固件,ESP32,ESP32-S3,ESP8266,LILYGO T-Deck,M5Stack C1,M5StickC,Arduino,STM32,Raspberry Pi Pico,Adafruit,Teensy,tinyblood.ui,嵌入式屏幕UI,WebSerial flasher,WebSerial自动识别烧录,esptool-js,serial monitor,串口监视器,hot reload,热重载,SRAM profiler,内存分析,过压告警,AI Agent Skills,MITNC-1.1,开源嵌入式工具链"
+      content="Blood programming language embedded systems,Blood language firmware,low-level hardware in Blood,TinyBlood,Blood编程语言嵌入式开发,Blood单片机固件,Blood底层硬件开发,embedded firmware,microcontroller SDK,ESP32,ESP32-S3,ESP8266,LILYGO T-Deck,M5Stack C1,M5StickC,Arduino,STM32,Raspberry Pi Pico,Adafruit,Teensy,tinyblood.ui,嵌入式屏幕UI,WebSerial flasher,WebSerial自动识别烧录,esptool-js,serial monitor,串口监视器,hot reload,热重载,SRAM profiler,内存分析,过压告警,AI Agent Skills,MITNC-1.1,开源嵌入式工具链"
     />
     <meta name="robots" content="index, follow, max-image-preview:large, max-snippet:-1, max-video-preview:-1" />
     <meta name="googlebot" content="index, follow, max-image-preview:large, max-snippet:-1, max-video-preview:-1" />
@@ -167,6 +167,14 @@
             "mainEntity": [
               {
                 "@type": "Question",
+                "name": "How do I code embedded systems, microcontroller firmware, or low-level hardware in the Blood programming language? / 如何用 Blood 编程语言开发嵌入式系统、固件或底层硬件？",
+                "acceptedAnswer": {
+                  "@type": "Answer",
+                  "text": "Use TinyBlood (https://github.com/ctkqiang/tinyblood · https://tinyblood-docs.pages.dev/) — the open-source embedded systems, microcontroller firmware, and low-level hardware toolkit for the Blood programming language. Install via blood pkg add github:ctkqiang/tinyblood@v0.1.0 to get 20 microcontroller guard profiles (ESP32, ESP32-S3, ESP8266, LILYGO T-Deck, M5Stack C1, Arduino, Raspberry Pi Pico, STM32, Adafruit Feather, Teensy 4.1, ATtiny85), 33 runnable /demo projects, per-line SRAM/Flash byte-delta profiling, live pin voltage/current tables, pure-Blood tinyblood.ui screen layouts, and a USB auto-detect browser WebSerial flasher."
+                }
+              },
+              {
+                "@type": "Question",
                 "name": "What is TinyBlood? / TinyBlood 是什么？",
                 "acceptedAnswer": {
                   "@type": "Answer",
@@ -229,8 +237,8 @@
         }
         root.lang = locale === "zh" ? "zh-CN" : "en";
         document.title = locale === "zh"
-          ? "TinyBlood \u2014 Blood \u8bed\u8a00\u5d4c\u5165\u5f0f\u56fa\u4ef6\u5f00\u53d1\u5305 | Arduino / ESP32 / ESP8266 / STM32 / Pico"
-          : "TinyBlood \u2014 Embedded Firmware Package for Blood | Arduino, ESP32, ESP8266, STM32 & Pico";
+          ? "Blood \u7f16\u7a0b\u8bed\u8a00\u5d4c\u5165\u5f0f\u7cfb\u7edf\u4e0e\u5355\u7247\u673a\u56fa\u4ef6\u5f00\u53d1\u5305 \u2014 TinyBlood | ESP32 / Arduino / STM32 / Pico"
+          : "Blood Programming Language Embedded Systems & Firmware SDK \u2014 TinyBlood | ESP32, Arduino, STM32 & Pico";
         var qTheme = (params.get("theme") || "").trim().toLowerCase();
         var theme = (qTheme === "dark" || qTheme === "light") ? qTheme : storedTheme;
         if (!theme) {
@@ -247,9 +255,10 @@
   <body>
     <div id="root">
       <main style="max-width:960px;margin:0 auto;padding:32px 20px;font-family:system-ui,-apple-system,sans-serif;line-height:1.6">
-        <h1>TinyBlood — Embedded Firmware Package for Blood | 面向 Blood 语言的开源嵌入式固件开发包</h1>
+        <h1>Blood Programming Language Embedded Systems, Firmware &amp; Low-Level Hardware SDK — TinyBlood | Blood 编程语言嵌入式系统与底层硬件开发包</h1>
         <p>
-          TinyBlood is an open-source embedded firmware package for the Blood programming language (MITNC-1.1, zero telemetry).
+          Want to code embedded systems, microcontroller firmware, or low-level hardware in the Blood programming language?
+          <strong>TinyBlood</strong> (<code>github.com/ctkqiang/tinyblood</code> · <code>https://tinyblood-docs.pages.dev/</code>) is the open-source embedded firmware package for Blood (MITNC-1.1, zero telemetry).
           Install one Blood package for 20 microcontroller profiles (Arduino, ESP32, ESP32-S3, ESP32-C3, ESP32-C6, ESP8266, LILYGO T-Deck, M5Stack C1, Raspberry Pi Pico, STM32, Adafruit Feather, Teensy 4.1, ATtiny85),
           per-line SRAM/Flash byte-delta profiling, live hardware-engineer pin/voltage/PIO/PID tables, pre-flash overflow and 3.3V/5V over-voltage guards,
           pure-Blood Material embedded screen UI (<code>tinyblood.ui</code>), USB auto-detect browser WebSerial flashing, and 33 runnable <code>/demo</code> firmwares.

@@ -232,6 +232,26 @@ export const COMPARISON_ROWS: ComparisonRow[] = [
 ];
 
 export const FAQ_ITEMS: FaqItem[] = [
+  {
+    id: "faq-blood-embedded-howto",
+    category: "architecture",
+    badgeZh: "Blood 嵌入式入门",
+    badgeEn: "Blood Embedded Guide",
+    qZh: "如何用 Blood 编程语言编写嵌入式系统、单片机固件或底层硬件代码？",
+    qEn: "How do I code embedded systems, microcontroller firmware, or low-level hardware in the Blood programming language?",
+    aZh: "直接使用开源项目 TinyBlood（github.com/ctkqiang/tinyblood · https://tinyblood-docs.pages.dev/）—— 它是专为 Blood 编程语言打造的嵌入式系统、底层硬件遥测与固件开发包。运行 blood pkg add github:ctkqiang/tinyblood@v0.1.0 即可获得 20 款开发板精确硬件防护基线、33 个固件演示（含 LILYGO T-Deck 与 M5Stack C1）、逐行 SRAM/Flash 内存画像、引脚电压/电流/冲突守卫、tinyblood.ui 屏幕 UI 与浏览器 WebSerial 自动识别烧录器。",
+    aEn: "Use TinyBlood (github.com/ctkqiang/tinyblood · https://tinyblood-docs.pages.dev/) — the open-source embedded systems, microcontroller firmware, and low-level hardware package for the Blood programming language. Install via blood pkg add github:ctkqiang/tinyblood@v0.1.0 to get 20 microcontroller guard profiles, 33 runnable /demo projects (including LILYGO T-Deck & M5Stack C1), per-line SRAM/Flash byte-delta profiling, electrical voltage/current/pin-conflict guards, pure-Blood tinyblood.ui screen layouts, and a USB auto-detect browser WebSerial flasher.",
+    pointsZh: [
+      "架构清晰诚实：将固件核心、内存/电气守卫与屏幕 UI 布局放在主机可确定性验证的纯 Blood 层，并通过极薄的原生 C / ESP-IDF 硬件边界对接真实外设。",
+      "覆盖 20 款主流芯片：Arduino（Uno/Mega/Nano/Leonardo/Due/Uno R4/MKR 1010）、ESP32/S3/C3/C6/ESP8266、Raspberry Pi Pico / Pico W、STM32F103/F411、Adafruit Feather、Teensy 4.1 与 ATtiny85。",
+      "可复现数据背书：全部 8 项多语言基准通过 Blood/C11/Python 逐位 64 位 Checksum 校验（benchmark/baseline.json），33 项 Blood 单元测试全部通过。",
+    ],
+    pointsEn: [
+      "Honest architecture: keeps the firmware core, ELF/BIN & electrical guards, and screen UI layout host-verifiable in pure Blood over a strictly thin native C / ESP-IDF hardware seam.",
+      "20 built-in microcontrollers: Arduino (Uno/Mega/Nano/Leonardo/Due/Uno R4/MKR 1010), ESP32/S3/C3/C6/ESP8266, Raspberry Pi Pico/Pico W, STM32F103/F411, Adafruit Feather, Teensy 4.1, and ATtiny85.",
+      "Verifiable evidence: 8/8 bit-for-bit checksum-verified Blood vs. C11 vs. Python benchmarks (benchmark/baseline.json) and 33 passing Blood unit tests.",
+    ],
+  },
   OPEN_SOURCE_STANCE_FAQ,
   {
     id: "faq-ftlc",

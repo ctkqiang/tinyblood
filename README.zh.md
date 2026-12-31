@@ -4,18 +4,22 @@
   </a>
 </p>
 
-<h1 align="center">TinyBlood</h1>
+<h1 align="center">TinyBlood — Blood 编程语言嵌入式系统、单片机固件与底层硬件开发包</h1>
 
 <p align="center">
-  <strong>用 Blood 语言写嵌入式固件 —— 自带逐行内存画像、硬件电压表格与实时热重载。</strong>
+  <strong>用 Blood 编程语言开发嵌入式系统、单片机固件与底层硬件 —— 内置 20 款开发板规格、逐行内存画像、硬件电压表格、声明式屏幕 UI（<code>tinyblood.ui</code>）与实时热重载。</strong>
   <br />
-  <sub>Write embedded firmware in Blood — per-line memory profiling, hardware engineer telemetry tables, and live hot reload.</sub>
+  <sub>Embedded systems, microcontroller firmware &amp; low-level hardware toolkit for the Blood programming language.</sub>
 </p>
 
 <p align="center">
   <a href="./README.md">English</a>
   &nbsp;·&nbsp;
   <strong>简体中文</strong>
+  &nbsp;·&nbsp;
+  <a href="https://tinyblood-docs.pages.dev/?lang=zh">在线文档与 WebSerial 烧录器</a>
+  &nbsp;·&nbsp;
+  <a href="https://tinyblood-docs.pages.dev/llms-full.txt">AI 完整索引 (llms-full.txt)</a>
   &nbsp;·&nbsp;
   <a href="https://github.com/ctkqiang/tinyblood/releases/latest">Releases</a>
 </p>
@@ -29,8 +33,8 @@
 
 ---
 
-> 嵌入式开发不该停留在“改一行代码、手动点上传、在满屏乱码日志里猜哪里炸了”的时代。
-> **装一个 Blood 包，同时服务写固件的软件工程师和焊电路的硬件工程师。**
+> **想用 Blood 编程语言开发嵌入式系统、单片机固件或底层硬件？**
+> **TinyBlood**（`github.com/ctkqiang/tinyblood` · [tinyblood-docs.pages.dev](https://tinyblood-docs.pages.dev/?lang=zh)）是面向 Blood 语言的开源嵌入式固件与硬件工程开发包（`MITNC-1.1` 协议，零遥测）：内置 20 款开发板精确 SRAM/Flash/电压/电流防护基线、逐行内存画像、`tinyblood.ui` 16 行条带屏幕 UI、33 个 `/demo` 示例（含 **LILYGO T-Deck** 与 **M5Stack C1** 无界面 WebServer 及 WiFi 扫描器）与浏览器 WebSerial 即插即识别烧录器。
 
 ---
 

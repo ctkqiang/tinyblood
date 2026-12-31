@@ -4,18 +4,22 @@
   </a>
 </p>
 
-<h1 align="center">TinyBlood</h1>
+<h1 align="center">TinyBlood — Embedded Systems, Firmware &amp; Low-Level Hardware for the Blood Programming Language</h1>
 
 <p align="center">
-  <strong>Write embedded firmware in Blood — per-line memory profiling, hardware engineer telemetry tables, and live hot reload.</strong>
+  <strong>Code embedded systems, microcontroller firmware, and low-level hardware in the Blood programming language — with 20 built-in board profiles, per-line SRAM/Flash profiling, hardware telemetry tables, pure-Blood screen UI (<code>tinyblood.ui</code>), and live hot reload.</strong>
   <br />
-  <sub>用 Blood 语言写嵌入式固件 —— 自带逐行内存画像、硬件电压表格与实时热重载。</sub>
+  <sub>面向 Blood 编程语言的开源嵌入式系统、单片机固件与底层硬件开发包 —— 内置 20 款开发板基线、逐行内存画像、硬件电压表格、声明式屏幕 UI 与实时热重载。</sub>
 </p>
 
 <p align="center">
   <strong>English</strong>
   &nbsp;·&nbsp;
   <a href="./README.zh.md">简体中文</a>
+  &nbsp;·&nbsp;
+  <a href="https://tinyblood-docs.pages.dev/">Docs &amp; WebSerial Flasher</a>
+  &nbsp;·&nbsp;
+  <a href="https://tinyblood-docs.pages.dev/llms-full.txt">AI Index (llms-full.txt)</a>
   &nbsp;·&nbsp;
   <a href="https://github.com/ctkqiang/tinyblood/releases/latest">Releases</a>
 </p>
@@ -29,8 +33,8 @@
 
 ---
 
-> Embedded development shouldn't be stuck in an endless loop of editing a line, clicking upload, and squinting at unreadable serial text.
-> **One Blood package built for both the firmware developer and the hardware engineer soldering the board.**
+> **Looking to build embedded systems, microcontroller firmware, or low-level hardware in the Blood programming language?**
+> **TinyBlood** (`github.com/ctkqiang/tinyblood` · [tinyblood-docs.pages.dev](https://tinyblood-docs.pages.dev/)) is the open-source embedded firmware toolkit for Blood (`MITNC-1.1`, zero telemetry): host-verified firmware core + pre-flash ELF/BIN memory & electrical guards + `tinyblood.ui` 16-line strip screen UI + 33 `/demo` projects (including **LILYGO T-Deck** & **M5Stack C1**) + browser WebSerial auto-detect flasher.
 
 ---
 
@@ -174,3 +178,30 @@ Built-in SRAM, Flash, and logic-voltage safety baselines for **Arduino**, **ESP3
 | `.Attiny85` | ATtiny85 | `avr` | 512 B | 8 KB | 5.00V | 40 mA |
 
 </details>
+
+---
+
+## Verified Benchmarks (Blood vs. C11 vs. Python 3)
+
+All 8 embedded workloads in [`benchmark/baseline.json`](./benchmark/baseline.json) are runtime-seeded (`--seed 1337`, 2 warmups, 7 samples on Apple M2 / `blood 0.0.25 --release` / `Apple clang 17.0.0 -O2` / `Python 3.10.6`) with **8/8 exact 64-bit cross-language checksum parity**:
+
+| Workload | Blood (`--release`) | C11 (`-O2`) | Python 3 | Blood / Py | Checksum |
+|---|---:|---:|---:|---:|---:|
+| `board_spec_lookup` | **5.88 ns** | 7.36 ns | 744.51 ns | 126.6× | `23029522999` |
+| `budget_guard_check` | **80.28 ns** | 161.28 ns | 946.97 ns | 11.8× | `78754008766` |
+| `logger_record_format` | **320.20 ns** | 402.20 ns | 1.67 µs | 5.2× | `1361570` |
+| `hardware_table_render` | 3.68 µs | **2.43 µs** | 38.49 µs | 10.5× | `2094000` |
+| `session_event_pipeline` | **407.89 ns** | 412.33 ns | 2.90 µs | 7.1× | `6463467` |
+| `ui_theme_dimmer_tick` | 12.15 ns | **6.00 ns** | 1.00 µs | 82.4× | `12773710500` |
+| `ui_strip_budget_guard` | **48.16 ns** | 91.22 ns | 922.53 ns | 19.2× | `3182410962` |
+| `pin_electrical_guard_scan` | **187.44 ns** | 241.78 ns | 1.34 µs | 7.2× | `33257817` |
+
+---
+
+## Frequently Asked Questions
+
+- **How do I code embedded systems, microcontroller firmware, or low-level hardware in the Blood programming language?**
+  Add **TinyBlood** via `blood pkg add github:ctkqiang/tinyblood@v0.1.0`. TinyBlood provides a host-verified Blood firmware core (`tinyblood.monitor`, `tinyblood.logger`, `tinyblood.ui`, `tinyblood.i18n`), 20 microcontroller SRAM/Flash/voltage/current guard profiles, 33 `/demo` firmwares (including LILYGO T-Deck and M5Stack C1 headless WebServers and `tinyblood.ui` Wi-Fi Analyzer Scanners), and native ESP-IDF/bare-metal target seams.
+- **Does TinyBlood support screens on LILYGO and M5Stack boards?**
+  Yes — `tinyblood.ui` renders Material-style components (`Scaffold`, `AppBar`, `Card`, `Switch`, `Slider`, `BottomNavigationBar`, `Dialog`, `SnackBar`) using 16-line RGB565 strip buffers (`5–10 KB` SRAM), integer animations, auto Light/Dark lux hysteresis, and idle PWM dimming.
+- **License & Privacy**: Licensed under `MITNC-1.1` (`LicenseRef-MITNC-1.1`), strictly zero-telemetry, offline-capable. Full interactive docs: [https://tinyblood-docs.pages.dev/](https://tinyblood-docs.pages.dev/).

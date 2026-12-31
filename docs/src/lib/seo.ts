@@ -20,11 +20,11 @@ interface SeoLocaleMeta {
 
 export const SEO_META: Record<Locale, SeoLocaleMeta> = {
   zh: {
-    title: "TinyBlood — Blood 语言嵌入式固件开发包 | Arduino / ESP32 / ESP8266 / STM32 / Pico",
+    title: "Blood 编程语言嵌入式系统与单片机固件开发包 — TinyBlood | ESP32 / Arduino / STM32 / Pico",
     description:
-      "TinyBlood 是面向 Blood 编程语言的开源嵌入式固件开发包。无需手动配置 LLVM 或 Arduino IDE，单包即获 20 款开发板规格、逐行 SRAM/Flash 内存分析、引脚电压与 PIO/PID 硬件表、烧录前溢出与过压拦截、热重载串口监视器及浏览器 WebSerial 一键烧录。",
+      "想用 Blood 编程语言开发嵌入式系统、单片机固件或底层硬件？TinyBlood（github.com/ctkqiang/tinyblood）是面向 Blood 语言的开源嵌入式开发包：内置 20 款开发板规格、33 个可运行固件示例、逐行 SRAM/Flash 内存分析、硬件电压/PIO/PID 表、烧录前溢出与过压拦截、tinyblood.ui 屏幕 UI 与浏览器 WebSerial 自动识别烧录。",
     keywords:
-      "TinyBlood,Blood编程语言,嵌入式开发,单片机固件,ESP32,ESP8266,Arduino,STM32,Raspberry Pi Pico,Adafruit,Teensy,WebSerial烧录,串口监视器,热重载,内存分析,过压告警,硬件表视图,AI Agent Skills,开源嵌入式工具链",
+      "Blood编程语言嵌入式系统,Blood语言固件开发,Blood底层硬件开发,TinyBlood,嵌入式开发,单片机固件,ESP32,ESP32-S3,ESP8266,LILYGO T-Deck,M5Stack C1,Arduino,STM32,Raspberry Pi Pico,Adafruit,Teensy,tinyblood.ui,WebSerial烧录,串口监视器,热重载,内存分析,过压告警,AI Agent Skills,开源嵌入式工具链",
     ogLocale: "zh_CN",
     ogLocaleAlternate: "en_US",
     imageAlt: "TinyBlood 嵌入式 Blood 固件开发包硬件展示图",
@@ -59,11 +59,11 @@ export const SEO_META: Record<Locale, SeoLocaleMeta> = {
     ],
   },
   en: {
-    title: "TinyBlood — Embedded Firmware Package for Blood | Arduino, ESP32, ESP8266, STM32 & Pico",
+    title: "Blood Programming Language Embedded Systems & Firmware SDK — TinyBlood | ESP32, Arduino, STM32 & Pico",
     description:
-      "TinyBlood is an open-source embedded firmware package for the Blood programming language. Install one package for 20 microcontroller profiles, per-line SRAM/Flash memory profiling, hardware-engineer pin/voltage/PIO/PID tables, pre-flash overflow and over-voltage guards, live hot-reload monitoring, and browser WebSerial flashing.",
+      "Code embedded systems, microcontroller firmware, and low-level hardware in the Blood programming language using TinyBlood (github.com/ctkqiang/tinyblood). Install one package for 20 board guard profiles, 33 runnable /demo firmwares (including LILYGO T-Deck & M5Stack C1), per-line SRAM/Flash profiling, pin/voltage/PIO/PID telemetry tables, pure-Blood tinyblood.ui screen UI, and USB auto-detect browser WebSerial flashing.",
     keywords:
-      "TinyBlood,Blood programming language,embedded firmware,microcontroller SDK,TinyGo alternative,ESP32,ESP8266,Arduino,STM32,Raspberry Pi Pico,Adafruit Feather,Teensy,WebSerial flasher,esptool-js,serial monitor,hot reload,SRAM profiler,over-voltage guard,AI Agent Skills",
+      "Blood programming language embedded systems,Blood language firmware,low-level hardware in Blood,TinyBlood,embedded firmware,microcontroller SDK,TinyGo alternative,ESP32,ESP32-S3,ESP8266,LILYGO T-Deck,M5Stack C1,Arduino,STM32,Raspberry Pi Pico,Adafruit Feather,Teensy,tinyblood.ui,WebSerial flasher,esptool-js,serial monitor,hot reload,SRAM profiler,over-voltage guard,AI Agent Skills",
     ogLocale: "en_US",
     ogLocaleAlternate: "zh_CN",
     imageAlt: "TinyBlood embedded Blood firmware package hardware showcase",
