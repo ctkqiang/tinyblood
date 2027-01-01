@@ -28,13 +28,13 @@ jobs:
       is_valid_issue: ${{ steps.execute.outputs.is_valid_issue }}
     steps:
       - name: Checkout trusted default branch
-        uses: actions/checkout@v4
+        uses: actions/checkout@v7
         with:
           ref: main
 
       - name: Collect event payload for classifier
         id: collect
-        uses: actions/github-script@v7
+        uses: actions/github-script@v9
         with:
           script: |
             const fs = require("fs");
@@ -79,7 +79,7 @@ jobs:
 
       - name: Apply moderation, labels, and lock spam
         id: execute
-        uses: actions/github-script@v7
+        uses: actions/github-script@v9
         with:
           script: |
             const fs = require("fs");
@@ -208,7 +208,7 @@ jobs:
       - name: Route valid issue to GitHub Project (v2)
         if: steps.execute.outputs.is_valid_issue == 'true' && vars.TINYBLOOD_PROJECT_URL != ''
         continue-on-error: true
-        uses: actions/add-to-project@v1
+        uses: actions/add-to-project@v2
         with:
           project-url: ${{ vars.TINYBLOOD_PROJECT_URL }}
           github-token: ${{ secrets.PROJECTS_TOKEN }}
